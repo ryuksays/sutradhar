@@ -126,3 +126,19 @@ def test_edit_links_and_footnotes_not_read():
     html = '<html><body><h2>History <a href="/e">[edit]</a></h2><p>Old text<sup><a href="#c1">[1]</a></sup> continues here.</p></body></html>'
     parts = segment_html(html, "https://x.test/")
     assert [s.text for s in parts.segments] == ["History", "Old text continues here."]
+
+
+def test_discussion_page_reads_comments_when_post_is_short():
+    comments = "".join(f'<div class="comment"><p>Comment number {i} says something thoughtful about the launch and its future.</p></div>' for i in range(20))
+    html = f'<html><body><h1>Show: my new app</h1><p>Short post.</p><div class="comments">{comments}</div></body></html>'
+    parts = segment_html(html, "https://x.test/item")
+    sel = pagemap.heuristic_selection(parts, "https://x.test/item")
+    text = " ".join(s.text for s in parts.segments if s.id in set(sel.content_ids))
+    assert "Comment number 3" in text
+
+
+def test_confirm_line_has_no_double_punctuation():
+    parts, url = _parts("forum-en")
+    sel = pagemap.heuristic_selection(parts, url)
+    res = pagemap.assemble(parts, sel, mode="basic", notice=None, cached=False, max_tts_chars=1500, map_id="t")
+    assert "?." not in res["confirm_line"]

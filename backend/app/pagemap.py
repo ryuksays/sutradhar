@@ -51,7 +51,7 @@ _DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*(?:(?:to|-|–)\s*\d+(?:\.\d+)?\s*)?"
                        r"(seconds?|secs?|minutes?|mins?|hours?|hrs?|सेकंड|मिनट|मिनिटे|मिनिटां|मिनिट|तास|घंटे|घंटा)", re.I)
 _UNIT_S = {"sec": 1, "min": 60, "hou": 3600, "hrs": 3600, "hr": 3600, "से": 1, "मि": 60, "ता": 3600, "घं": 3600}
 _CHECK = re.compile(r"((?:until|till|जब तक|पर्यंत)\b[^.;।]*|[^.;।]*\b(?:should|look for|check)\b[^.।]*[.।]?)", re.I)
-_METHOD_HEAD = re.compile(r"method|steps|instructions|directions|how to make|preparation|विधि|बनाने|कृती|पद्धत", re.I)
+_METHOD_HEAD = re.compile(r"method|steps|instructions|directions|procedure|how to make|preparation|विधि|बनाने|कृती|पद्धत", re.I)
 _MATERIAL_HEAD = re.compile(r"ingredients|you will need|what you need|materials|सामग्री|साहित्य", re.I)
 MAX_TIMER_S = 7_200
 
@@ -271,6 +271,11 @@ def heuristic_selection(parts: PageParts, page_url: str) -> Selection:
         s = segs[i]
         if i not in keep_set and (i - 1) in keep_set and i not in excluded and clean(s) and s.tag not in HEADING_TAGS:
             keep_set.add(i)
+    # Discussion pages: when the post itself is short and most text sits in comments, the comments are the content.
+    kept_chars = sum(len(segs[i].text) for i in keep_set)
+    comment_ids = [i for i, s in enumerate(segs) if s.zone in ("comment", "comments") and s.link_ratio < 0.3 and len(s.text) >= 40]
+    if kept_chars < 400 and sum(len(segs[i].text) for i in comment_ids) > 1000:
+        keep_set.update(comment_ids)
     if not keep_set:  # tiny pages: read everything that isn't obvious clutter
         keep_set = {i for i, s in enumerate(segs) if s.zone not in _CLUTTER_ZONES} or set(range(len(segs)))
     ids = [segs[i].id for i in sorted(keep_set)]
@@ -359,7 +364,7 @@ def assemble(parts: PageParts, sel: Selection, *, mode: str, notice: str | None,
     total = sum(b["chars"] for b in blocks)
     minutes = max(1, math.ceil(total / CHARS_PER_MINUTE))
     tmpl = CONFIRM.get(sel.language, CONFIRM["en"])
-    confirm = tmpl.format(topic=sel.topic, n=minutes, s="" if minutes == 1 else "s")
+    confirm = tmpl.format(topic=sel.topic.rstrip(" .।?!:;"), n=minutes, s="" if minutes == 1 else "s")
     nxt = None
     if sel.next_link:
         host = urlsplit(sel.next_link.url).netloc

@@ -1,26 +1,144 @@
 {
-  "_about": "Chunk D: 10 real public pages of different kinds. The server fetches each one live and must keep the main content (must_include), skip clutter (must_exclude), find the right next page (next: null or the end of the expected URL), and name the language. Phrases were chosen from the pages on 12 Dec 2026; real pages change, so failures are reviewed by hand before being called errors.",
-  "run_id": "1",
-  "pages": [
-    {"id": "wiki-en", "kind": "Encyclopedia (English)", "url": "https://en.wikipedia.org/wiki/Stepwell", "language": "en",
-     "must_include": ["Stepwell", "stepwells"], "must_exclude": ["Jump to content", "Privacy policy", "Cookie statement", "[edit]"], "next": null},
-    {"id": "wiki-hi", "kind": "Encyclopedia (Hindi)", "url": "https://hi.wikipedia.org/wiki/पुणे", "language": "hi",
-     "must_include": ["पुणे"], "must_exclude": ["Creative Commons"], "next": null},
-    {"id": "wiki-mr", "kind": "Encyclopedia (Marathi)", "url": "https://mr.wikipedia.org/wiki/पुणे", "language": "mr",
-     "must_include": ["पुणे"], "must_exclude": ["Creative Commons"], "next": null},
-    {"id": "docs-python", "kind": "Developer docs (multi-page)", "url": "https://docs.python.org/3/tutorial/introduction.html", "language": "en",
-     "must_include": ["An Informal Introduction to Python"], "must_exclude": ["Previous topic", "© Copyright"], "next": "controlflow.html"},
-    {"id": "gutenberg-story", "kind": "Public-domain short story", "url": "https://gutenberg.org/cache/epub/7256/pg7256-images.html", "language": "en",
-     "must_include": ["One dollar and eighty-seven cents"], "must_exclude": ["START OF THE PROJECT GUTENBERG EBOOK", "Project Gutenberg License"], "next": null},
-    {"id": "wikibooks-recipe", "kind": "Recipe (wiki)", "url": "https://en.wikibooks.org/wiki/Cookbook:Chapati", "language": "en",
-     "must_include": ["whole wheat flour"], "must_exclude": ["Privacy policy", "Jump to content"], "next": null, "cook": true},
-    {"id": "story-hi", "kind": "Hindi story site", "url": "https://bharatdiscovery.org/india/ईदगाह_-प्रेमचंद", "language": "hi",
-     "must_include": ["हामिद"], "must_exclude": ["नेविगेशन, खोजें"], "next": null},
-    {"id": "essay", "kind": "Long essay (personal site)", "url": "https://paulgraham.com/greatwork.html", "language": "en",
-     "must_include": ["techniques for doing great work"], "must_exclude": [], "next": null},
-    {"id": "gov-uk", "kind": "Government page", "url": "https://www.gov.uk/government/history/10-downing-street", "language": "en",
-     "must_include": ["10 Downing Street"], "must_exclude": ["Cookies on GOV.UK", "Crown copyright"], "next": null},
-    {"id": "forum-hn", "kind": "Discussion thread", "url": "https://news.ycombinator.com/item?id=8863", "language": "en",
-     "must_include": ["Dropbox"], "must_exclude": ["Apply to YC", "Guidelines"], "next": null}
-  ]
+ "_about": "Chunk D: 10 real public pages of different kinds. The server fetches each one live and must keep the main content (must_include), skip clutter (must_exclude), find the right next page (next: null or the end of the expected URL), and name the language. Phrases were chosen from the pages on 12 Dec 2026; real pages change, so failures are reviewed by hand before being called errors.",
+ "run_id": "2",
+ "pages": [
+  {
+   "id": "wiki-en",
+   "kind": "Encyclopedia (English)",
+   "url": "https://en.wikipedia.org/wiki/Stepwell",
+   "language": "en",
+   "must_include": [
+    "Stepwell",
+    "stepwells"
+   ],
+   "must_exclude": [
+    "Jump to content",
+    "Privacy policy",
+    "Cookie statement",
+    "[edit]"
+   ],
+   "next": null
+  },
+  {
+   "id": "wiki-hi",
+   "kind": "Encyclopedia (Hindi)",
+   "url": "https://hi.wikipedia.org/wiki/पुणे",
+   "language": "hi",
+   "must_include": [
+    "पुणे"
+   ],
+   "must_exclude": [
+    "Creative Commons"
+   ],
+   "next": null
+  },
+  {
+   "id": "wiki-mr",
+   "kind": "Encyclopedia (Marathi)",
+   "url": "https://mr.wikipedia.org/wiki/पुणे",
+   "language": "mr",
+   "must_include": [
+    "पुणे"
+   ],
+   "must_exclude": [
+    "Creative Commons"
+   ],
+   "next": null
+  },
+  {
+   "id": "docs-python",
+   "kind": "Developer docs (multi-page)",
+   "url": "https://docs.python.org/3/tutorial/introduction.html",
+   "language": "en",
+   "must_include": [
+    "An Informal Introduction to Python"
+   ],
+   "must_exclude": [
+    "Previous topic",
+    "© Copyright"
+   ],
+   "next": "controlflow.html"
+  },
+  {
+   "id": "gutenberg-story",
+   "kind": "Public-domain short story",
+   "url": "https://gutenberg.org/cache/epub/7256/pg7256-images.html",
+   "language": "en",
+   "must_include": [
+    "One dollar and eighty-seven cents"
+   ],
+   "must_exclude": [
+    "START OF THE PROJECT GUTENBERG EBOOK",
+    "Project Gutenberg License"
+   ],
+   "next": null
+  },
+  {
+   "id": "wikibooks-recipe",
+   "kind": "Recipe (wiki)",
+   "url": "https://en.wikibooks.org/wiki/Cookbook:Chapati",
+   "language": "en",
+   "must_include": [
+    "whole wheat flour"
+   ],
+   "must_exclude": [
+    "Privacy policy",
+    "Jump to content"
+   ],
+   "next": null,
+   "cook": true
+  },
+  {
+   "id": "story-hi",
+   "kind": "Hindi story site",
+   "url": "https://bharatdiscovery.org/india/ईदगाह_-प्रेमचंद",
+   "language": "hi",
+   "must_include": [
+    "हामिद"
+   ],
+   "must_exclude": [
+    "नेविगेशन, खोजें"
+   ],
+   "next": null
+  },
+  {
+   "id": "essay",
+   "kind": "Long essay (personal site)",
+   "url": "https://paulgraham.com/greatwork.html",
+   "language": "en",
+   "must_include": [
+    "techniques for doing great work"
+   ],
+   "must_exclude": [],
+   "next": null
+  },
+  {
+   "id": "gov-uk",
+   "kind": "Government page",
+   "url": "https://www.gov.uk/government/history/10-downing-street",
+   "language": "en",
+   "must_include": [
+    "10 Downing Street"
+   ],
+   "must_exclude": [
+    "Cookies on GOV.UK",
+    "Crown copyright"
+   ],
+   "next": null
+  },
+  {
+   "id": "forum-hn",
+   "kind": "Discussion thread",
+   "url": "https://news.ycombinator.com/item?id=8863",
+   "language": "en",
+   "must_include": [
+    "Dropbox"
+   ],
+   "must_exclude": [
+    "Apply to YC",
+    "Guidelines"
+   ],
+   "next": null
+  }
+ ]
 }
