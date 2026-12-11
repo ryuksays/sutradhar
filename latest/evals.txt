@@ -1,0 +1,26 @@
+{"id": "wiki-en", "kind": "Encyclopedia (English)", "ms": 1606, "status": 200, "result": "PASS", "mode": "basic", "lang": "en", "parts": 21, "skipped": 493, "next": null, "detail": ""}
+{"id": "wiki-hi", "kind": "Encyclopedia (Hindi)", "ms": 2018, "status": 200, "result": "PASS", "mode": "basic", "lang": "hi", "parts": 29, "skipped": 440, "next": null, "detail": ""}
+{"id": "wiki-mr", "kind": "Encyclopedia (Marathi)", "ms": 3705, "status": 200, "result": "PASS", "mode": "basic", "lang": "mr", "parts": 92, "skipped": 514, "next": null, "detail": ""}
+{"id": "docs-python", "kind": "Developer docs (multi-page)", "ms": 870, "status": 200, "result": "PASS", "mode": "basic", "lang": "en", "parts": 24, "skipped": 60, "next": "https://docs.python.org/3/tutorial/controlflow.html", "detail": ""}
+{"id": "gutenberg-story", "kind": "Public-domain short story", "ms": 4038, "status": 200, "result": "PASS", "mode": "basic", "lang": "en", "parts": 16, "skipped": 60, "next": null, "detail": ""}
+{"id": "wikibooks-recipe", "kind": "Recipe (wiki)", "ms": 1356, "status": 200, "result": "FAIL", "mode": "basic", "lang": "en", "parts": 4, "skipped": 114, "next": null, "detail": "no cook-along steps"}
+{"id": "story-hi", "kind": "Hindi story site", "ms": 1170, "status": 200, "result": "PASS", "mode": "basic", "lang": "hi", "parts": 27, "skipped": 166, "next": null, "detail": ""}
+{"id": "essay", "kind": "Long essay (personal site)", "ms": 2446, "status": 200, "result": "PASS", "mode": "basic", "lang": "en", "parts": 59, "skipped": 0, "next": null, "detail": ""}
+{"id": "gov-uk", "kind": "Government page", "ms": 1457, "status": 200, "result": "PASS", "mode": "basic", "lang": "en", "parts": 56, "skipped": 59, "next": null, "detail": ""}
+{"id": "forum-hn", "kind": "Discussion thread", "ms": 1309, "status": 200, "result": "PASS", "mode": "basic", "lang": "en", "parts": 1, "skipped": 213, "next": null, "detail": ""}
+# Real-page evals, run 1
+
+**9 of 10 reachable pages passed** (0 sites blocked the server reader or errored; 0 of 10 used smart mode, the rest basic mode).
+
+page | kind | result | mode | lang | parts | skipped | ms | detail
+--- | --- | --- | --- | --- | --- | --- | --- | ---
+wiki-en | Encyclopedia (English) | PASS | basic | en | 21 | 493 | 1606 | 
+wiki-hi | Encyclopedia (Hindi) | PASS | basic | hi | 29 | 440 | 2018 | 
+wiki-mr | Encyclopedia (Marathi) | PASS | basic | mr | 92 | 514 | 3705 | 
+docs-python | Developer docs (multi-page) | PASS | basic | en | 24 | 60 | 870 | 
+gutenberg-story | Public-domain short story | PASS | basic | en | 16 | 60 | 4038 | 
+wikibooks-recipe | Recipe (wiki) | FAIL | basic | en | 4 | 114 | 1356 | no cook-along steps
+story-hi | Hindi story site | PASS | basic | hi | 27 | 166 | 1170 | 
+essay | Long essay (personal site) | PASS | basic | en | 59 | 0 | 2446 | 
+gov-uk | Government page | PASS | basic | en | 56 | 59 | 1457 | 
+forum-hn | Discussion thread | PASS | basic | en | 1 | 213 | 1309 | 
