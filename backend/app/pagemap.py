@@ -192,6 +192,13 @@ def validate_selection(data: dict, parts: PageParts, page_url: str) -> Selection
         steps.append({"id": sid, "seconds": secs, "check": check})
     steps.sort(key=lambda x: known[x["id"]])
     materials = [m for m in _expand_ids(data.get("materials_ids") or [], known) if m in content]
+    # If the model left out structure, fill it from the rules over the same chosen content.
+    if len(sections) < 2 or len(steps) < 2:
+        h_sections, h_steps, h_materials = _heuristic_structure([by_id[i] for i in ids])
+        if len(sections) < 2:
+            sections = h_sections
+        if len(steps) < 2:
+            steps, materials = h_steps, materials or h_materials
     return Selection(ids, nxt, conf if nxt else 0.0, lang, topic, summary, kind,
                      sections if len(sections) >= 2 else [], steps if len(steps) >= 2 else [], materials)
 

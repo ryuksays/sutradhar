@@ -17,6 +17,7 @@
   <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="5" width="4.5" height="14" rx="1.2"/><rect fill="currentColor" x="13.5" y="5" width="4.5" height="14" rx="1.2"/></symbol>
   <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5h2v14H6zM19 6.2v11.6a1 1 0 0 1-1.5.86L9.6 13.7a1 1 0 0 1 0-1.72l7.9-5.64A1 1 0 0 1 19 6.2z"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M16 5h2v14h-2zM5 6.2v11.6a1 1 0 0 0 1.5.86l7.9-5.04a1 1 0 0 0 0-1.72L6.5 5.34A1 1 0 0 0 5 6.2z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></symbol>
   <symbol id="i-page" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
 </svg>
 
@@ -67,12 +68,52 @@
     <p id="c-skipped"></p>
     <div class="actions">
       <button id="c-yes" class="btn primary" type="button"><svg><use href="#i-play"/></svg>Read it</button>
-      <button id="c-no" class="btn" type="button">Not this</button>
+      <button id="c-cook" class="btn primary" type="button" hidden><svg><use href="#i-mic"/></svg>Cook along, hands-free</button>
+      <button id="c-sum" class="btn" type="button">Summary</button>
+    </div>
+    <div id="c-sections" class="chips" hidden></div>
+    <form id="c-focus" class="row focus">
+      <label class="sr-only" for="c-ask">What do you want to hear?</label>
+      <input id="c-ask" class="field" type="text" maxlength="200" placeholder="Or ask for a part, e.g. just the ingredients" autocomplete="off">
+      <button class="btn" type="submit">Go</button>
+    </form>
+    <button id="c-no" class="linkbtn" type="button">Not this page</button>
+  </section>
+
+  <section id="summary" class="card" hidden aria-live="polite">
+    <div class="meta"><span class="chip smart">Summary by Gemini</span><span class="chip">Not the page's own words</span></div>
+    <p id="s-text" class="reader s-text"></p>
+    <div class="actions">
+      <button id="s-full" class="btn primary" type="button"><svg><use href="#i-play"/></svg>Read the full page</button>
+      <button id="s-again" class="btn" type="button">Play again</button>
+      <button id="s-back" class="btn" type="button">Back</button>
     </div>
   </section>
 
+  <section id="cook" class="card cook" hidden aria-live="polite">
+    <div class="page-head">
+      <span class="meta"><span class="chip smart">Cook along</span><span id="k-count" class="chip"></span></span>
+      <span class="row"><button id="k-mic" class="btn" type="button" aria-pressed="false"><svg><use href="#i-mic"/></svg><span id="k-mic-t">Voice on</span></button><button id="k-exit" class="btn" type="button">Exit</button></span>
+    </div>
+    <p id="k-step" class="reader k-step"></p>
+    <div id="k-timer" class="k-timer" hidden>
+      <span id="k-time" class="k-time">0:00</span>
+      <span class="k-tside"><small id="k-tlabel"></small><button id="k-more" class="btn" type="button">+1 min</button></span>
+      <span class="bar k-bar" aria-hidden="true"><i id="k-tbar"></i></span>
+    </div>
+    <div class="k-ctrls">
+      <button id="k-back" class="btn" type="button">Back</button>
+      <button id="k-repeat" class="btn" type="button">Repeat</button>
+      <button id="k-wait" class="btn" type="button">Wait</button>
+      <button id="k-next" class="btn primary" type="button">Next step</button>
+    </div>
+    <p id="k-status" class="k-status"></p>
+    <p id="k-hint" class="hint"></p>
+    <details id="k-ing"><summary>Ingredients</summary><ul id="k-list"></ul></details>
+  </section>
+
   <section id="page" class="card" hidden>
-    <div class="page-head"><span class="meta"><span id="r-lang" class="chip"></span><span id="r-mode" class="chip"></span></span><span class="row"><small id="r-count"></small><button id="r-new" class="btn" type="button">New page</button></span></div>
+    <div class="page-head"><span class="meta"><span id="r-lang" class="chip"></span><span id="r-mode" class="chip"></span><span id="r-focus" class="chip smart" hidden></span></span><span class="row"><small id="r-count"></small><button id="r-all" class="btn" type="button" hidden>Read everything</button><button id="r-new" class="btn" type="button">New page</button></span></div>
     <div id="reader" class="reader"></div>
   </section>
 
