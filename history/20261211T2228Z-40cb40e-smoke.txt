@@ -1,0 +1,32 @@
+PASS  health  657ms {'ok': True, 'version': '0.1.0', 'backend': 'vertex', 'map_models': ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], 'tts_models': ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'], 'samples': ['article-hi', 'article-mr', 'forum-en', 'news-en', 'recipe-en', 'reference-en', 'story-1', 'story-2', 'story-3']}
+FAIL  map news-en  1449ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Volunteers turn a forgotten stepwell into a reading garden. About 3 minutes. Shall I read it?'
+FAIL  map article-hi  1115ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत: आँखों को आराम कैसे दें। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
+FAIL  map article-mr  842ms mode=basic lang=mr next=None missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री: एक छोटी भटकंती. सुमारे 1 मिनिटे. वाचू का?'
+FAIL  map story-1  1074ms mode=basic lang=en next=story-2 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 1. About 2 minutes. Shall I read it?'
+FAIL  map story-2  825ms mode=basic lang=en next=story-3 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 2. About 2 minutes. Shall I read it?'
+FAIL  map story-3  820ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 3. About 2 minutes. Shall I read it?'
+FAIL  map recipe-en  913ms mode=basic lang=en next=None missing=[] clutter=[] confirm="This is about Aaji's Kanda Poha (15-minute Maharashtrian breakfast). About 2 minutes. Shall I read it?"
+FAIL  map forum-en  829ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about How can a working adult learn to read Marathi in 3 months?. About 2 minutes. Shall I read it?'
+FAIL  map reference-en  1078ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Stepwell. About 2 minutes. Shall I read it?'
+FAIL  cache hit on repeat  840ms
+PASS  tts en  675ms audio/mpeg 59904 bytes model=gemini
+      saved /tmp/sutradhar-en.mp3 (listen to it)
+FAIL  tts hi  2961ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'f0a63c5f1b8c827aef437e55bbea6049'}} bytes model=?
+FAIL  tts mr  2957ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'b1da181e4d8be5d7e253bc9bfdd7cc97'}} bytes model=?
+PASS  metadata server blocked  
+
+----- PASTE THIS BACK TO CLAUDE -----
+SMOKE 3/15 passed on https://sutradhar-r4hz5pd4ra-el.a.run.app
+FAIL map news-en: 1449ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Volunteers turn a forgotten stepwell into a reading garden. About 3 minutes. Shall I read it?'
+FAIL map article-hi: 1115ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत: आँखों को आराम कैसे दें। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
+FAIL map article-mr: 842ms mode=basic lang=mr next=None missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री: एक छोटी भटकंती. सुमारे 1 मिनिटे. वाचू का?'
+FAIL map story-1: 1074ms mode=basic lang=en next=story-2 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 1. About 2 minutes. Shall I read it?'
+FAIL map story-2: 825ms mode=basic lang=en next=story-3 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 2. About 2 minutes. Shall I read it?'
+FAIL map story-3: 820ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 3. About 2 minutes. Shall I read it?'
+FAIL map recipe-en: 913ms mode=basic lang=en next=None missing=[] clutter=[] confirm="This is about Aaji's Kanda Poha (15-minute Maharashtrian breakfast). About 2 minutes. Shall I read it?"
+FAIL map forum-en: 829ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about How can a working adult learn to read Marathi in 3 months?. About 2 minutes. Shall I read it?'
+FAIL map reference-en: 1078ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Stepwell. About 2 minutes. Shall I read it?'
+FAIL cache hit on repeat: 840ms
+FAIL tts hi: 2961ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'f0a63c5f1b8c827aef437e55bbea6049'}} bytes model=?
+FAIL tts mr: 2957ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'b1da181e4d8be5d7e253bc9bfdd7cc97'}} bytes model=?
+----- END -----
