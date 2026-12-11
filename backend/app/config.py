@@ -15,7 +15,7 @@ DEFAULT_MAP_MODEL_2 = "gemini-3.8-flash"         # used once if the first model 
 DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts"       # GA, Hindi and Marathi supported
 DEFAULT_TTS_MODEL_2 = "gemini-3.8-flash-lite-tts"  # fallback if the main TTS model errors
 
-PROMPT_VERSION = "pm-2"  # bump when the page-map prompt or schema changes (invalidates cache)
+PROMPT_VERSION = "pm-3"  # bump when the page-map prompt or schema changes (invalidates cache)
 
 ALLOWED_VOICES = ("Kore", "Charon", "Aoede", "Puck", "Sulafat", "Achird", "Leda", "Orus", "Gacrux", "Schedar")
 DEFAULT_VOICE = "Kore"

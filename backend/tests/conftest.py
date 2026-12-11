@@ -55,7 +55,19 @@ class FakeGemini:
                 next_id = line.split(" ", 1)[0]
         return {"content_ids": ids, "next_link_id": next_id, "next_confidence": 0.9 if next_id else 0.0,
                 "language": self.language, "topic": "a test topic", "summary": "A test summary.",
-                "page_kind": "article"}
+                "page_kind": "article", "sections": [], "steps": [], "materials_ids": []}
+
+    async def ask_json(self, model, system, prompt, schema, timeout_s):
+        self.map_calls.append(model)
+        if self.behaviour == "fail":
+            raise GeminiError("simulated outage", retryable=True)
+        props = schema.get("properties", {})
+        if "summary" in props:
+            return {"summary": "This is a short test summary of the page content."}
+        req = prompt.splitlines()[0].split(":", 1)[1].lower()
+        words = [w for w in req.split() if len(w) > 3]
+        ids = [ln.split(" ", 1)[0] for ln in prompt.splitlines()[2:] if any(w in ln.lower() for w in words)]
+        return {"ids": ids, "found": bool(ids), "note": "only what you asked"}
 
     async def speak(self, model, text, voice, style, timeout_s):
         self.tts_calls.append((model, text, voice))

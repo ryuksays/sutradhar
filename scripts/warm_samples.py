@@ -29,7 +29,7 @@ def main(base: str) -> int:
     base = base.rstrip("/")
     with urllib.request.urlopen(base + "/api/health", timeout=30) as r:
         samples = json.loads(r.read())["samples"]
-    clips = fails = hits = 0
+    clips = fails = hits = streak = 0
     for name in samples:
         status, raw, _ = post(base, "/api/map", {"source": "sample", "sample": name})
         if status != 200:
@@ -46,8 +46,13 @@ def main(base: str) -> int:
             cache = headers.get("X-Sutradhar-Cache", headers.get("x-sutradhar-cache", "?"))
             if status != 200:
                 fails += 1
+                streak += 1
                 print(f"FAIL tts {name}: {status} {audio[:200]!r}")
+                if streak >= 3:
+                    print(f"WARM stopped early: 3 voice failures in a row ({clips} clips tried)")
+                    return 1
             else:
+                streak = 0
                 hits += cache == "hit"
                 print(f"ok   tts {name} {len(audio)} bytes {time.time() - t0:.1f}s cache={cache}")
     print(f"WARM {clips} clips, {hits} already cached, {fails} failures")

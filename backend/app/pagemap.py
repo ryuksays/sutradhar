@@ -11,10 +11,11 @@ import json
 import logging
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from .config import PROMPT_VERSION
+from .gemini import FOCUS_SCHEMA, FOCUS_SYSTEM, SUMMARY_SCHEMA, SUMMARY_SYSTEM
 from .segmenter import Link, PageParts, Segment
 
 log = logging.getLogger("sutradhar.pagemap")
@@ -46,6 +47,29 @@ _CLUTTER_ZONES = {"nav", "navbar", "menu", "footer", "sidebar", "aside", "commen
                   "breadcrumbs", "pagination", "pager", "popup", "modal", "banner", "trending", "tags",
                   "form", "header", "head"}
 
+_DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*(?:(?:to|-|–)\s*\d+(?:\.\d+)?\s*)?"
+                       r"(seconds?|secs?|minutes?|mins?|hours?|hrs?|सेकंड|मिनट|मिनिटे|मिनिटां|मिनिट|तास|घंटे|घंटा)", re.I)
+_UNIT_S = {"sec": 1, "min": 60, "hou": 3600, "hrs": 3600, "hr": 3600, "से": 1, "मि": 60, "ता": 3600, "घं": 3600}
+_CHECK = re.compile(r"((?:until|till|जब तक|पर्यंत)\b[^.;।]*|[^.;।]*\b(?:should|look for|check)\b[^.।]*[.।]?)", re.I)
+_METHOD_HEAD = re.compile(r"method|steps|instructions|directions|how to make|preparation|विधि|बनाने|कृती|पद्धत", re.I)
+_MATERIAL_HEAD = re.compile(r"ingredients|you will need|what you need|materials|सामग्री|साहित्य", re.I)
+MAX_TIMER_S = 7_200
+
+
+def parse_seconds(text: str) -> int:
+    m = _DURATION.search(text)
+    if not m:
+        return 0
+    unit = m.group(2).lower()
+    mult = next((v for k, v in _UNIT_S.items() if unit.startswith(k)), 0)
+    return int(min(MAX_TIMER_S, float(m.group(1)) * mult))
+
+
+def find_check(text: str) -> str:
+    m = _CHECK.search(text)
+    return m.group(1).strip(" ;,") if m else ""
+
+
 CONFIRM = {
     "en": ("This is about {topic}. About {n} minute{s}. Shall I read it?"),
     "hi": ("विषय: {topic}। लगभग {n} मिनट। क्या मैं पढ़ूँ?"),
@@ -62,6 +86,9 @@ class Selection:
     topic: str
     summary: str
     page_kind: str
+    sections: list[tuple[str, str]] = field(default_factory=list)   # (title, first segment id)
+    steps: list[dict] = field(default_factory=list)                 # {"id", "seconds", "check"}
+    materials_ids: list[str] = field(default_factory=list)
 
 
 def cache_key(parts: PageParts, model: str) -> str:
@@ -139,7 +166,34 @@ def validate_selection(data: dict, parts: PageParts, page_url: str) -> Selection
     topic = _clean_phrase(data.get("topic"), 120) or parts.title[:120] or "this page"
     summary = _clean_phrase(data.get("summary"), 300)
     kind = str(data.get("page_kind") or "other")[:40]
-    return Selection(ids, nxt, conf if nxt else 0.0, lang, topic, summary, kind)
+    content = set(ids)
+    sections: list[tuple[str, str]] = []
+    for sec in (data.get("sections") or [])[:12]:
+        if not isinstance(sec, dict):
+            continue
+        title, first = _clean_phrase(sec.get("title"), 60), str(sec.get("first_id") or "").strip().lower()
+        if title and first in content and first not in [f for _, f in sections]:
+            sections.append((title, first))
+    sections.sort(key=lambda t: known[t[1]])
+    steps: list[dict] = []
+    for st in (data.get("steps") or [])[:40]:
+        if not isinstance(st, dict):
+            continue
+        sid = str(st.get("id") or "").strip().lower()
+        if sid not in content or any(x["id"] == sid for x in steps):
+            continue
+        try:
+            secs = max(0, min(MAX_TIMER_S, int(st.get("seconds") or 0)))
+        except (TypeError, ValueError):
+            secs = 0
+        check = _clean_phrase(st.get("check"), 240)
+        if check and check.lower() not in by_id[sid].text.lower():
+            check = ""  # must be the page's own words
+        steps.append({"id": sid, "seconds": secs, "check": check})
+    steps.sort(key=lambda x: known[x["id"]])
+    materials = [m for m in _expand_ids(data.get("materials_ids") or [], known) if m in content]
+    return Selection(ids, nxt, conf if nxt else 0.0, lang, topic, summary, kind,
+                     sections if len(sections) >= 2 else [], steps if len(steps) >= 2 else [], materials)
 
 
 def _clean_phrase(value, limit: int) -> str:
@@ -219,7 +273,30 @@ def heuristic_selection(parts: PageParts, page_url: str) -> Selection:
     first_text = next((segs[i].text for i in sorted(keep_set) if segs[i].tag not in HEADING_TAGS), "")
     summary = re.split(r"(?<=[.!?।])\s", first_text)[0][:200] if first_text else ""
     nxt = _heuristic_next(parts.links, page_url)
-    return Selection(ids, nxt, 0.6 if nxt else 0.0, lang, topic or (segs[0].text[:80] if segs else ""), summary, "other")
+    sections, steps, materials = _heuristic_structure([segs[i] for i in sorted(keep_set)])
+    return Selection(ids, nxt, 0.6 if nxt else 0.0, lang, topic or (segs[0].text[:80] if segs else ""), summary,
+                     "how_to" if steps else "other", sections, steps, materials)
+
+
+def _heuristic_structure(content: list[Segment]) -> tuple[list[tuple[str, str]], list[dict], list[str]]:
+    sections: list[tuple[str, str]] = []
+    steps: list[dict] = []
+    materials: list[str] = []
+    zone = ""
+    for i, s in enumerate(content):
+        if s.tag in ("h2", "h3"):
+            nxt = content[i + 1].id if i + 1 < len(content) else s.id
+            sections.append((s.text[:60], s.id if nxt else s.id))
+            zone = "method" if _METHOD_HEAD.search(s.text) else "materials" if _MATERIAL_HEAD.search(s.text) else ""
+            continue
+        if s.tag in HEADING_TAGS:
+            zone = ""
+            continue
+        if zone == "method" and s.tag in ("li", "p"):
+            steps.append({"id": s.id, "seconds": parse_seconds(s.text), "check": find_check(s.text)})
+        elif zone == "materials" and s.tag == "li":
+            materials.append(s.id)
+    return (sections if len(sections) >= 2 else []), (steps if len(steps) >= 2 else []), materials
 
 
 def _heuristic_next(links: list[Link], page_url: str) -> Link | None:
@@ -253,7 +330,7 @@ def build_blocks(segments: list[Segment], max_chars: int) -> list[dict]:
         speak = "\n\n".join(s.text + (_stop(s.text) if s.tag in HEADING_TAGS and s.text[-1:] not in ".!?।:" else "")
                             for s in cur)
         blocks.append({"id": f"b{len(blocks) + 1}", "parts": parts, "speak": speak,
-                       "chars": len(speak)})
+                       "chars": len(speak), "ids": [s.id for s in cur]})
         cur.clear()
 
     for s in segments:
@@ -285,7 +362,19 @@ def assemble(parts: PageParts, sel: Selection, *, mode: str, notice: str | None,
             sample = m.group(1) if m else None
         nxt = {"url": sel.next_link.url, "label": sel.next_link.text, "confidence": round(sel.next_confidence, 2),
                "sample": sample}
+    block_of: dict[str, int] = {}
+    for bi, b in enumerate(blocks):
+        for sid in b.pop("ids"):
+            block_of[sid] = bi
+    sections = [{"title": t, "block": block_of[f]} for t, f in sel.sections if f in block_of]
+    cook = None
+    if sel.steps:
+        cook = {"ingredients": [by_id[m].text for m in sel.materials_ids if m in by_id],
+                "steps": [{"text": by_id[x["id"]].text, "seconds": x["seconds"], "check": x["check"]}
+                          for x in sel.steps if x["id"] in by_id]}
     return {
+        "sections": sections,
+        "cook": cook,
         "mode": mode,
         "notice": notice,
         "cached": cached,
@@ -306,7 +395,36 @@ def assemble(parts: PageParts, sel: Selection, *, mode: str, notice: str | None,
 
 def selection_to_cache(sel: Selection) -> bytes:
     return json.dumps({"content_ids": sel.content_ids,
+                       "sections": [{"title": t, "first_id": f} for t, f in sel.sections],
+                       "steps": sel.steps, "materials_ids": sel.materials_ids,
                        "next_link_id": sel.next_link.id if sel.next_link else "",
                        "next_confidence": sel.next_confidence, "language": sel.language,
                        "topic": sel.topic, "summary": sel.summary, "page_kind": sel.page_kind},
                       ensure_ascii=False).encode()
+
+
+SUMMARY_SYSTEM_REF = (SUMMARY_SYSTEM, SUMMARY_SCHEMA)
+FOCUS_SYSTEM_REF = (FOCUS_SYSTEM, FOCUS_SCHEMA)
+_STOP = {"the", "and", "for", "with", "about", "only", "just", "read", "part", "parts", "please", "tell", "what",
+         "how", "the", "me", "want", "hear", "this", "that", "from", "page", "पढ़ो", "सिर्फ", "केवल", "बारे",
+         "में", "का", "की", "के", "फक्त", "वाचा", "बद्दल"}
+
+
+def keyword_focus(content: list[Segment], ask: str) -> tuple[list[str], bool]:
+    """Basic-mode focus: a heading whose words match pulls in its whole section; otherwise matching segments."""
+    words = {w for w in re.findall(r"[^\W_]{3,}", ask.lower()) if w not in _STOP}
+    if not words:
+        return [], False
+    ids: list[str] = []
+    in_section = False
+    for s in content:
+        low = s.text.lower()
+        hit = any(w in low or (len(w) > 4 and w[:-1] in low) for w in words)
+        if s.tag in HEADING_TAGS:
+            in_section = hit
+            if hit:
+                ids.append(s.id)
+            continue
+        if in_section or hit:
+            ids.append(s.id)
+    return ids, bool(ids)

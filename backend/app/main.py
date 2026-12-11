@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import hashlib
 import json
 import logging
@@ -71,6 +72,17 @@ class MapRequest(BaseModel):
     html: str | None = Field(default=None, max_length=3_000_000)
     page_url: str | None = Field(default=None, max_length=4096)
     sample: str | None = Field(default=None, max_length=64)
+
+
+class SummaryRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page: MapRequest
+
+
+class FocusRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    page: MapRequest
+    ask: str = Field(min_length=1, max_length=200)
 
 
 class TtsRequest(BaseModel):
@@ -179,10 +191,11 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
     async def limits():
         return {"remaining_today": await budget.remaining()}
 
-    @app.post("/api/map")
-    async def map_page(req: MapRequest, request: Request):
-        if not limiter.allow("map", _client_ip(request)):
-            raise rate_limited()
+    map_breaker = Breaker(threshold=4, cooldown_s=60)
+    summaries = MemoryLRU(max_items=500, max_bytes=4 * 1024 * 1024)
+
+    async def _understand(req: MapRequest, rid: str):
+        """Segment the page and get a reading plan. Returns (parts, page_url, cacheable, selection, result)."""
         parts, page_url, cacheable = await _parts_for(req)
         if not parts.segments:
             raise page_empty()
@@ -190,20 +203,19 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         map_id = key[:16]
         sel = None
         mode, notice, cached = "smart", None, False
-        if cacheable:
-            raw = await cache.get(f"pagemap/v1/{key}.json")
-            if raw:
-                try:
-                    sel = pagemap.validate_selection(json.loads(raw), parts, page_url)
-                    cached = sel is not None
-                except (json.JSONDecodeError, TypeError, ValueError):
-                    sel = None
+        raw = await cache.get(f"pagemap/v1/{key}.json") if cacheable else None
+        if raw:
+            try:
+                sel = pagemap.validate_selection(json.loads(raw), parts, page_url)
+                cached = sel is not None
+            except (json.JSONDecodeError, TypeError, ValueError):
+                sel = None
         if sel is None:
             if settings.backend == "offline":
-                sel = pagemap.heuristic_selection(parts, page_url)
                 mode, notice = "basic", "Smart reading is switched off right now, so I'm using basic mode."
+            elif not map_breaker.allow():
+                mode, notice = "basic", "Smart reading isn't available right now, so I'm using basic mode."
             elif not await budget.take("map"):
-                sel = pagemap.heuristic_selection(parts, page_url)
                 mode, notice = "basic", daily_cap_reached("map").message
             else:
                 prompt = pagemap.build_prompt(parts, page_url)
@@ -219,11 +231,15 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
                         break
                     log.warning(json.dumps({"event": "map_invalid", "model": model, "map_id": map_id}))
                 if sel is None:
-                    sel = pagemap.heuristic_selection(parts, page_url)
+                    map_breaker.fail()
                     mode = "basic"
-                    notice = "Smart reading isn't available right now, so I'm using basic mode. It may read a few extra bits like menus."
-                elif cacheable:
-                    await cache.put(f"pagemap/v1/{key}.json", pagemap.selection_to_cache(sel), "application/json")
+                    notice = "Smart reading isn't available right now, so I'm using basic mode. It may read a few extra bits."
+                else:
+                    map_breaker.ok()
+                    if cacheable:
+                        await cache.put(f"pagemap/v1/{key}.json", pagemap.selection_to_cache(sel), "application/json")
+            if sel is None:
+                sel = pagemap.heuristic_selection(parts, page_url)
         result = pagemap.assemble(parts, sel, mode=mode, notice=notice, cached=cached,
                                   max_tts_chars=settings.max_tts_chars, map_id=map_id)
         if cacheable:
@@ -231,11 +247,98 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             for spoken in [result["confirm_line"]] + [b["speak"] for b in result["blocks"]]:
                 public_text.put(_hash(spoken), tag)
         host = urlsplit(page_url).netloc if page_url.startswith("http") else req.source
-        log.info(json.dumps({"event": "map", "rid": request.state.rid, "source": req.source,
+        log.info(json.dumps({"event": "map", "rid": rid, "source": req.source,
                              "host_hash": _hash(host), "mode": mode, "cached": cached,
                              "segments": len(parts.segments), "blocks": len(result["blocks"]),
-                             "lang": result["language"], "has_next": bool(result["next"])}))
-        return result
+                             "lang": result["language"], "has_next": bool(result["next"]),
+                             "sections": len(result["sections"]), "cook": bool(result["cook"])}))
+        return parts, page_url, cacheable, sel, result
+
+    @app.post("/api/map")
+    async def map_page(req: MapRequest, request: Request):
+        if not limiter.allow("map", _client_ip(request)):
+            raise rate_limited()
+        return (await _understand(req, request.state.rid))[4]
+
+    @app.post("/api/summary")
+    async def summary(req: SummaryRequest, request: Request):
+        if not limiter.allow("map", _client_ip(request)):
+            raise rate_limited()
+        parts, _, cacheable, sel, result = await _understand(req.page, request.state.rid)
+        unavailable = AppError("SUMMARY_UNAVAILABLE", 503, "A summary needs Gemini, which isn't answering right now. You can still listen to the whole page.", retryable=True)
+        skey = f"{result['map_id']}|{settings.map_models[0]}"
+        if cacheable and (hit := summaries.get(skey)):
+            text = hit.decode()
+        else:
+            if settings.backend == "offline" or not map_breaker.allow() or not await budget.take("map"):
+                raise unavailable
+            by_id = {s.id: s for s in parts.segments}
+            body = "\n\n".join(by_id[i].text for i in sel.content_ids if i in by_id)[:24_000]
+            lang_name = {"en": "English", "hi": "Hindi", "mr": "Marathi"}.get(result["language"], "the content's own language")
+            prompt = f"LANGUAGE: {lang_name}\nCONTENT:\n{body}"
+            text = ""
+            for model in (m for m in settings.map_models if m):
+                try:
+                    data, _ = await call_with_fallback((model,), "ask_json", gemini, pagemap.SUMMARY_SYSTEM_REF[0],
+                                                       prompt, pagemap.SUMMARY_SYSTEM_REF[1], settings.map_timeout_s)
+                except GeminiError:
+                    continue
+                text = re.sub(r"\s+", " ", str(data.get("summary") or "")).strip()  # type: ignore[union-attr]
+                if 20 <= len(text) <= 1_400:
+                    break
+                text = ""
+            if not text:
+                map_breaker.fail()
+                raise unavailable
+            if cacheable:
+                summaries.put(skey, text.encode())
+                public_text.put(_hash(text), b"pub")
+        return {"summary": text, "language": result["language"], "topic": result["topic"],
+                "label": "Summary by Gemini, not the page's own words."}
+
+    @app.post("/api/focus")
+    async def focus(req: FocusRequest, request: Request):
+        if not limiter.allow("map", _client_ip(request)):
+            raise rate_limited()
+        ask = re.sub(r"\s+", " ", req.ask).strip()
+        if not ask:
+            raise bad_input("Please say what you'd like to hear.")
+        parts, page_url, cacheable, sel, result = await _understand(req.page, request.state.rid)
+        by_id = {s.id: s for s in parts.segments}
+        content = [by_id[i] for i in sel.content_ids if i in by_id]
+        ids: list[str] = []
+        note, found, how = "", False, "basic"
+        if settings.backend != "offline" and map_breaker.allow() and await budget.take("map"):
+            lines = [f"REQUEST: {ask[:200]}", "SEGMENTS:"] + [f"{s.id} [{s.tag}] {s.text[:500]}" for s in content]
+            for model in (m for m in settings.map_models if m):
+                try:
+                    data, _ = await call_with_fallback((model,), "ask_json", gemini, pagemap.FOCUS_SYSTEM_REF[0],
+                                                       "\n".join(lines)[:60_000], pagemap.FOCUS_SYSTEM_REF[1],
+                                                       settings.map_timeout_s)
+                except GeminiError:
+                    continue
+                allowed = {s.id for s in content}
+                picked = [i for i in pagemap._expand_ids(data.get("ids") or [], {s.id: n for n, s in enumerate(parts.segments)})  # type: ignore[union-attr]
+                          if i in allowed]
+                order = {s.id: n for n, s in enumerate(content)}
+                ids = sorted(picked, key=lambda i: order[i])
+                found = bool(data.get("found")) and bool(ids)  # type: ignore[union-attr]
+                note = pagemap._clean_phrase(data.get("note"), 80)  # type: ignore[union-attr]
+                how = "smart"
+                break
+        if how == "basic":
+            ids, found = pagemap.keyword_focus(content, ask)
+        if not found:
+            return {"focus": {"ask": ask, "found": False, "note": "", "mode": how,
+                              "message": "I couldn't find that on this page. You can listen to all of it instead."}}
+        focused = dataclasses.replace(sel, content_ids=ids, sections=[], steps=[], materials_ids=[])
+        res = pagemap.assemble(parts, focused, mode=result["mode"], notice=None, cached=False,
+                               max_tts_chars=settings.max_tts_chars, map_id=result["map_id"])
+        if cacheable:
+            for b in res["blocks"]:
+                public_text.put(_hash(b["speak"]), b"pub")
+        res["focus"] = {"ask": ask, "found": True, "note": note or f"only: {ask}", "mode": how}
+        return res
 
     async def _parts_for(req: MapRequest) -> tuple[PageParts, str, bool]:
         """Returns (parts, page_url, cacheable). Only anonymous public content is cacheable."""
