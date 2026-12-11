@@ -1,0 +1,13 @@
+{
+  "_about": "Automated narrator QA, run by CI after a deploy whenever run_id changes. Each candidate is spoken in en/hi/mr; Gemini listens, transcribes and scores it; the transcript is also compared word-for-word with the source text. Max clips = 3 x candidates (bounded).",
+  "run_id": "1",
+  "tts_model": "gemini-3.8-flash-tts",
+  "rater_model": "gemini-3.8-flash",
+  "max_chars": 520,
+  "candidates": [
+    {"name": "A", "voice": "Kore", "style": ""},
+    {"name": "B", "voice": "Kore", "style": "Read the following aloud like a warm, unhurried audiobook narrator speaking to one listener:"},
+    {"name": "C", "voice": "Sulafat", "style": "Read the following aloud like a warm, unhurried audiobook narrator speaking to one listener:"},
+    {"name": "D", "voice": "Charon", "style": "Read the following aloud like a warm, unhurried audiobook narrator speaking to one listener:"}
+  ]
+}

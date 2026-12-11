@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import pagemap
 from .audio import AudioError, encode_for_browser
-from .config import ALLOWED_VOICES, DEFAULT_VOICE, Settings, load_settings
+from .config import ALLOWED_VOICES, Settings, load_settings
 from .errors import (AppError, bad_input, daily_cap_reached, page_empty, rate_limited,
                      tts_unavailable)
 from .fetcher import Resolver, fetch_page, system_resolver
@@ -74,7 +74,8 @@ class MapRequest(BaseModel):
 class TtsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=3_000)
-    voice: str = DEFAULT_VOICE
+    lang: Literal["en", "hi", "mr", "other"] = "other"
+    voice: str | None = Field(default=None, max_length=32)
 
 
 def _client_ip(request: Request) -> str:
@@ -105,7 +106,9 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
     budget = budget or Budget({"map": settings.daily_map_cap, "tts": settings.daily_tts_cap},
                               settings.cache_bucket)
     limiter = IpLimiter({"map": settings.ip_map_per_10min, "tts": settings.ip_tts_per_10min})
-    public_blocks = MemoryLRU(max_items=20_000, max_bytes=8 * 1024 * 1024)  # hashes of public text
+    # Hashes of text that came from public pages ("pub") or our own samples ("sample").
+    # Only these may have their audio reused; only sample audio is ever written to storage.
+    public_text = MemoryLRU(max_items=20_000, max_bytes=8 * 1024 * 1024)
     samples = list_samples()
 
     app = FastAPI(title="Sutradhar", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
@@ -134,8 +137,9 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
                                  "status": resp.status_code, "ms": round((time.perf_counter() - start) * 1000)}))
         else:
             resp.headers["Content-Security-Policy"] = (
-                "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; "
-                "script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+                "default-src 'self'; img-src 'self' data:; media-src 'self' blob: data:; style-src 'self'; "
+                "script-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; "
+                "base-uri 'none'; form-action 'self'")
         return resp
 
     @app.exception_handler(AppError)
@@ -217,8 +221,9 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         result = pagemap.assemble(parts, sel, mode=mode, notice=notice, cached=cached,
                                   max_tts_chars=settings.max_tts_chars, map_id=map_id)
         if cacheable:
-            for b in result["blocks"]:
-                public_blocks.put(_hash(b["speak"]), b"1")
+            tag = b"sample" if req.source == "sample" else b"pub"
+            for spoken in [result["confirm_line"]] + [b["speak"] for b in result["blocks"]]:
+                public_text.put(_hash(spoken), tag)
         host = urlsplit(page_url).netloc if page_url.startswith("http") else req.source
         log.info(json.dumps({"event": "map", "rid": request.state.rid, "source": req.source,
                              "host_hash": _hash(host), "mode": mode, "cached": cached,
@@ -270,13 +275,15 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             raise bad_input("There's no text to read.")
         if len(text) > settings.max_tts_chars:
             raise bad_input(f"Each piece to read must be {settings.max_tts_chars:,} characters or fewer.")
-        if req.voice not in ALLOWED_VOICES:
+        voice = req.voice or settings.tts_voices.get(req.lang) or settings.tts_voices["other"]
+        if voice not in ALLOWED_VOICES:
             raise bad_input("That voice isn't available.")
         if not limiter.allow("tts", _client_ip(request)):
             raise rate_limited()
-        text_hash = _hash(text)
-        public = public_blocks.get(text_hash) is not None
-        akey = f"audio/v1/{hashlib.sha256(f'{settings.tts_models[0]}|{req.voice}|{settings.tts_style}|{text}'.encode()).hexdigest()}.mp3"
+        origin = public_text.get(_hash(text))
+        public = origin is not None
+        place = "audio/sample/v1" if origin == b"sample" else "audio/mem/v1"
+        akey = f"{place}/{hashlib.sha256(f'{settings.tts_models[0]}|{voice}|{settings.tts_style}|{text}'.encode()).hexdigest()}.mp3"
         if public:
             hit = await cache.get(akey)
             if hit:
@@ -286,7 +293,7 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         if not await budget.take("tts"):
             raise daily_cap_reached("tts")
         try:
-            (data, mime), model = await call_with_fallback(settings.tts_models, "speak", gemini, text, req.voice,
+            (data, mime), model = await call_with_fallback(settings.tts_models, "speak", gemini, text, voice,
                                                            settings.tts_style, settings.tts_timeout_s)  # type: ignore[misc]
             audio, ctype = encode_for_browser(data, mime)
         except (GeminiError, AudioError) as exc:

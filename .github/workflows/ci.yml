@@ -1,0 +1,154 @@
+# Every push to main: test -> deploy (only if tests pass) -> live checks -> report.
+# Google Cloud login is keyless (Workload Identity Federation), limited to this repo's main branch.
+# Reports land on the "qa-reports" branch so they can be read without opening any console.
+name: test-deploy-check
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: main-pipeline
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      ready: ${{ steps.cfg.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Secret scan
+        run: bash scripts/check_secrets.sh
+      - name: Unit tests
+        working-directory: backend
+        run: |
+          pip install -q -r requirements-dev.txt
+          python -m pytest
+      - name: Deploy config present?
+        id: cfg
+        run: |
+          set -a; . deploy/gcp.env; set +a
+          echo "ready=${READY}" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: test
+    if: needs.test.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      url: ${{ steps.run.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Load config
+        run: grep -E '^[A-Z_]+=' deploy/gcp.env >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+      - name: Build and push image
+        run: |
+          IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/sutradhar/app:${GITHUB_SHA}"
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      - name: Deploy to Cloud Run
+        id: run
+        run: |
+          python3 - <<'PY'
+          import json, os
+          vals = {}
+          for line in open("deploy/service.env", encoding="utf-8"):
+              line = line.strip()
+              if line and not line.startswith("#") and "=" in line:
+                  k, v = line.split("=", 1)
+                  vals[k.strip()] = v.strip()
+          vals["GOOGLE_CLOUD_PROJECT"] = os.environ["PROJECT_ID"]
+          vals["CACHE_BUCKET"] = os.environ["BUCKET"]
+          with open("/tmp/env.yaml", "w", encoding="utf-8") as f:
+              for k, v in vals.items():
+                  f.write(f"{k}: {json.dumps(v)}\n")
+          PY
+          gcloud run deploy sutradhar --image "$IMAGE" --region "$REGION" --project "$PROJECT_ID" \
+            --service-account "$RUNTIME_SA" --allow-unauthenticated --env-vars-file /tmp/env.yaml \
+            --cpu 1 --memory 512Mi --concurrency 40 --min-instances 0 --max-instances 3 \
+            --timeout 120 --cpu-boost --quiet
+          URL="$(gcloud run services describe sutradhar --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "Deployed: $URL"
+
+  check:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      URL: ${{ needs.deploy.outputs.url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Load config
+        run: grep -E '^[A-Z_]+=' deploy/gcp.env >> "$GITHUB_ENV"
+      - name: Live smoke test
+        run: |
+          mkdir -p out
+          python3 scripts/smoke_live.py "$URL" > out/smoke.txt 2>&1 || echo "SMOKE_FAILED=1" >> "$GITHUB_ENV"
+          cat out/smoke.txt
+      - name: Warm sample audio
+        run: python3 scripts/warm_samples.py "$URL" > out/warm.txt 2>&1 || true; tail -3 out/warm.txt
+      - name: Fetch last reports
+        run: git fetch --depth 1 origin qa-reports && git show origin/qa-reports:latest/qa_run_id.txt > out/last_qa_run_id.txt 2>/dev/null || echo none > out/last_qa_run_id.txt
+      - name: Decide narrator QA
+        run: |
+          WANT="$(python3 -c 'import json;print(json.load(open("evals/voice_qa.json"))["run_id"])')"
+          if [ "$WANT" != "$(cat out/last_qa_run_id.txt)" ]; then echo "RUN_QA=$WANT" >> "$GITHUB_ENV"; fi
+      - if: env.RUN_QA != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+      - name: Narrator QA
+        if: env.RUN_QA != ''
+        env:
+          SUTRADHAR_BACKEND: vertex
+          GOOGLE_CLOUD_PROJECT: ${{ env.PROJECT_ID }}
+        run: |
+          pip install -q -r backend/requirements.txt
+          timeout 1200 python3 evals/voice_qa.py
+          echo "$RUN_QA" > out/qa_run_id.txt
+      - name: Publish reports to qa-reports branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          STAMP="$(date -u +%Y%m%dT%H%MZ)-${GITHUB_SHA::7}"
+          cd "$RUNNER_TEMP"
+          if git clone --depth 1 --branch qa-reports "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" rep 2>/dev/null; then cd rep; else
+            mkdir rep && cd rep && git init -q -b qa-reports && git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"; fi
+          mkdir -p latest history
+          cp "$GITHUB_WORKSPACE"/out/*.txt latest/ 2>/dev/null || true
+          if [ -d "$GITHUB_WORKSPACE/out/qa" ]; then rm -f latest/best_*.mp3; cp -r "$GITHUB_WORKSPACE"/out/qa/* latest/; cp "$GITHUB_WORKSPACE/out/qa/report.md" "history/${STAMP}-voice.md" 2>/dev/null || true; fi
+          { echo "commit=${GITHUB_SHA}"; echo "url=${URL}"; echo "time=$(date -u +%FT%TZ)"; echo "smoke_failed=${SMOKE_FAILED:-0}"; } > latest/deploy.txt
+          cp latest/smoke.txt "history/${STAMP}-smoke.txt" 2>/dev/null || true
+          ls -1t history | tail -n +41 | while read -r f; do rm -f "history/$f"; done
+          git add -A
+          git -c user.name="sutradhar-ci" -c user.email="ci@users.noreply.github.com" commit -qm "reports ${STAMP}" || exit 0
+          git push -q origin qa-reports
+      - name: Fail if smoke failed
+        if: env.SMOKE_FAILED == '1'
+        run: exit 1

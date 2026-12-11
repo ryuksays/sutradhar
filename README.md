@@ -5,7 +5,7 @@ Smart mode keeps the real content of a page (the article, the story chapter), sk
 
 Prototype for the Hack2skill *Build with Google Gemini* hackathon (Open Innovation: Real-World Voice AI), team RyuksOne.
 
-> Status: **chunk A of 6 built**: backend (page map + voice), sample pages, 83 automated tests. Web demo, Chrome extension and evals come next. This README only claims what works today.
+> Status: backend, web demo and automated test/deploy/QA pipeline built (86 automated tests). Chrome extension and real-page evals come next. This README only claims what works today.
 
 ## How it works
 1. **Segment.** The server splits the page into numbered text segments and links. Password forms and input values are never collected.
@@ -16,7 +16,7 @@ Prototype for the Hack2skill *Build with Google Gemini* hackathon (Open Innovati
 Details: [docs/DECISIONS.md](docs/DECISIONS.md) · What can break: [docs/BREAKING_POINTS.md](docs/BREAKING_POINTS.md)
 
 ## Privacy
-Pages are processed for the request only. Only maps of public pages are cached, with no page text in them. Pasted text and pages sent from the extension are never stored. Password fields are never read.
+Nothing you send is stored. Pages and text are processed in memory for the request and forgotten. The only stored audio is for our own sample pages. Password fields are never read.
 
 ## Run the tests
 ```

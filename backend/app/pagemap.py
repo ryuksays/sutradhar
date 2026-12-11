@@ -21,6 +21,7 @@ log = logging.getLogger("sutradhar.pagemap")
 
 HEADING_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 BLOCK_TARGET = 900
+FIRST_BLOCK_TARGET = 320  # short first block: the voice starts fast, the rest loads while it speaks
 CHARS_PER_MINUTE = 900
 SAMPLE_HOST = "sample.sutradhar"
 
@@ -232,7 +233,8 @@ def build_blocks(segments: list[Segment], max_chars: int) -> list[dict]:
     for s in segments:
         size = sum(len(x.text) + 2 for x in cur)
         starts_section = s.tag in ("h1", "h2", "h3") and cur
-        if starts_section or (cur and size + len(s.text) > min(BLOCK_TARGET, max_chars)):
+        target = FIRST_BLOCK_TARGET if not blocks else BLOCK_TARGET
+        if starts_section or (cur and size + len(s.text) > min(target, max_chars)):
             flush()
         cur.append(s)
     flush()

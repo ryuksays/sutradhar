@@ -23,11 +23,11 @@ The words spoken always come from the page itself, so the narrator cannot halluc
 ## D4. Basic mode (no AI) is a real safety net
 Deterministic rules (zones, link density, length, rel=next, next-page words in English/Hindi/Marathi). It passes all 6 sample pages on its own (tests). It is used when Gemini is down, over budget, or switched off.
 
-## D5. What is cached, and what never is
-- Cached: page maps of **public pages the server fetched itself** (and the samples). The map holds IDs, topic and summary, **no page text**. Keyed by a hash of the content, so a changed page is understood again.
-- Cached: audio, only for text that came from those public pages.
-- Never cached: pasted text, or pages sent by the extension (they may be private, logged-in pages).
-- Never collected: values of form fields; any form containing a password field is dropped whole.
+## D5. Nothing a user sends is stored (zero retention)
+- Pages, pasted text and pages from the extension are processed in the server's memory for the request and forgotten. Page maps and their audio stay briefly in that server's memory (so the same page isn't understood twice), never on disk. A restart forgets them.
+- The only things written to storage: audio of **our own sample pages** (so judges get instant playback at no cost) and anonymous daily counters for the spend cap. The bucket deletes counters after 30 days and audio after 60.
+- Form field values are never collected, and any form containing a password field is dropped whole.
+- Roadmap: on-device cache, then on-device models (Gemma), so a page never has to leave the phone.
 
 ## D6. Spend guards
 - A daily cap on Gemini calls (default 300 page maps, 500 voice clips, reset at midnight IST), shared across instances via the bucket. If the bucket fails, each instance gets a quarter of the cap (fail safe).
@@ -41,3 +41,9 @@ Gemini returns 24 kHz 16-bit PCM. We send 48 kbps mono MP3: about 6x smaller tha
 
 ## D8. SSRF protection on URL fetch
 Only http/https on ports 80/443, no credentials in the URL, and every resolved IP must be public. The connection goes to the checked IP (TLS still verifies the hostname), and this is re-checked on every redirect. The metadata server (169.254.169.254) is explicitly tested.
+
+## D9. Automation: push = test, deploy, check, report
+GitHub Actions logs in to Google Cloud with no keys (Workload Identity Federation, only this repo's main branch). Each push runs the unit tests and the secret scan. If they pass, it deploys to Cloud Run, then runs the live smoke test, warms the sample audio, and (when `evals/voice_qa.json` run_id changes) runs the narrator QA. Results are committed to the `qa-reports` branch.
+
+## D10. Narrator QA before a human listens
+Gemini TTS speaks real passages in en/hi/mr for each candidate voice and style. A different Gemini model listens and transcribes, then scores naturalness, pronunciation and pacing, and flags any instruction read aloud. The transcript is also compared character by character with the source text. Only candidates passing the hard gates can win; the winners' clips are saved for a final human listen.

@@ -69,7 +69,7 @@ def main(base: str) -> int:
     check("cache hit on repeat", status == 200 and isinstance(res, dict) and res.get("cached") is True, f"{ms:.0f}ms")
 
     for lang, text in sorted(first_blocks.items()):
-        status, audio, headers, ms = call(base, "/api/tts", {"text": text[:600]})
+        status, audio, headers, ms = call(base, "/api/tts", {"text": text[:600], "lang": lang})
         ctype = headers.get("Content-Type", headers.get("content-type", ""))
         ok = status == 200 and isinstance(audio, bytes) and len(audio) > 2000 and ctype.startswith("audio/")
         model = headers.get("X-Sutradhar-Model", headers.get("x-sutradhar-model", "?"))

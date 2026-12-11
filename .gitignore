@@ -11,3 +11,4 @@ credentials*.json
 .DS_Store
 dist/
 *.zip
+out/

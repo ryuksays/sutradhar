@@ -182,3 +182,16 @@ def test_junk_from_first_model_tries_second(make_client):
     client, fake = make_client(gemini=FakeGemini("junk"))
     client.post("/api/map", json={"source": "sample", "sample": "news-en"})
     assert len(fake.map_calls) == 2
+
+
+def test_voice_chosen_by_language(make_client):
+    client, fake = make_client(tts_voices={"en": "Kore", "hi": "Leda", "mr": "Orus", "other": "Kore"})
+    client.post("/api/tts", json={"text": "नमस्ते", "lang": "hi"})
+    client.post("/api/tts", json={"text": "नमस्कार", "lang": "mr"})
+    assert [c[2] for c in fake.tts_calls] == ["Leda", "Orus"]
+
+
+def test_first_block_is_short_for_fast_start(make_client):
+    client, _ = make_client()
+    res = client.post("/api/map", json={"source": "sample", "sample": "news-en"}).json()
+    assert res["blocks"][0]["chars"] <= 400

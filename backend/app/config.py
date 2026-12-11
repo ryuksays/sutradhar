@@ -17,7 +17,7 @@ DEFAULT_TTS_MODEL_2 = "gemini-3.8-flash-lite-tts"  # fallback if the main TTS mo
 
 PROMPT_VERSION = "pm-1"  # bump when the page-map prompt or schema changes (invalidates cache)
 
-ALLOWED_VOICES = ("Kore", "Charon", "Aoede", "Puck", "Sulafat", "Achird")
+ALLOWED_VOICES = ("Kore", "Charon", "Aoede", "Puck", "Sulafat", "Achird", "Leda", "Orus", "Gacrux", "Schedar")
 DEFAULT_VOICE = "Kore"
 
 
@@ -49,6 +49,7 @@ class Settings:
     map_models: tuple[str, ...]
     tts_models: tuple[str, ...]
     tts_style: str
+    tts_voices: dict            # language -> voice, e.g. {"en": "Kore", "hi": "Kore", "mr": "Kore"}
     cache_bucket: str
     # input bounds
     max_url_len: int
@@ -84,6 +85,14 @@ def load_settings() -> Settings:
     tts_style = _str("TTS_STYLE", "")
     if len(tts_style) > 200:
         raise ConfigError("TTS_STYLE must be 200 characters or fewer")
+    voices: dict[str, str] = {}
+    for pair in _str("TTS_VOICES", "en:Kore,hi:Kore,mr:Kore,other:Kore").split(","):
+        lang, _, voice = pair.partition(":")
+        lang, voice = lang.strip(), voice.strip()
+        if lang not in ("en", "hi", "mr", "other") or voice not in ALLOWED_VOICES:
+            raise ConfigError(f"TTS_VOICES entry {pair!r} must look like en:Kore with a voice from {ALLOWED_VOICES}")
+        voices[lang] = voice
+    voices.setdefault("other", DEFAULT_VOICE)
     origins = tuple(o.strip() for o in _str("ALLOWED_ORIGINS", "").split(",") if o.strip())
     return Settings(
         backend=backend,
@@ -93,6 +102,7 @@ def load_settings() -> Settings:
         map_models=(_str("MAP_MODEL", DEFAULT_MAP_MODEL), _str("MAP_MODEL_2", DEFAULT_MAP_MODEL_2)),
         tts_models=(_str("TTS_MODEL", DEFAULT_TTS_MODEL), _str("TTS_MODEL_2", DEFAULT_TTS_MODEL_2)),
         tts_style=tts_style,
+        tts_voices=voices,
         cache_bucket=_str("CACHE_BUCKET", ""),
         max_url_len=_int("MAX_URL_LEN", 2048, 64, 4096),
         max_text_chars=_int("MAX_TEXT_CHARS", 60_000, 1_000, 200_000),

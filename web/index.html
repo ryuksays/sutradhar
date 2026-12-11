@@ -1,4 +1,102 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sutradhar</title></head>
-<body><p>Sutradhar is being built. The reading API is at /api/health.</p></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sutradhar: the narrator for any page</title>
+<meta name="description" content="Sutradhar reads web pages aloud like a human narrator. It keeps the real content, skips menus, ads and comments, and turns the page for you. English, Hindi, Marathi.">
+<meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15130f" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<svg width="0" height="0" class="sr-only" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="5" width="4.5" height="14" rx="1.2"/><rect fill="currentColor" x="13.5" y="5" width="4.5" height="14" rx="1.2"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M6 5h2v14H6zM19 6.2v11.6a1 1 0 0 1-1.5.86L9.6 13.7a1 1 0 0 1 0-1.72l7.9-5.64A1 1 0 0 1 19 6.2z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M16 5h2v14h-2zM5 6.2v11.6a1 1 0 0 0 1.5.86l7.9-5.04a1 1 0 0 0 0-1.72L6.5 5.34A1 1 0 0 0 5 6.2z"/></symbol>
+  <symbol id="i-page" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="top">
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="currentColor" opacity=".12"/><path d="M13 15v10M17 11v18M21 14v12M25 17v6M29 19v2" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+    <div class="brand">
+      <h1>Sutradhar <span lang="hi">सूत्रधार</span></h1>
+      <p>The narrator for any page. Not dictation: storytelling.</p>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="status" aria-live="polite" hidden><p id="banner-text"></p><button id="banner-act" type="button" hidden></button><button id="banner-x" type="button" aria-label="Dismiss">✕</button></div>
+
+  <section id="pick" class="card" aria-label="Choose what to read">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-samples" aria-controls="panel-samples" aria-selected="true" type="button">Samples</button>
+      <button class="tab" role="tab" id="tab-link" aria-controls="panel-link" aria-selected="false" type="button">Link</button>
+      <button class="tab" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" type="button">Text</button>
+    </div>
+    <div id="panel-samples" class="panel" role="tabpanel" aria-labelledby="tab-samples">
+      <div id="samples" class="samples"></div>
+      <p class="hint"><span>Real-looking pages full of menus, ads, comments and fake "next story" links. Watch what gets skipped.</span></p>
+    </div>
+    <form id="panel-link" class="panel" role="tabpanel" aria-labelledby="tab-link" hidden>
+      <div class="row">
+        <label class="sr-only" for="url">Web address</label>
+        <input id="url" class="field" type="url" inputmode="url" autocomplete="url" placeholder="https://… a public article or story" required maxlength="2048">
+        <button class="btn primary" type="submit"><svg><use href="#i-play"/></svg>Read</button>
+      </div>
+      <p class="hint"><span>Works on most public pages. If a site blocks readers, paste its text instead.</span></p>
+    </form>
+    <form id="panel-text" class="panel" role="tabpanel" aria-labelledby="tab-text" hidden>
+      <label class="sr-only" for="text">Text to read</label>
+      <textarea id="text" class="field" placeholder="Paste an article, a chapter, a letter… English, हिन्दी or मराठी." maxlength="60000"></textarea>
+      <p class="hint"><span id="count">0 / 60,000</span><button class="btn primary" type="submit"><svg><use href="#i-play"/></svg>Read</button></p>
+    </form>
+  </section>
+
+  <section id="loading" class="card" hidden aria-live="polite">
+    <div class="status"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="loading-text">Understanding the page…</span></div>
+  </section>
+
+  <section id="confirm" class="card confirm" hidden aria-live="polite">
+    <div class="meta"><span id="c-lang" class="chip"></span><span id="c-mode" class="chip"></span><span id="c-min" class="chip"></span></div>
+    <h2 id="c-topic"></h2>
+    <p id="c-summary"></p>
+    <p id="c-skipped"></p>
+    <div class="actions">
+      <button id="c-yes" class="btn primary" type="button"><svg><use href="#i-play"/></svg>Read it</button>
+      <button id="c-no" class="btn" type="button">Not this</button>
+    </div>
+  </section>
+
+  <section id="page" class="card" hidden>
+    <div class="page-head"><span class="meta"><span id="r-lang" class="chip"></span><span id="r-mode" class="chip"></span></span><span class="row"><small id="r-count"></small><button id="r-new" class="btn" type="button">New page</button></span></div>
+    <div id="reader" class="reader"></div>
+  </section>
+
+  <footer>
+    Built with Gemini on Google Cloud · Nothing you send is stored · <a href="https://github.com/ryuksays/sutradhar" rel="noopener">Source and what's built vs planned</a>
+  </footer>
+</div>
+
+<div id="player" class="player" hidden>
+  <div class="player-in">
+    <div class="bar" aria-hidden="true"><i id="p-bar"></i></div>
+    <div class="p-info"><div id="p-title" class="p-title"></div><div id="p-sub" class="p-sub" aria-live="polite"></div></div>
+    <div class="p-ctrls">
+      <button id="p-prev" class="icon" type="button" aria-label="Previous part"><svg><use href="#i-prev"/></svg></button>
+      <button id="p-play" class="icon big" type="button" aria-label="Play"><svg><use id="p-play-icon" href="#i-play"/></svg></button>
+      <button id="p-next" class="icon" type="button" aria-label="Next part"><svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="p-extra">
+      <label><input id="p-auto" type="checkbox" checked> Turn pages for me</label>
+      <span class="row"><button id="p-speed" class="btn" type="button" aria-label="Reading speed">1×</button><button id="p-page" class="btn" type="button" hidden><svg><use href="#i-page"/></svg>Next page</button></span>
+    </div>
+  </div>
+</div>
+<audio id="audio" preload="auto"></audio>
+<script src="app.js" defer></script>
+</body>
+</html>

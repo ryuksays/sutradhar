@@ -53,6 +53,11 @@ class MemoryLRU:
 
 
 class Cache:
+    """Only keys under PERSIST_PREFIX ever reach the bucket (our own sample audio).
+    Everything else lives in this server's memory for a while and is then forgotten."""
+
+    PERSIST_PREFIX = "audio/sample/"
+
     def __init__(self, bucket_name: str = ""):
         self.mem = MemoryLRU()
         self._bucket = None
@@ -63,7 +68,7 @@ class Cache:
 
     async def get(self, key: str) -> bytes | None:
         val = self.mem.get(key)
-        if val is not None or self._bucket is None:
+        if val is not None or self._bucket is None or not key.startswith(self.PERSIST_PREFIX):
             return val
         try:
             blob = self._bucket.blob(key)
@@ -77,7 +82,7 @@ class Cache:
 
     async def put(self, key: str, val: bytes, content_type: str) -> None:
         self.mem.put(key, val)
-        if self._bucket is None:
+        if self._bucket is None or not key.startswith(self.PERSIST_PREFIX):
             return
         try:
             blob = self._bucket.blob(key)

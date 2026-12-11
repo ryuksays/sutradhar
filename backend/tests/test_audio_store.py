@@ -45,3 +45,32 @@ def test_ip_limiter():
     assert lim.allow("map", "1.1.1.1") and lim.allow("map", "1.1.1.1")
     assert not lim.allow("map", "1.1.1.1")
     assert lim.allow("map", "2.2.2.2")
+
+
+class _FakeBlob:
+    def __init__(self, store, key):
+        self.store, self.key = store, key
+
+    def upload_from_string(self, val, content_type=None):
+        self.store[self.key] = val
+
+    def download_as_bytes(self):
+        return self.store.get(self.key)
+
+
+class _FakeBucket:
+    def __init__(self):
+        self.store = {}
+
+    def blob(self, key):
+        return _FakeBlob(self.store, key)
+
+
+def test_only_sample_audio_ever_reaches_storage():
+    from app.store import Cache
+    c = Cache("")
+    c._bucket = _FakeBucket()
+    asyncio.run(c.put("pagemap/v1/abc.json", b"{}", "application/json"))
+    asyncio.run(c.put("audio/mem/v1/x.mp3", b"user", "audio/mpeg"))
+    asyncio.run(c.put("audio/sample/v1/y.mp3", b"ours", "audio/mpeg"))
+    assert list(c._bucket.store) == ["audio/sample/v1/y.mp3"]

@@ -21,3 +21,8 @@ Check this list on every update. Each row: what can break → how we'd notice �
 | BP15 | Secret committed | `scripts/check_secrets.sh` before every push | n/a | remove + rotate |
 | BP16 | Cost surge (abuse) | budget alert email, `/api/limits`, Cloud Run request graph | Caps / rate limits kick in | env caps, `SUTRADHAR_BACKEND=offline` kill switch |
 | BP17 | Gemini TTS style text gets read aloud | listening test in smoke_live | Odd first words | env `TTS_STYLE` (empty by default) |
+| BP18 | Keyless GitHub login (WIF) misconfigured or the repo renamed | CI deploy job fails at auth | Nothing (old revision keeps serving) | `scripts/setup_gcp.sh` step 7, `deploy/gcp.env` |
+| BP19 | A GitHub Action major version retired | CI fails at that step | Nothing | `.github/workflows/ci.yml` |
+| BP20 | Browser blocks autoplay (Safari, iOS) | "Tap play to start listening" banner | One extra tap | `web/app.js` `unlockAudio` |
+| BP21 | Browser has no Hindi/Marathi voice for the fallback | fallback uses the closest voice (mr→hi) or says no voice | Fallback voice quality | `web/app.js` `pickVoice` |
+| BP22 | Narrator QA rater model renamed | QA report shows errors | Nothing (QA only) | `evals/voice_qa.json` |
