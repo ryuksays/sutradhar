@@ -1,0 +1,53 @@
+# Handover: Sutradhar experience rebuild (written 12 Dec 2026, 05:00 IST)
+
+Read this first in the new chat. One focus for that chat: **make Sutradhar feel like the product he imagined**, on top of the engine that already works.
+
+## 1. Why we're rebuilding (his feedback, 12 Dec 04:44)
+"It works, but it feels vibe-coded and amateur."
+- It is **not a floating icon** that sits over websites like Wispr Flow, in reverse. It's a basic TTS reader website plus a side panel.
+- The voice was the browser fallback, because Gemini on Vertex is refused on the new billing account.
+- The look is generic, not built from his design constitution, laws, golden examples, palettes, attention principle and philosophy notes.
+Root causes: the brief's scope was built literally, with no Intent Lock playback; his design system and tracker were not read before designing; the voice was never heard by a human before handover.
+
+## 2. Playback: what he means (confirm with him in one screen before building)
+- **Sutradhar is a floating glass orb that lives on top of any web page**: the opposite of Wispr Flow. Wispr turns your voice into text; Sutradhar turns the screen into a voice.
+- Tap the orb: it glows while it understands the page, then speaks "This is about X. About 4 minutes. Shall I read it?" Options are spoken and tappable: read, summary, just one part, cook along.
+- **Reading happens on the page itself**: the sentence being read is highlighted in place, the page scrolls with the voice, the orb becomes a small glass pill with play/pause/skip and a live caption, and real "next page" links are followed.
+- Voice commands while hands are busy: next, wait, repeat, back, time left, one more minute (English, Hindi and Marathi words). Cook-along timers speak: "3 minutes are up. Check: …" (in the page's own words).
+- **Judges' link** opens real-looking sample websites with the orb already floating on them, no install. The same overlay code ships in the Chrome extension, which injects the orb into any real site.
+- **Voice:** a warm male storyteller (the classic sutradhar), studio quality. Gemini listens and scores the voice first, then he approves.
+- **Look:** minimal glass (quiet translucent pill/orb, close to Wispr Flow), built from his design constitution's tokens and states, not Claude-style warm beige.
+
+## 3. His decisions (12 Dec, 04:50)
+| Decision | Choice |
+|---|---|
+| Voice fix today | **AI Studio API key as a stopgap** (Gemini API): `scripts/add_gemini_key.sh` stores it in Secret Manager; set `GEMINI_SECRET=gemini-api-key:N` in `deploy/gcp.env` and `SUTRADHAR_BACKEND=apikey` in `deploy/service.env`. Note in the brief: key path is a stopgap; Vertex (no key) is the target. |
+| Look | **Minimal glass** |
+| Narrator | **Warm male storyteller.** Candidates for QA: Charon, Orus, Gacrux, Schedar, Achird (male Gemini voices); style direction: unhurried storyteller. Update `evals/voice_qa.json` and bump run_id. |
+| Chat | Fresh chat for the rebuild (this file is the handover) |
+
+## 4. Read before designing (non-negotiable)
+1. **Build Tracker** artifact `eb125082-89be-4b54-9af3-fc2036491f37` (use the build-tracker skill): principles and laws, learnings, Finds, golden examples (golden-collector), the anti-slop idea (idea-20261208-anti-slop), and the StealthReader project entry.
+2. His design system: DESIGN_CONSTITUTION_CORE.md and DESIGN_REFERENCE.md (in his standards docs; search the fleet or skills repos, or the tracker for links). Tokens in one JSON source, a semantic colour role for every colour, a type scale, a 4/8 spacing scale, every state designed (loading, empty, error, partial, offline, permission-denied, first-run…), errors written as what happened → why → what next, functional motion only, reduced-motion respected.
+3. His saved preferences (layout robustness, obsessive detail, standing quality bar, the "build the cause" principle) and Intent Lock (playback, max-4 questionnaire, experience spec for 2–3 personas with 3 reference products to beat, evaluator panel, gap ledger).
+4. Reference products to beat: Wispr Flow (floating pill, feel), Chrome "Listen to this page" (in-page highlight), Speechify (clutter skipping). See `docs/COMPETITION.md`.
+
+## 5. What already works (keep, don't rebuild)
+- **Live service:** https://sutradhar-r4hz5pd4ra-el.a.run.app, project `sutradhar-ryuksone`, region asia-south1. CI: every push to main runs tests, deploys, runs live smoke, warms the sample audio, and runs the evals/QA when their run_id changes. Reports go to the `qa-reports` branch (`git fetch origin qa-reports`).
+- **Backend (`backend/app`):** safe fetch (SSRF-proof), segmenter (password forms dropped), Gemini picks IDs (never rewrites), validation, basic mode (no AI) passing 10/10 real sites, sections, cook steps with timers and checks (page's own words), summary and focus endpoints, voice chain (Gemini TTS, then Chirp 3 HD, then browser) with circuit breakers, daily caps, offline kill switch, zero retention. 117 tests (`cd backend && pytest`).
+- **API for the new UI:** `POST /api/map {source: url|text|html|sample, …}` returns blocks (with parts), sections, cook, next, confirm_line, language and mode. `POST /api/tts {text, lang}` returns MP3 (header `X-Sutradhar-Model`). `POST /api/summary {page}`. `POST /api/focus {page, ask}`.
+- **Samples:** 9 cluttered pages in `samples/` (news, Hindi, Marathi, 3-page story, recipe, Q&A forum, encyclopedia). Gold answers are in `evals/gold_samples.json`; the real-page evals are in `evals/real_pages.json`.
+- **Checks:** `scripts/ui_check.py` and `scripts/ext_check.py` (Playwright with the installed Chrome), and `scripts/smoke_live.py`.
+
+## 6. What to rebuild (the experience)
+- One **overlay module** (Shadow DOM, isolated styles, design tokens from one JSON). It's used by (a) the demo, where sample pages are served with the overlay script injected, and (b) the extension's content script. Delete the side panel and the reader-website UI once the overlay replaces them; keep a minimal landing page that opens a sample site.
+- **In-page reading:** map each block back to the page's own DOM nodes (send node indexes with the HTML or segment in the browser) so the highlight sits on the real text.
+- **Voice:** male storyteller, chosen by QA, approved by him. The first audio should play within about 1.5 s (short first block, prefetch, keep the stream continuous).
+- **Every state designed:** first-run, understanding, asking, reading, paused, waiting (cook), timer, done, next page, offline, voice fallback, mic blocked, page unreadable.
+- **Acceptance:** an experience spec plus a rubric with pass lines; screen recordings reviewed by AI evaluators playing personas (low-vision reader, home cook, Hindi commuter) before he sees anything.
+
+## 7. Still open
+- Vertex eligibility (upgrade billing later; credits page check). Chirp needs the Text-to-Speech API; re-run `scripts/setup_gcp.sh`.
+- Chunk E: deck (6–8 slides, PDF), brief, video. The draft is in `docs/SUBMISSION.md`; rewrite it around the orb. Video: the orb over real pages, plus the cook-along.
+- Chunk F: Build Tracker round + learnings (incl. this handover's root causes) under StealthReader; housekeeping list.
+- Deadline: submit by 9 PM IST Sunday 13 Dec (cut-off 11:59 PM).

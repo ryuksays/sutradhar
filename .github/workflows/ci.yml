@@ -79,8 +79,10 @@ jobs:
               for k, v in vals.items():
                   f.write(f"{k}: {json.dumps(v)}\n")
           PY
+          SECRETS=()
+          if [ -n "${GEMINI_SECRET:-}" ]; then SECRETS=(--set-secrets "GEMINI_API_KEY=${GEMINI_SECRET}"); fi  # pinned version, never :latest
           gcloud run deploy sutradhar --image "$IMAGE" --region "$REGION" --project "$PROJECT_ID" \
-            --service-account "$RUNTIME_SA" --allow-unauthenticated --env-vars-file /tmp/env.yaml \
+            --service-account "$RUNTIME_SA" --allow-unauthenticated --env-vars-file /tmp/env.yaml "${SECRETS[@]}" \
             --cpu 1 --memory 512Mi --concurrency 40 --min-instances 0 --max-instances 3 \
             --timeout 120 --cpu-boost --quiet
           URL="$(gcloud run services describe sutradhar --region "$REGION" --project "$PROJECT_ID" --format='value(status.url)')"
