@@ -12,7 +12,10 @@
   const MAP_TIMEOUT_MS = 45000, TTS_TIMEOUT_MS = 60000, PREFETCH = 2, MAX_TEXT = 60000;
   const SAMPLES = [
     { id: "story-1", title: "The Lamplighter of Kasba Peth", lang: "en", kind: "Story · 3 pages" },
+    { id: "recipe-en", title: "Aaji's Kanda Poha", lang: "en", kind: "Recipe blog" },
     { id: "news-en", title: "Volunteers turn a forgotten stepwell into a reading garden", lang: "en", kind: "News" },
+    { id: "forum-en", title: "How can a working adult learn to read Marathi in 3 months?", lang: "en", kind: "Q&A forum" },
+    { id: "reference-en", title: "Stepwell", lang: "en", kind: "Encyclopedia" },
     { id: "article-hi", title: "रात में पढ़ने की आदत: आँखों को आराम कैसे दें", lang: "hi", kind: "लेख" },
     { id: "article-mr", title: "पावसाळ्यातील सह्याद्री: एक छोटी भटकंती", lang: "mr", kind: "लेख" },
   ];
@@ -47,14 +50,14 @@
       try { err = (await res.json()).error; } catch (_) { /* not JSON */ }
       throw new ApiError(err?.code || `HTTP_${res.status}`, err?.message || "Something went wrong on our side. Please try again.", err ? err.retryable : res.status >= 500);
     }
-    return wantAudio ? res.blob() : res.json();
+    return wantAudio ? { blob: await res.blob(), model: res.headers.get("X-Sutradhar-Model") || "" } : res.json();
   }
 
   async function tts(text, lang) {
     for (let attempt = 0; ; attempt++) {
       try {
-        const blob = await request("/api/tts", { text, lang }, TTS_TIMEOUT_MS, true);
-        return URL.createObjectURL(blob);
+        const r = await request("/api/tts", { text, lang }, TTS_TIMEOUT_MS, true);
+        return { url: URL.createObjectURL(r.blob), model: r.model };
       } catch (e) {
         const again = attempt === 0 && (e.code === "NETWORK" || e.code === "TIMEOUT" || e.code.startsWith("HTTP_5"));
         if (!again) throw e;
@@ -77,7 +80,7 @@
     for (let j = from; j < Math.min(S.page.blocks.length, from + PREFETCH); j++) clip(j);
   }
   function dropClips() {
-    for (const p of clips.values()) p.then((u) => URL.revokeObjectURL(u), () => {});
+    for (const p of clips.values()) p.then((c) => URL.revokeObjectURL(c.url), () => {});
     clips = new Map();
   }
   function stopSound() {
@@ -124,9 +127,9 @@
     $("c-yes").focus({ preventScroll: true });
     prefetch(0);
     try {
-      const url = await tts(page.confirm_line, page.language);
-      if (g !== S.gen || S.view !== "confirm") { URL.revokeObjectURL(url); return; }
-      audio.src = url; audio.dataset.kind = "confirm"; audio.playbackRate = 1;
+      const c = await tts(page.confirm_line, page.language);
+      if (g !== S.gen || S.view !== "confirm") { URL.revokeObjectURL(c.url); return; }
+      audio.src = c.url; audio.dataset.kind = "confirm"; audio.playbackRate = 1;
       await audio.play();
     } catch (e) {
       console.warn("confirm line not spoken:", e.message); // the question is on screen; reading still works
@@ -152,9 +155,10 @@
     render(); scrollToNow();
     if (S.voice === "browser") { speakBrowser(i); return; }
     try {
-      const url = await clip(i);
+      const c = await clip(i);
       if (g !== S.gen || S.idx !== i || !S.playing) return;
-      audio.src = url; audio.dataset.kind = "block"; audio.dataset.idx = String(i);
+      S.voiceName = c.model.startsWith("chirp") ? "Google Chirp voice" : "Gemini voice";
+      audio.src = c.url; audio.dataset.kind = "block"; audio.dataset.idx = String(i);
       audio.playbackRate = SPEEDS[S.speed];
       await audio.play();
       prefetch(i + 1);
@@ -354,7 +358,7 @@
     if (reading) {
       const n = p.blocks.length;
       $("p-title").textContent = p.topic || p.title || "Sutradhar";
-      const voice = S.voice === "gemini" ? "Gemini voice" : "Browser voice";
+      const voice = S.voice === "gemini" ? (S.voiceName || "Gemini voice") : "Browser voice";
       $("p-sub").textContent = S.ended ? (p.next ? "Finished this page" : "Finished") : `Part ${S.idx + 1} of ${n} · ${voice}`;
       $("p-bar").style.width = `${Math.round(((S.ended ? n : S.idx) / n) * 100)}%`;
       $("p-play-icon").setAttribute("href", S.playing ? "#i-pause" : "#i-play");

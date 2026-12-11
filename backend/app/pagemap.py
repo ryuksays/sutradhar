@@ -34,7 +34,12 @@ _HI_WORDS = re.compile(r"(?:^|\s)(है|हैं|और|था|थी|मे�
 _NEXT_TEXT = re.compile(
     r"^(next|next page|next chapter|next part|older posts|continue( reading)?|आगे|अगला( पृष्ठ| पेज| भाग)?|"
     r"अगले( पृष्ठ| पेज)?|पुढे|पुढील( पान| भाग)?|पुढचा( भाग)?|›|»|→|>)\s*[›»>→]*$", re.I)
-_NOT_SAME_PIECE = re.compile(r"story|article|post\b|news|episode|लेख|कहानी|खबर|बातमी|कथा", re.I)
+_NOT_SAME_PIECE = re.compile(r"story|article|post\b|news|episode|recipe|question|लेख|कहानी|खबर|बातमी|कथा|पाककृती|प्रश्न", re.I)
+# "Next article", "अगला लेख", "पुढील लेख" lead to a DIFFERENT piece. Never follow them as the next page.
+_OTHER_PIECE = re.compile(r"(next|previous|older|newer|अगला|अगली|अगले|पिछला|पुढील|पुढचा|पुढची|पुढे|मागील)\s*:?\s*"
+                          r"(story|article|post|news|episode|recipe|question|लेख|कहानी|खबर|बातमी|कथा|पाककृती|प्रश्न)", re.I)
+_END_SECTIONS = re.compile(r"^(references|see also|external links|further reading|notes and references|sources|"
+                           r"bibliography|संदर्भ|यह भी देखें|बाहरी कड़ियाँ|हे सुद्धा पहा)\b", re.I)
 _CLUTTER_ZONES = {"nav", "navbar", "menu", "footer", "sidebar", "aside", "comment", "comments", "ad",
                   "ads", "advert", "advertisement", "sponsored", "promo", "related", "recommended",
                   "share", "social", "cookie", "consent", "newsletter", "subscribe", "breadcrumb",
@@ -129,7 +134,7 @@ def validate_selection(data: dict, parts: PageParts, page_url: str) -> Selection
         conf = 0.0
     conf = max(0.0, min(1.0, conf))
     nxt = links.get(nid) if conf >= 0.5 else None
-    if nxt and _same_page(nxt.url, page_url):
+    if nxt and (_same_page(nxt.url, page_url) or _OTHER_PIECE.search(nxt.text)):
         nxt = None
     topic = _clean_phrase(data.get("topic"), 120) or parts.title[:120] or "this page"
     summary = _clean_phrase(data.get("summary"), 300)
@@ -168,22 +173,43 @@ def guess_language(text: str, lang_attr: str = "") -> str:
 def heuristic_selection(parts: PageParts, page_url: str) -> Selection:
     """Basic mode: deterministic rules, no AI. Used when Gemini can't be used."""
     segs = parts.segments
-    keep: list[int] = []
-    for i, s in enumerate(segs):
-        clutter = s.zone in _CLUTTER_ZONES
-        if not clutter and s.link_ratio < 0.3 and len(s.text) >= 50:
-            keep.append(i)
-    keep_set = set(keep)
-    # Short lines that follow kept text (dialogue, "The End.", a one-line paragraph) belong to it.
-    for i in range(1, len(segs)):
-        s = segs[i]
-        if i not in keep_set and (i - 1) in keep_set and s.zone not in _CLUTTER_ZONES \
-                and s.link_ratio < 0.3 and s.tag not in HEADING_TAGS:
-            keep_set.add(i)
+    n = len(segs)
+
+    def clean(s: Segment) -> bool:
+        return s.zone not in _CLUTTER_ZONES and s.link_ratio < 0.3
+
+    # Sections like "References" or "See also" end the readable content until the next main heading.
+    excluded: set[int] = set()
+    i = 0
+    while i < n:
+        if segs[i].tag in ("h2", "h3") and _END_SECTIONS.match(segs[i].text):
+            level = segs[i].tag
+            j = i + 1
+            while j < n and not (segs[j].tag in HEADING_TAGS and segs[j].tag <= level):
+                j += 1
+            excluded.update(range(i, j))
+            i = j
+        else:
+            i += 1
+    keep_set = {i for i, s in enumerate(segs) if i not in excluded and clean(s) and len(s.text) >= 50}
+    # Runs of 3+ short list items (ingredients, steps, key points) are content.
+    i = 0
+    while i < n:
+        j = i
+        while j < n and segs[j].tag == "li" and clean(segs[j]) and j not in excluded:
+            j += 1
+        if j - i >= 3:
+            keep_set.update(range(i, j))
+        i = max(j, i + 1)
     for i, s in enumerate(segs):  # headings right before kept text, and the page's h1
-        if s.tag in HEADING_TAGS and s.zone not in _CLUTTER_ZONES - {"header"}:
-            if s.tag == "h1" or any(j in keep_set for j in range(i + 1, min(i + 3, len(segs)))):
+        if s.tag in HEADING_TAGS and i not in excluded and s.zone not in _CLUTTER_ZONES - {"header"}:
+            if s.tag == "h1" or any(j in keep_set for j in range(i + 1, min(i + 3, n))):
                 keep_set.add(i)
+    # Short lines that follow kept text (dialogue, "The End.", a one-line paragraph) belong to it.
+    for i in range(1, n):
+        s = segs[i]
+        if i not in keep_set and (i - 1) in keep_set and i not in excluded and clean(s) and s.tag not in HEADING_TAGS:
+            keep_set.add(i)
     if not keep_set:  # tiny pages: read everything that isn't obvious clutter
         keep_set = {i for i, s in enumerate(segs) if s.zone not in _CLUTTER_ZONES} or set(range(len(segs)))
     ids = [segs[i].id for i in sorted(keep_set)]
@@ -202,7 +228,7 @@ def _heuristic_next(links: list[Link], page_url: str) -> Link | None:
             return link
     best: Link | None = None
     for link in links:
-        if _NEXT_TEXT.match(link.text.strip()) and not _NOT_SAME_PIECE.search(link.text):
+        if _NEXT_TEXT.match(link.text.strip()) and not _NOT_SAME_PIECE.search(link.text) and not _OTHER_PIECE.search(link.text):
             if _same_page(link.url, page_url):
                 continue
             if link.zone in ("pagination", "pager", ""):

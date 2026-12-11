@@ -1,6 +1,7 @@
 """HTTP API and static files. Run: uvicorn app.main:app (from backend/)."""
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -20,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import pagemap
 from .audio import AudioError, encode_for_browser
+from .cloudvoice import LOCALE, Breaker, ChirpVoice, CloudVoiceError
 from .config import ALLOWED_VOICES, Settings, load_settings
 from .errors import (AppError, bad_input, daily_cap_reached, page_empty, rate_limited,
                      tts_unavailable)
@@ -95,7 +97,7 @@ def list_samples() -> dict[str, Path]:
 
 def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = None,
                cache: Cache | None = None, budget: Budget | None = None,
-               resolver: Resolver = system_resolver, transport=None) -> FastAPI:
+               resolver: Resolver = system_resolver, transport=None, cloud_voice=None) -> FastAPI:
     _setup_logging()
     settings = settings or load_settings()
     if gemini is None:
@@ -105,6 +107,10 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
     cache = cache or Cache(settings.cache_bucket)
     budget = budget or Budget({"map": settings.daily_map_cap, "tts": settings.daily_tts_cap},
                               settings.cache_bucket)
+    if cloud_voice is None and settings.backend in ("vertex", "apikey"):
+        cloud_voice = ChirpVoice(timeout_s=settings.tts_timeout_s)
+    gemini_breaker = Breaker(threshold=4, cooldown_s=90)
+    chirp_breaker = Breaker(threshold=2, cooldown_s=300)
     limiter = IpLimiter({"map": settings.ip_map_per_10min, "tts": settings.ip_tts_per_10min})
     # Hashes of text that came from public pages ("pub") or our own samples ("sample").
     # Only these may have their audio reused; only sample audio is ever written to storage.
@@ -284,23 +290,45 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         public = origin is not None
         place = "audio/sample/v1" if origin == b"sample" else "audio/mem/v1"
         akey = f"{place}/{hashlib.sha256(f'{settings.tts_models[0]}|{voice}|{settings.tts_style}|{text}'.encode()).hexdigest()}.mp3"
+        ckey = akey.replace("/v1/", "/v1/chirp-", 1).replace("audio/sample/", "audio/mem/", 1)
         if public:
-            hit = await cache.get(akey)
-            if hit:
-                return Response(hit, media_type="audio/mpeg", headers={"X-Sutradhar-Cache": "hit"})
+            for key, label in ((akey, "gemini"), (ckey, "chirp3-hd")):
+                hit = await cache.get(key)
+                if hit:
+                    return Response(hit, media_type="audio/mpeg",
+                                    headers={"X-Sutradhar-Cache": "hit", "X-Sutradhar-Model": label})
         if settings.backend == "offline":
             raise tts_unavailable()
         if not await budget.take("tts"):
             raise daily_cap_reached("tts")
-        try:
-            (data, mime), model = await call_with_fallback(settings.tts_models, "speak", gemini, text, voice,
-                                                           settings.tts_style, settings.tts_timeout_s)  # type: ignore[misc]
-            audio, ctype = encode_for_browser(data, mime)
-        except (GeminiError, AudioError) as exc:
-            log.error(json.dumps({"event": "tts_failed", "rid": request.state.rid, "reason": str(exc)}))
-            raise tts_unavailable() from exc
+        audio, ctype, model = b"", "", ""
+        if gemini_breaker.allow():
+            # Google's eligibility gate on Vertex can refuse a call and accept the next one: one short retry.
+            for attempt in range(2):
+                try:
+                    (data, mime), model = await call_with_fallback(settings.tts_models, "speak", gemini, text, voice,
+                                                                   settings.tts_style, settings.tts_timeout_s)  # type: ignore[misc]
+                    audio, ctype = encode_for_browser(data, mime)
+                    gemini_breaker.ok()
+                    break
+                except (GeminiError, AudioError) as exc:
+                    log.warning(json.dumps({"event": "tts_gemini_failed", "rid": request.state.rid,
+                                            "attempt": attempt, "reason": str(exc)}))
+                    if attempt == 0:
+                        await asyncio.sleep(0.6)
+            if not audio:
+                gemini_breaker.fail()
+        if not audio and cloud_voice is not None and chirp_breaker.allow() and req.lang in LOCALE:
+            try:
+                audio, ctype, model = await cloud_voice.speak(text, req.lang, voice), "audio/mpeg", "chirp3-hd"
+                chirp_breaker.ok()
+            except (CloudVoiceError, asyncio.TimeoutError, OSError) as exc:
+                chirp_breaker.fail()
+                log.error(json.dumps({"event": "tts_chirp_failed", "rid": request.state.rid, "reason": str(exc)[:200]}))
+        if not audio:
+            raise tts_unavailable()
         if public and ctype == "audio/mpeg":
-            await cache.put(akey, audio, ctype)
+            await cache.put(akey if model.startswith("gemini") else ckey, audio, ctype)
         return Response(audio, media_type=ctype, headers={"X-Sutradhar-Model": model, "X-Sutradhar-Cache": "miss"})
 
     if SAMPLES_DIR.is_dir():

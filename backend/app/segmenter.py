@@ -34,6 +34,7 @@ _ZONE_RE = re.compile(r"(?:^|[\s_\-])(" + "|".join(_ZONE_WORDS) + r")(?:[\s_\-]|
 _HIDDEN_STYLE = re.compile(r"display\s*:\s*none|visibility\s*:\s*hidden", re.I)
 _WS = re.compile(r"\s+")
 _HAS_LETTER = re.compile(r"[^\W\d_]", re.UNICODE)
+_BRACKET_LINK = re.compile(r"^\[[^\]]{0,24}\]$")  # [edit], [1], [citation needed]
 _SENTENCE_END = re.compile(r"(?<=[.!?।॥])\s+")
 MAX_SEGMENT_CHARS = 1_200
 MAX_DEPTH = 400
@@ -212,6 +213,8 @@ def segment_html(html: str, base_url: str = "", *, max_segments: int = 1_200,
             continue
         if tag == "form" and _has_password(node):
             continue
+        if tag in ("a", "sup") and _BRACKET_LINK.match(norm(node.text() or "")):
+            continue  # edit links and footnote markers are never read aloud
         if tag == "br":
             b.add_text(" ", link_depth > 0)
             continue

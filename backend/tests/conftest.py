@@ -34,13 +34,16 @@ class FakeGemini:
             return {"content_ids": ["s9999", "x1"], "next_link_id": "l9999", "next_confidence": 0.9,
                     "language": "klingon", "topic": "", "summary": "", "page_kind": "other"}
         # 'oracle': pick segments whose zone is '-' and that are long or headings (a good model's answer)
-        ids, next_id, prev_kept = [], "", False
+        ids, next_id, prev_kept, in_end = [], "", False, False
         for line in prompt.splitlines():
             if line.startswith("s") and " [" in line:
                 sid, meta = line.split(" [", 1)
                 tag, zone, links, length = meta.split("]", 1)[0].split("|")
                 n = int(length.split("=")[1])
-                clean = zone == "-" and float(links.split("=")[1]) < 0.3
+                text = line.split("] ", 1)[1] if "] " in line else ""
+                if tag in ("h2", "h3"):
+                    in_end = text.startswith(("References", "See also"))
+                clean = zone == "-" and float(links.split("=")[1]) < 0.3 and not in_end
                 if clean and (n >= 50 or tag in ("h1", "h2") or prev_kept):
                     ids.append(sid)
                     prev_kept = True

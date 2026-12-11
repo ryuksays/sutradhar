@@ -68,7 +68,7 @@ echo "Billing account: $BILLING_ACCOUNT"
 step 3/9 "Turning on the services we use (takes about a minute)"
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com \
   iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com storage.googleapis.com \
-  cloudresourcemanager.googleapis.com billingbudgets.googleapis.com >/dev/null
+  cloudresourcemanager.googleapis.com billingbudgets.googleapis.com texttospeech.googleapis.com >/dev/null
 echo "Done."
 
 # ---- 4. Image store, keeps only recent images ----

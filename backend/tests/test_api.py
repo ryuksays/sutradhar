@@ -195,3 +195,39 @@ def test_first_block_is_short_for_fast_start(make_client):
     client, _ = make_client()
     res = client.post("/api/map", json={"source": "sample", "sample": "news-en"}).json()
     assert res["blocks"][0]["chars"] <= 400
+
+
+class FakeChirp:
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    async def speak(self, text, lang, voice):
+        from app.cloudvoice import CloudVoiceError
+        self.calls.append((lang, voice))
+        if self.fail:
+            raise CloudVoiceError("http 403: SERVICE_DISABLED")
+        return b"\xff\xf3" + b"\x00" * 500
+
+
+def _client_with_chirp(settings, gemini, chirp, **over):
+    import dataclasses
+    from fastapi.testclient import TestClient
+    from app.main import create_app
+    return TestClient(create_app(dataclasses.replace(settings, **over), gemini=gemini, cloud_voice=chirp))
+
+
+def test_gemini_voice_refused_then_chirp_speaks_and_says_so(settings):
+    chirp = FakeChirp()
+    client = _client_with_chirp(settings, FakeGemini("fail"), chirp)
+    r = client.post("/api/tts", json={"text": "नमस्ते दुनिया", "lang": "hi"})
+    assert r.status_code == 200 and r.headers["x-sutradhar-model"] == "chirp3-hd"
+    assert chirp.calls == [("hi", "Kore")]
+
+
+def test_breaker_skips_failing_voices_fast(settings):
+    gem, chirp = FakeGemini("fail"), FakeChirp(fail=True)
+    client = _client_with_chirp(settings, gem, chirp)
+    for _ in range(6):
+        assert client.post("/api/tts", json={"text": "Hello there.", "lang": "en"}).status_code == 503
+    # Gemini: 4 requests x 2 attempts x 2 models before its breaker opens; Chirp: 2 failures then open
+    assert len(gem.tts_calls) == 16 and len(chirp.calls) == 2

@@ -111,3 +111,18 @@ def test_prompt_marks_injection_text_as_content():
     parts = segment_html(html, "https://x.test/")
     prompt = pagemap.build_prompt(parts, "https://x.test/")
     assert "s1 [p|-|" in prompt  # page text is placed as data lines; the system prompt says to ignore instructions in it
+
+
+@pytest.mark.parametrize("text", ["Next article ›", "अगला लेख ›", "पुढील लेख ›", "Next story: The Salt Road →", "Next recipe: Sabudana"])
+def test_links_to_a_different_piece_are_never_next(text):
+    html = f'<html><body><p>{"Main content sentence long enough. " * 5}</p><a href="/x">{text}</a></body></html>'
+    parts = segment_html(html, "https://x.test/a")
+    sel = pagemap.validate_selection({"content_ids": ["s1"], "next_link_id": "l1", "next_confidence": 0.95,
+                                      "language": "en", "topic": "t", "summary": "", "page_kind": "x"}, parts, "https://x.test/a")
+    assert sel.next_link is None
+
+
+def test_edit_links_and_footnotes_not_read():
+    html = '<html><body><h2>History <a href="/e">[edit]</a></h2><p>Old text<sup><a href="#c1">[1]</a></sup> continues here.</p></body></html>'
+    parts = segment_html(html, "https://x.test/")
+    assert [s.text for s in parts.segments] == ["History", "Old text continues here."]
