@@ -13,6 +13,16 @@ GH_REPO="ryuksays/sutradhar"
 STATE_FILE="$HOME/.sutradhar_project"
 step() { printf '\n\033[1m[%s] %s\033[0m\n' "$1" "$2"; }
 die() { printf '\n\033[31mSTOPPED: %s\033[0m\n' "$1" >&2; exit 1; }
+# Newly enabled Google services take a minute or two before permissions work. Retry, bounded.
+retry() {
+  local n
+  for n in 1 2 3 4 5 6 7 8; do
+    if "$@"; then return 0; fi
+    echo "  ...Google is still switching this on. Waiting 20s (try $n of 8)"
+    sleep 20
+  done
+  die "This step kept failing: $*"
+}
 
 command -v gcloud >/dev/null || die "gcloud not found. Please run this in Cloud Shell (https://shell.cloud.google.com)."
 gcloud auth list --filter=status:ACTIVE --format='value(account)' | grep -q . || die "You are not signed in to gcloud."
@@ -64,8 +74,8 @@ echo "Done."
 # ---- 4. Image store, keeps only recent images ----
 step 4/9 "Image store"
 if ! gcloud artifacts repositories describe sutradhar --location="$REGION" >/dev/null 2>&1; then
-  gcloud artifacts repositories create sutradhar --repository-format=docker --location="$REGION" \
-    --description="Sutradhar images" >/dev/null
+  retry gcloud artifacts repositories create sutradhar --repository-format=docker --location="$REGION" \
+    --description="Sutradhar images" --quiet
 fi
 cat > /tmp/sutradhar-ar-policy.json <<'JSON'
 [{"name":"keep-recent","action":{"type":"Keep"},"mostRecentVersions":{"keepCount":5}},
@@ -79,8 +89,8 @@ echo "Done."
 step 5/9 "Storage bucket"
 BUCKET="${PROJECT_ID}-data"
 if ! gcloud storage buckets describe "gs://$BUCKET" >/dev/null 2>&1; then
-  gcloud storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access \
-    --public-access-prevention >/dev/null
+  retry gcloud storage buckets create "gs://$BUCKET" --location="$REGION" --uniform-bucket-level-access \
+    --public-access-prevention --quiet
 fi
 cat > /tmp/sutradhar-lifecycle.json <<'JSON'
 {"rule":[{"action":{"type":"Delete"},"condition":{"age":30,"matchesPrefix":["budget/"]}},
@@ -94,11 +104,11 @@ step 6/9 "Service accounts"
 RUNTIME_SA="sutradhar-run@${PROJECT_ID}.iam.gserviceaccount.com"
 DEPLOY_SA="sutradhar-deploy@${PROJECT_ID}.iam.gserviceaccount.com"
 gcloud iam service-accounts describe "$RUNTIME_SA" >/dev/null 2>&1 || \
-  gcloud iam service-accounts create sutradhar-run --display-name="Sutradhar server" >/dev/null
+  retry gcloud iam service-accounts create sutradhar-run --display-name="Sutradhar server" --quiet
 gcloud iam service-accounts describe "$DEPLOY_SA" >/dev/null 2>&1 || \
-  gcloud iam service-accounts create sutradhar-deploy --display-name="Sutradhar GitHub deployer" >/dev/null
-sleep 5  # new accounts take a moment to become usable
-bind() { gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$1" --role="$2" \
+  retry gcloud iam service-accounts create sutradhar-deploy --display-name="Sutradhar GitHub deployer" --quiet
+sleep 10  # new accounts take a moment to become usable
+bind() { retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$1" --role="$2" \
            --condition=None >/dev/null; }
 bind "$RUNTIME_SA" roles/aiplatform.user
 bind "$DEPLOY_SA" roles/run.admin
@@ -113,7 +123,7 @@ echo "Done."
 # ---- 7. Keyless GitHub login, only for this repo's main branch ----
 step 7/9 "GitHub login without keys"
 if ! gcloud iam workload-identity-pools describe github --location=global >/dev/null 2>&1; then
-  gcloud iam workload-identity-pools create github --location=global --display-name="GitHub" >/dev/null
+  retry gcloud iam workload-identity-pools create github --location=global --display-name="GitHub" --quiet
 fi
 if ! gcloud iam workload-identity-pools providers describe sutradhar-repo --location=global \
      --workload-identity-pool=github >/dev/null 2>&1; then
