@@ -15,6 +15,11 @@ Prototype for the Hack2skill *Build with Google Gemini* hackathon (Open Innovati
 
 Details: [docs/DECISIONS.md](docs/DECISIONS.md) · What can break: [docs/BREAKING_POINTS.md](docs/BREAKING_POINTS.md)
 
+## Chrome extension (in `extension/`)
+Reads any page you're on, or just the text you select, in a side panel. It uses the same server. When a page ends, it follows the real "next page" link in your tab and keeps reading.
+Install for testing: open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the `extension` folder. Then click the Sutradhar button on any article, or right-click selected text and choose **Read selection with Sutradhar**.
+The page is cleaned on your computer before it's sent: scripts, media, every form field, and any login form are removed.
+
 ## Privacy
 Nothing you send is stored. Pages and text are processed in memory for the request and forgotten. The only stored audio is for our own sample pages. Password fields are never read.
 

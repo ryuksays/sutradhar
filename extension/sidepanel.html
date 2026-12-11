@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sutradhar</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+<header><img src="icons/icon32.png" alt="" width="28" height="28"><div><b>Sutradhar</b><small>Reads the real content of this page</small></div></header>
+<div id="status" class="status" aria-live="polite"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="status-text">Click the Sutradhar button on any page.</span></div>
+<div id="banner" class="banner" role="status" hidden></div>
+<section id="confirm" hidden>
+  <div class="meta"><span id="lang" class="chip"></span><span id="mode" class="chip"></span><span id="min" class="chip"></span></div>
+  <h1 id="question"></h1>
+  <p id="skipped" class="muted"></p>
+  <div class="row"><button id="yes" class="btn primary" type="button">Read it</button><button id="no" class="btn" type="button">Not this</button></div>
+</section>
+<section id="player" hidden>
+  <div class="now"><small id="part"></small><p id="nowtext"></p></div>
+  <div class="ctrls">
+    <button id="prev" class="btn" type="button" aria-label="Previous part">‹ Back</button>
+    <button id="play" class="btn primary" type="button">Pause</button>
+    <button id="next" class="btn" type="button" aria-label="Next part">Next ›</button>
+  </div>
+  <label class="muted"><input id="auto" type="checkbox" checked> Turn pages for me</label>
+  <button id="nextpage" class="btn" type="button" hidden>Next page →</button>
+</section>
+<footer class="muted">Nothing you send is stored. Form fields and passwords are never sent.</footer>
+<audio id="audio" preload="auto"></audio>
+<script src="sidepanel.js"></script>
+</body>
+</html>

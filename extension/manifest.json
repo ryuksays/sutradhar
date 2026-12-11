@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Sutradhar: read this page aloud",
+  "short_name": "Sutradhar",
+  "version": "0.1.0",
+  "description": "Reads the real content of any page aloud like a narrator, skips menus and ads, and turns the page for you. English, Hindi, Marathi.",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_title": "Read this page with Sutradhar", "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png" } },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["activeTab", "scripting", "sidePanel", "contextMenus", "storage"],
+  "host_permissions": ["https://sutradhar-r4hz5pd4ra-el.a.run.app/*"],
+  "optional_host_permissions": ["http://127.0.0.1/*"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'" }
+}
