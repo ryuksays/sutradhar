@@ -112,6 +112,15 @@ jobs:
         run: python3 scripts/warm_samples.py "$URL" > out/warm.txt 2>&1 || true; tail -3 out/warm.txt
       - name: Fetch last reports
         run: git fetch --depth 1 origin qa-reports && git show origin/qa-reports:latest/qa_run_id.txt > out/last_qa_run_id.txt 2>/dev/null || echo none > out/last_qa_run_id.txt
+      - name: Real-page evals (when evals/real_pages.json run_id changes)
+        run: |
+          WANT="$(python3 -c 'import json;print(json.load(open("evals/real_pages.json"))["run_id"])')"
+          LAST="$(git show origin/qa-reports:latest/evals_run_id.txt 2>/dev/null || echo none)"
+          if [ "$WANT" != "$LAST" ]; then
+            timeout 900 python3 evals/run_evals.py "$URL" > out/evals.txt 2>&1 || true
+            tail -16 out/evals.txt
+            echo "$WANT" > out/evals_run_id.txt
+          fi
       - name: Decide narrator QA
         run: |
           WANT="$(python3 -c 'import json;print(json.load(open("evals/voice_qa.json"))["run_id"])')"
@@ -142,6 +151,7 @@ jobs:
             mkdir rep && cd rep && git init -q -b qa-reports && git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}"; fi
           mkdir -p latest history
           cp "$GITHUB_WORKSPACE"/out/*.txt latest/ 2>/dev/null || true
+          if [ -d "$GITHUB_WORKSPACE/out/evals" ]; then cp "$GITHUB_WORKSPACE"/out/evals/report.md latest/evals_report.md; cp "$GITHUB_WORKSPACE/out/evals/report.md" "history/${STAMP}-evals.md"; fi
           if [ -d "$GITHUB_WORKSPACE/out/qa" ]; then rm -f latest/best_*.mp3; cp -r "$GITHUB_WORKSPACE"/out/qa/* latest/; cp "$GITHUB_WORKSPACE/out/qa/report.md" "history/${STAMP}-voice.md" 2>/dev/null || true; fi
           { echo "commit=${GITHUB_SHA}"; echo "url=${URL}"; echo "time=$(date -u +%FT%TZ)"; echo "smoke_failed=${SMOKE_FAILED:-0}"; } > latest/deploy.txt
           cp latest/smoke.txt "history/${STAMP}-smoke.txt" 2>/dev/null || true
