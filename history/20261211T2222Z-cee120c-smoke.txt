@@ -1,0 +1,21 @@
+PASS  health  821ms {'ok': True, 'version': '0.1.0', 'backend': 'vertex', 'map_models': ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], 'tts_models': ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'], 'samples': ['article-hi', 'article-mr', 'news-en', 'story-1', 'story-2', 'story-3']}
+PASS  map news-en  2612ms mode=smart lang=en next=None missing=[] clutter=[] confirm='This is about Volunteers transform forgotten stepwell into reading garden. About 3 minutes. Shall I read it?'
+FAIL  map article-hi  2024ms mode=smart lang=hi next=agla-lekh missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत और आँखों की देखभाल। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
+FAIL  map article-mr  1625ms mode=smart lang=mr next=pudhil-lekh missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री भटकंती. सुमारे 1 मिनिटे. वाचू का?'
+PASS  map story-1  1524ms mode=smart lang=en next=story-2 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth. About 2 minutes. Shall I read it?'
+PASS  map story-2  1615ms mode=smart lang=en next=story-3 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth. About 2 minutes. Shall I read it?'
+PASS  map story-3  1494ms mode=smart lang=en next=None missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth. About 2 minutes. Shall I read it?'
+PASS  cache hit on repeat  271ms
+PASS  tts en  4383ms audio/mpeg 59904 bytes model=gemini-3.8-flash-lite-tts
+      saved /tmp/sutradhar-en.mp3 (listen to it)
+FAIL  tts hi  1233ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': '5193313971713c6cc69fa9c7349af476'}} bytes model=?
+FAIL  tts mr  1322ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'fdf05e6e46601b536922748f24bb6e11'}} bytes model=?
+PASS  metadata server blocked  
+
+----- PASTE THIS BACK TO CLAUDE -----
+SMOKE 8/12 passed on https://sutradhar-r4hz5pd4ra-el.a.run.app
+FAIL map article-hi: 2024ms mode=smart lang=hi next=agla-lekh missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत और आँखों की देखभाल। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
+FAIL map article-mr: 1625ms mode=smart lang=mr next=pudhil-lekh missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री भटकंती. सुमारे 1 मिनिटे. वाचू का?'
+FAIL tts hi: 1233ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': '5193313971713c6cc69fa9c7349af476'}} bytes model=?
+FAIL tts mr: 1322ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'fdf05e6e46601b536922748f24bb6e11'}} bytes model=?
+----- END -----

@@ -1,0 +1,122 @@
+{
+ "run_id": "1",
+ "rows": [
+  {
+   "lang": "en",
+   "cand": "A",
+   "voice": "Kore",
+   "style": false,
+   "tts_s": 6.2,
+   "naturalness": 9.0,
+   "pronunciation": 10.0,
+   "pacing": 9.5,
+   "spoke_instructions": false,
+   "fidelity": 1.0,
+   "issues": [],
+   "pass": true,
+   "score": 9.68
+  },
+  {
+   "lang": "en",
+   "cand": "B",
+   "voice": "Kore",
+   "style": true,
+   "tts_s": 8.1,
+   "pass": false,
+   "score": 0,
+   "error": "ClientError: 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}"
+  },
+  {
+   "lang": "en",
+   "cand": "C",
+   "voice": "Sulafat",
+   "style": true,
+   "tts_s": 8.0,
+   "pass": false,
+   "score": 0,
+   "error": "ClientError: 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}"
+  },
+  {
+   "lang": "en",
+   "cand": "D",
+   "voice": "Charon",
+   "style": true,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  },
+  {
+   "lang": "hi",
+   "cand": "A",
+   "voice": "Kore",
+   "style": false,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  },
+  {
+   "lang": "hi",
+   "cand": "B",
+   "voice": "Kore",
+   "style": true,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  },
+  {
+   "lang": "hi",
+   "cand": "C",
+   "voice": "Sulafat",
+   "style": true,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  },
+  {
+   "lang": "hi",
+   "cand": "D",
+   "voice": "Charon",
+   "style": true,
+   "tts_s": 12.4,
+   "pass": false,
+   "score": 0,
+   "error": "ClientError: 403 PERMISSION_DENIED. {'error': {'code': 403, 'message': 'Access requires an eligible paid billing account in a supported region, subject to our terms and policies.', 'status': 'PERMISSION_DENIED'}}"
+  },
+  {
+   "lang": "mr",
+   "cand": "A",
+   "voice": "Kore",
+   "style": false,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  },
+  {
+   "lang": "mr",
+   "cand": "B",
+   "voice": "Kore",
+   "style": true,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  },
+  {
+   "lang": "mr",
+   "cand": "C",
+   "voice": "Sulafat",
+   "style": true,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  },
+  {
+   "lang": "mr",
+   "cand": "D",
+   "voice": "Charon",
+   "style": true,
+   "pass": false,
+   "score": 0,
+   "error": "GeminiError: api error 403"
+  }
+ ]
+}
