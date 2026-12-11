@@ -1,0 +1,10 @@
+# Runtime dependencies, pinned. Checked on 12 Dec 2026. Update deliberately, run tests, then deploy.
+fastapi==0.167.0
+starlette==1.10.0
+pydantic==2.14.4
+uvicorn==0.56.0
+httpx==0.29.0
+selectolax==1.0.2
+google-genai==3.9.0
+google-cloud-storage==3.18.1
+lameenc==1.9.0

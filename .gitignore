@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.env.*
+*.pem
+*.key
+*service-account*.json
+credentials*.json
+.DS_Store
+dist/
+*.zip
