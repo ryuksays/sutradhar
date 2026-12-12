@@ -255,7 +255,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false,
+  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, countAloud: true,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -1211,12 +1211,12 @@ const K_TEXT = {
         ready: "Say “next” when you're ready.", waiting: "Waiting. Say “next” or “repeat” when you're ready.", more: "Say “one more minute” to add time, or “next” to go on.",
         getReady: "Get ready.", down: "Down", upW: "Up", hold: "Hold", rest: (n) => `Rest ${n} seconds.`, set: (i, n) => `Set ${i} of ${n}.`,
         lastOne: "Last one.", wellDone: (s) => `Well done. ${s > 1 ? `That's all ${s} sets.` : "That's the set."}`, in: "Breathe in", out: "Breathe out",
-        rounds: (n) => `That's ${n} rounds. Let your breathing return to normal.`, sides: "Switch sides.", calmEnd: "That's the end. Take your time before you get up.",
+        rounds: (n) => `That's ${n} rounds. Let your breathing return to normal.`, betweenRounds: "Good. Once more.", sides: "Switch sides.", calmEnd: "That's the end. Take your time before you get up.",
         sleepEnd: "Rest now. Sleep well.", slower: "Slower.", faster: "Faster.", quiet: "Quiet", repOf: (n, m) => `Rep ${n} of ${m}`,
         setOf: (i, n) => `Set ${i} of ${n}`, round: (i, n) => `Round ${i} of ${n}`, restLabel: "Rest", nextRep: "Next rep",
         ui: { wait: "Wait", go: "Continue", back: "Back", next: "Next", repeat: "Repeat", plus1: "+1 minute", timeLeft: "Time left",
           skipRest: "Skip rest", skip: "Skip", gap: "Gap between reps", remembered: "Remembered for this exercise.",
-          sayEvery: "Say every breath", sayingEvery: "Saying every breath", sleep: (m) => m ? `Sleep timer: ${m} min` : "Sleep timer: off",
+          sayEvery: "Count aloud", sayingEvery: "Count aloud: On", sleep: (m) => m ? `Sleep timer: ${m} min` : "Sleep timer: off",
           quietGap: "Quiet between steps", aDefault: "A default; remembered.", waiting: "Waiting",
           tempo: (d, h, u, def) => `Tempo ${d}–${h}–${u} s (down–hold–up)${def ? ", a default: the page gives none" : ", from the page"}.`,
           breath: (b, def) => `${b} s (in–hold–out)${def ? "; 4 rounds is a default" : ""}.`,
@@ -1232,12 +1232,12 @@ const K_TEXT = {
         min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "तैयार हों तो “आगे” कहिए।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।",
         getReady: "तैयार हो जाइए।", down: "नीचे", upW: "ऊपर", hold: "रुकिए", rest: (n) => `${n} सेकंड आराम।`, set: (i, n) => `सेट ${i}, कुल ${n}।`,
         lastOne: "आख़िरी बार।", wellDone: (s) => `बहुत बढ़िया। ${s > 1 ? `सारे ${s} सेट पूरे हुए।` : "सेट पूरा हुआ।"}`, in: "साँस अंदर", out: "साँस बाहर",
-        rounds: (n) => `${n} चक्र पूरे हुए। अब साँस सामान्य होने दीजिए।`, sides: "अब दूसरी तरफ़।", calmEnd: "अभ्यास पूरा हुआ। आराम से उठिए।",
+        rounds: (n) => `${n} चक्र पूरे हुए। अब साँस सामान्य होने दीजिए।`, betweenRounds: "बहुत अच्छा। एक बार और।", sides: "अब दूसरी तरफ़।", calmEnd: "अभ्यास पूरा हुआ। आराम से उठिए।",
         sleepEnd: "अब आराम कीजिए। शुभ रात्रि।", slower: "धीरे।", faster: "तेज़।", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
         setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `चक्र ${i} / ${n}`, restLabel: "आराम", nextRep: "अगली बार",
         ui: { wait: "रोकें", go: "जारी रखें", back: "पीछे", next: "आगे", repeat: "फिर से", plus1: "+1 मिनट", timeLeft: "कितना समय बाकी",
           skipRest: "आराम छोड़ें", skip: "छोड़ें", gap: "हर बार के बीच का अंतर", remembered: "इस व्यायाम के लिए याद रहेगा।",
-          sayEvery: "हर साँस पर बोलें", sayingEvery: "हर साँस पर बोल रहा हूँ", sleep: (m) => m ? `स्लीप टाइमर: ${m} मिनट` : "स्लीप टाइमर: बंद",
+          sayEvery: "गिनती बोलें", sayingEvery: "गिनती बोलें: चालू", sleep: (m) => m ? `स्लीप टाइमर: ${m} मिनट` : "स्लीप टाइमर: बंद",
           quietGap: "स्टेप्स के बीच शांति", aDefault: "डिफ़ॉल्ट; याद रहेगा।", waiting: "रुका है",
           tempo: (d, h, u, def) => `गति ${d}–${h}–${u} सेकंड (नीचे–रुकें–ऊपर)${def ? ", डिफ़ॉल्ट: पेज पर नहीं दी गई" : ", पेज से"}।`,
           breath: (b, def) => `${b} सेकंड (अंदर–रोकें–बाहर)${def ? "; 4 चक्र डिफ़ॉल्ट हैं" : ""}।`,
@@ -1253,12 +1253,12 @@ const K_TEXT = {
         min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "तयार झालात की “पुढे” म्हणा.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा.",
         getReady: "तयार व्हा.", down: "खाली", upW: "वर", hold: "थांबा", rest: (n) => `${n} सेकंद विश्रांती.`, set: (i, n) => `सेट ${i}, एकूण ${n}.`,
         lastOne: "शेवटचा.", wellDone: (s) => `छान. ${s > 1 ? `सगळे ${s} सेट पूर्ण झाले.` : "सेट पूर्ण झाला."}`, in: "श्वास आत", out: "श्वास बाहेर",
-        rounds: (n) => `${n} फेरे पूर्ण झाले. आता श्वास सामान्य होऊ द्या.`, sides: "आता दुसरी बाजू.", calmEnd: "सराव पूर्ण झाला. सावकाश उठा.",
+        rounds: (n) => `${n} फेरे पूर्ण झाले. आता श्वास सामान्य होऊ द्या.`, betweenRounds: "छान. पुन्हा एकदा.", sides: "आता दुसरी बाजू.", calmEnd: "सराव पूर्ण झाला. सावकाश उठा.",
         sleepEnd: "आता विश्रांती घ्या. शुभ रात्री.", slower: "हळू.", faster: "जलद.", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
         setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `फेरी ${i} / ${n}`, restLabel: "विश्रांती", nextRep: "पुढची वेळ",
         ui: { wait: "थांबवा", go: "सुरू ठेवा", back: "मागे", next: "पुढे", repeat: "पुन्हा", plus1: "+1 मिनिट", timeLeft: "किती वेळ उरला",
           skipRest: "विश्रांती वगळा", skip: "वगळा", gap: "प्रत्येक वेळेमधील अंतर", remembered: "या व्यायामासाठी लक्षात राहील.",
-          sayEvery: "प्रत्येक श्वासाला सांगा", sayingEvery: "प्रत्येक श्वासाला सांगतो आहे", sleep: (m) => m ? `झोपेचा टायमर: ${m} मिनिटे` : "झोपेचा टायमर: बंद",
+          sayEvery: "मोजणी बोला", sayingEvery: "मोजणी बोला: सुरू", sleep: (m) => m ? `झोपेचा टायमर: ${m} मिनिटे` : "झोपेचा टायमर: बंद",
           quietGap: "पायऱ्यांमधील शांतता", aDefault: "डीफॉल्ट; लक्षात राहील.", waiting: "थांबले आहे",
           tempo: (d, h, u, def) => `गती ${d}–${h}–${u} सेकंद (खाली–थांबा–वर)${def ? ", डीफॉल्ट: पानावर दिलेली नाही" : ", पानावरून"}.`,
           breath: (b, def) => `${b} सेकंद (आत–थांबा–बाहेर)${def ? "; 4 फेरे डीफॉल्ट आहेत" : ""}.`,
@@ -1306,15 +1306,16 @@ function toneCtx() {
     return toneCtxRef;
   } catch (_) { return null; }
 }
-const TONES = { down: [620, 440, 0.24], up: [440, 640, 0.24], hold: [520, 520, 0.12], tick: [880, 880, 0.06],
-                in: [392, 523, 0.55], out: [523, 392, 0.65], rest: [440, 330, 0.4], bell: [528, 528, 2.6] };
+const TONES = { down: [620, 440, 0.24], up: [440, 640, 0.24], hold: [440, 440, 0.42], tick: [880, 880, 0.06],
+                in: [294, 440, 0.72], out: [440, 262, 0.85], rest: [440, 330, 0.4], bell: [528, 528, 2.6] };
 function tone(kind) {
   const ctx = toneCtx();
   const spec = TONES[kind];
   if (!ctx || !spec) return;
   const vol = (S.cook && S.cook.kind === "sleep" ? 0.06 : 0.14) * (S.cook ? S.cook.volume : 1);
   const t0 = ctx.currentTime;
-  const parts = kind === "bell" ? [[1, 1], [2.01, 0.35], [3.02, 0.12]] : [[1, 1]];
+  const parts = kind === "bell" ? [[1, 1], [2.01, 0.35], [3.02, 0.12]]
+    : (kind === "in" || kind === "out" || kind === "hold") ? [[1, 0.85], [2, 0.18]] : [[1, 1]];
   for (const [mult, gain] of parts) {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = "sine";
@@ -1464,7 +1465,7 @@ function startCook() {
                  anchors: (st.anchors && st.anchors.length ? st.anchors : [st.anchor || ""]) });
   }
   S.cook = { kind, i: 0, items, paused: false, speaking: false, timer: null, status: "", run: null, skip: false,
-             volume: 1, pace: { scale: 1, gap: 1, quiet: DEFAULT_QUIET[kind] || 20 }, sayEvery: false, sleepEnd: 0 };
+             volume: 1, pace: { scale: 1, gap: 1, quiet: DEFAULT_QUIET[kind] || 20 }, sayEvery: S.countAloud, sleepEnd: 0 };
   S.phase = "cook"; S.panel = "cook"; S.panelKey = "";
   toneCtx();                                     // created inside the tap, so it may play
   keepAwake(kind !== "sleep");                   // a sleep wind-down lets the screen sleep
@@ -1592,8 +1593,9 @@ async function runBreath(c, gen, it) {
   c.pace = await loadPace(c, c.i);
   const b = { in: p.breath.in || 4, hold: p.breath.hold || 0, out: p.breath.out || p.breath.in || 4, hold2: p.breath.hold2 || 0 };
   const cycles = p.cycles || 4;
+  const maxBeat = Math.min(20, Math.max(b.in, b.hold, b.out, b.hold2, 8));
   c.run = { type: "breath", phase: "in", left: 0, cycle: 1, cycles, cyclesDefault: !p.cycles, b };
-  prefetchCues([t.in, t.out, t.hold]);
+  prefetchCues([t.in, t.out, t.hold, ...Array.from({ length: maxBeat }, (_, k) => String(k + 1))]);
   render();
   for (let k = 1; k <= cycles; k++) {
     c.run.cycle = k;
@@ -1602,10 +1604,32 @@ async function runBreath(c, gen, it) {
       if (!secs) continue;
       c.run.phase = ph;
       const dur = secs * c.pace.scale;
+      const beats = Math.max(1, Math.round(secs));
+      const beatMs = (dur * 1000) / beats;
       setBreath(ph, dur);
       tone(ph === "in" ? "in" : ph === "out" ? "out" : "hold");
-      if (k === 1 || c.sayEvery) cue(ph === "in" ? t.in : ph === "out" ? t.out : t.hold);
-      if (!(await holdFor(dur * 1000, c, gen, (left) => { c.run.left = left / 1000; renderGuideLive(); }))) { setBreath(null, 0); return false; }
+      let lastBeat = 1;
+      if (c.sayEvery) {
+        const word = ph === "in" ? t.in : ph === "out" ? t.out : t.hold;
+        cue(word, 0.78);
+      }
+      const ok = await holdFor(dur * 1000, c, gen, (left) => {
+        c.run.left = left / 1000;
+        const elapsed = dur * 1000 - left;
+        const beat = Math.min(beats, Math.floor(elapsed / beatMs) + 1);
+        if (beat > lastBeat) {
+          lastBeat = beat;
+          if (c.sayEvery) cue(String(beat), 0.72);
+        }
+        renderGuideLive();
+      });
+      if (!ok) { setBreath(null, 0); return false; }
+    }
+    if (k < cycles) {
+      setBreath(null, 0);
+      if (c.sayEvery && t.betweenRounds) await say(c, t.betweenRounds);
+      if (S.cook !== c || S.gen !== gen || c.skip) return false;
+      if (!(await holdFor(350, c, gen))) return false;
     }
   }
   setBreath(null, 0);
@@ -2360,7 +2384,7 @@ const PANELS = {
         h("p", { class: "g-set label" }, t.round(r.cycle || 1, r.cycles)),
         h("p", { class: "note" }, u.breath(`${r.b.in}–${r.b.hold}–${r.b.out}${r.b.hold2 ? `–${r.b.hold2}` : ""}`, r.cyclesDefault)));
       controls = [h("div", { class: "row" }, btn(t.slower.replace(/[.।]$/, ""), "slower"), waitGo, btn(t.faster.replace(/[.।]$/, ""), "faster")),
-                  h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", "aria-pressed": String(c.sayEvery), onclick: () => { c.sayEvery = !c.sayEvery; render(); } },
+                  h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", "aria-pressed": String(c.sayEvery), onclick: () => { c.sayEvery = !c.sayEvery; S.countAloud = c.sayEvery; savePrefs(); render(); } },
                     c.sayEvery ? u.sayingEvery : u.sayEvery), btn(u.skip, "next", " quiet"), sleepBtn())];
     } else if (r.type === "hold" || r.type === "quiet") {
       widget = h("div", { class: "g-panel" },
@@ -2486,7 +2510,7 @@ async function savePosition() {
 async function savePrefs() {
   await store.set(KEY_PREFS, {
     dim: S.dim, speedVal: SPEEDS[S.speed], guideSpeeds: S.guideSpeeds,
-    auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked,
+    auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked, countAloud: S.countAloud,
     seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint,
   });
 }
@@ -2649,7 +2673,7 @@ async function mount() {
     }
   }
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = prefs.look === "liquid" ? "liquid" : "minimal";
-  S.keepLocked = prefs.keepLocked !== false; S.seenMoreHint = !!prefs.seenMoreHint;
+  S.keepLocked = prefs.keepLocked !== false; S.countAloud = prefs.countAloud !== false; S.seenMoreHint = !!prefs.seenMoreHint;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
   await loadRoutines();

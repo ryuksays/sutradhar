@@ -1027,6 +1027,41 @@ def workout_routines_flow(browser) -> None:
     ctx.close()
 
 
+def breathing_teacher_flow(browser) -> None:
+    """O-breathing/teacher: Count aloud is ON by default, cues in/2/3/4/hold/out fetched in same voice, toggle persisted."""
+    ctx, page = new_page(browser, "desktop")
+    spoken_cues: list[str] = []
+
+    def track_tts(route):
+        try:
+            body = json.loads(route.request.post_data or "{}")
+            spoken_cues.append(body.get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+
+    page.route("**/api/tts", track_tts)
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    page.wait_for_timeout(300)
+    tap(page, card_btn(page, "Next"))
+    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath' && s.guide.run.phase === 'in'", 15)
+    count_btn = page.locator("sutradhar-overlay .card button", has_text="Count aloud")
+    on_default = count_btn.get_attribute("aria-pressed") == "true"
+    page.wait_for_timeout(1200)
+    has_cues = all(x in spoken_cues for x in ("Breathe in", "Hold", "Breathe out", "2", "3", "4"))
+    tap(page, count_btn)
+    page.wait_for_timeout(150)
+    off_after = count_btn.get_attribute("aria-pressed") == "false"
+    saved_off = '"countAloud":false' in page.evaluate("() => localStorage.getItem('sutradhar:v1:prefs') || ''")
+    check("O-breathing/teacher", on_default and has_cues and off_after and saved_off,
+          f"default_on={on_default}, cues={has_cues}, toggled_off={off_after}, saved={saved_off}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1047,6 +1082,7 @@ def main() -> int:
         run("summary-instant", instant_summary_flow, browser)
         run("read", read_page_flow, browser)
         run("workout-guide", workout_routines_flow, browser)
+        run("breathing-teacher", breathing_teacher_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
