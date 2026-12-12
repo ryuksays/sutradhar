@@ -61,6 +61,25 @@ svg { display: block; flex: none; }
     backdrop-filter: url(#sutradhar-lens-wide) blur(var(--sd-glass-blur)) saturate(var(--sd-glass-saturate));
   }
 }
+/* ---------- Clear look: no tint or blur on the orb/pill, outline only, hairline backing on text for WCAG AA ---------- */
+[data-look="clear"] .bar.glass {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border-width: 1.5px;
+}
+[data-look="clear"] .bar.glass::before { display: none; }
+[data-look="clear"] .bar[data-shape="pill"] .caption {
+  background: var(--sd-glass-hairline-bg);
+  border-radius: var(--sd-radius-sm);
+  padding: var(--sd-space-1) var(--sd-space-2);
+}
+[data-look="clear"] .bar .ib:not(.primary) { background: var(--sd-glass-hairline-bg); }
+[data-look="clear"] .strip.glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 .lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .look-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--sd-radius-full); background: var(--sd-glass-field-raised); flex: none; }
 .look-switch button {

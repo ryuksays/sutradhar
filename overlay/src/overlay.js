@@ -345,10 +345,15 @@ lensSvg.setAttribute("aria-hidden", "true");
 lensSvg.append(lensFilter("sutradhar-lens", lensMap(0.26, 0.26), 0.14), lensFilter("sutradhar-lens-wide", lensMap(0.07, 0.3), 0.07));
 shadow.append(lensSvg);
 
-/** Is the page right behind a point light or dark? Reads the nearest solid background colour. */
+/** Walk real page background colours under (x, y) and pick light or dark tone by WCAG relative luminance. */
+function relLum(r, g, b) {
+  const ch = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+}
 function toneAt(x, y) {
   let els = [];
   try { els = document.elementsFromPoint(x, y); } catch (_) { els = []; }
+  const layers = [];
   for (const el of els) {
     if (el === hostEl || el === stripHost) continue;
     let n = el, guard = 0;
@@ -356,17 +361,32 @@ function toneAt(x, y) {
       const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(n).backgroundColor || "");
       if (m) {
         const [r, g, b, a = 1] = m[1].split(",").map((v) => parseFloat(v));
-        if (a > 0.5) return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5 ? "light" : "dark";
+        if (a > 0.02) {
+          layers.push([r, g, b, Math.min(1, a)]);
+          if (a >= 0.98) break;
+        }
       }
       n = n.parentElement;
     }
-    break;
+    if (layers.length) break;
   }
-  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  const baseDark = matchMedia("(prefers-color-scheme: dark)").matches;
+  let r = baseDark ? 16 : 255, g = baseDark ? 18 : 255, b = baseDark ? 20 : 255;
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const [lr, lg, lb, a] = layers[i];
+    r = lr * a + r * (1 - a);
+    g = lg * a + g * (1 - a);
+    b = lb * a + b * (1 - a);
+  }
+  // Pick the tone whose text colour (#0B0D10 vs #FFFFFF) has the higher WCAG contrast ratio against (r, g, b).
+  const L = relLum(r, g, b);
+  const cDarkText = (L + 0.05) / (0.004 + 0.05);
+  const cLightText = (1.0 + 0.05) / (L + 0.05);
+  return cDarkText >= cLightText ? "light" : "dark";
 }
 let toneQueued = false;
 function updateTone() {
-  if (S.look !== "liquid" || toneQueued) return;
+  if ((S.look !== "liquid" && S.look !== "clear") || toneQueued) return;
   toneQueued = true;
   requestAnimationFrame(() => {
     toneQueued = false;
@@ -376,12 +396,14 @@ function updateTone() {
     if (t !== S.tone || st !== S.stripTone) { S.tone = t; S.stripTone = st; render(); }
   });
 }
+const LOOKS = ["minimal", "liquid", "clear"];
+const LOOK_LABEL = { minimal: "Minimal glass", liquid: "Liquid glass", clear: "Clear" };
 function setLook(look) {
-  S.look = look === "liquid" ? "liquid" : "minimal";
+  S.look = LOOKS.includes(look) ? look : "minimal";
   savePrefs();
   render();
   updateTone();
-  announce(S.look === "liquid" ? "Liquid glass" : "Minimal glass");
+  announce(LOOK_LABEL[S.look] || "Minimal glass");
 }
 const threadPath = () => orbBtn.querySelector(".thread");
 
@@ -2470,7 +2492,7 @@ const PANELS = {
             h("button", { class: "ib small", type: "button", "aria-label": "Faster speed", disabled: si >= SPEEDS.length - 1 || null, onclick: () => stepSpeed(1, mode) }, "+")));
       })(),
       S.phase === "reading" ? item("Follow the voice on the page", S.follow ? "On" : "Off", () => { S.follow = !S.follow; S.offFollow = false; if (S.follow) markSentence(true); render(); }) : null,
-      item("Look", S.look === "liquid" ? "Liquid glass" : "Minimal glass", () => setLook(S.look === "liquid" ? "minimal" : "liquid")),
+      item("Look", LOOK_LABEL[S.look] || "Minimal glass", () => setLook(LOOKS[(LOOKS.indexOf(S.look) + 1) % LOOKS.length])),
       item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; savePrefs(); render(); }),
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
@@ -2693,7 +2715,7 @@ function bind() {
   orbBtn.addEventListener("click", onOrb);
   orbBtn.addEventListener("contextmenu", (e) => { if (S.phase === "rest") { e.preventDefault(); openMenu(); } });
   let toneTimer = null;
-  window.addEventListener("scroll", () => { if (S.look !== "liquid") return; clearTimeout(toneTimer); toneTimer = setTimeout(updateTone, 120); }, { passive: true });
+  window.addEventListener("scroll", () => { if (S.look !== "liquid" && S.look !== "clear") return; clearTimeout(toneTimer); toneTimer = setTimeout(updateTone, 120); }, { passive: true });
   orbBtn.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerup", onPointerUp);
@@ -2804,7 +2826,8 @@ function mountStrip() {
     h("option", { value: "/help" }, "Help us build it"));
   const lookSwitch = h("div", { class: "look-switch", role: "group", "aria-label": "Look of the orb" },
     h("button", { type: "button", "data-look": "minimal", "aria-pressed": "true", onclick: () => setLook("minimal") }, "Minimal"),
-    h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"));
+    h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"),
+    h("button", { type: "button", "data-look": "clear", "aria-pressed": "false", onclick: () => setLook("clear") }, "Clear"));
   const strip = h("nav", { class: "strip glass strong", "aria-label": "Sutradhar demo" },
     h("a", { class: "brand", href: "/about", html: BEAD() }, h("span", null, "Sutradhar")),
     h("span", { class: "where" }, MODE === "reader" ? "Read your own link or text, or pick a sample site." : "A sample site. Tap the orb to hear it."),
@@ -2832,7 +2855,7 @@ async function mount() {
       if (Number.isInteger(v) && v >= 0 && v < SPEEDS.length) S.guideSpeeds[k] = v;
     }
   }
-  S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = prefs.look === "liquid" ? "liquid" : "minimal";
+  S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = LOOKS.includes(prefs.look) ? prefs.look : "minimal";
   S.keepLocked = prefs.keepLocked !== false; S.countAloud = prefs.countAloud !== false; S.seenMoreHint = !!prefs.seenMoreHint;
   S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === prefs.sleepSound) ? prefs.sleepSound : "off";
   S.sleepSoundVol = Number.isFinite(Number(prefs.sleepSoundVol)) ? Math.min(1, Math.max(0.2, Number(prefs.sleepSoundVol))) : 0.4;

@@ -1150,6 +1150,59 @@ def short_turn_flow(browser) -> None:
     ctx.close()
 
 
+def clear_look_flow(browser) -> None:
+    """O-clear: Clear look has no tint/blur on orb/pill, picks light/dark tone across ALL sample sites, meets WCAG AA 4.5:1."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, page.locator("sutradhar-strip .look-switch button", has_text="Clear"))
+    page.wait_for_timeout(150)
+    bar_css = page.evaluate("""() => {
+        const r = document.querySelector('sutradhar-overlay').shadowRoot;
+        const bar = r.querySelector('.bar');
+        const cs = getComputedStyle(bar);
+        return { look: r.querySelector('.dock').dataset.look, bg: cs.backgroundColor, bf: cs.backdropFilter };
+    }""")
+    check("O-clear/style", bar_css["look"] == "clear" and bar_css["bg"] == "rgba(0, 0, 0, 0)" and bar_css["bf"] == "none",
+          f"look={bar_css['look']}, bg={bar_css['bg']}, backdropFilter={bar_css['bf']}")
+
+    dark_sites = {"workout-en", "sleep-hi"}
+    wrong_tone = []
+    for name in SITES:
+        page.goto(BASE + f"/site/{name}", wait_until="networkidle")
+        page.wait_for_timeout(150)
+        tone = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.dock').dataset.tone")
+        want = "dark" if name in dark_sites else "light"
+        if tone != want:
+            wrong_tone.append(f"{name}:{tone}!={want}")
+    check("O-clear/all-sites-tone", not wrong_tone, f"checked {len(SITES)} sites, mismatches={wrong_tone}")
+
+    # Verify WCAG AA >= 4.5:1 on pill caption on both light (news-en) and dark (workout-en) sites
+    ratios = {}
+    for name in ("news-en", "workout-en"):
+        page.goto(BASE + f"/site/{name}", wait_until="networkidle")
+        tap(page, orb(page))
+        wait_state(page, "s.phase === 'asking'")
+        tap(page, card_btn(page, "Read it"))
+        wait_state(page, "s.phase === 'reading'")
+        page.wait_for_timeout(200)
+        ratio = page.evaluate("""() => {
+            const parse = (s) => { const m = /rgba?\\(([^)]+)\\)/.exec(s || ''); if (!m) return [0,0,0,0]; const p = m[1].split(',').map(Number); return [p[0],p[1],p[2], p.length>3?p[3]:1]; };
+            const over = (fg, bg) => [fg[0]*fg[3]+bg[0]*(1-fg[3]), fg[1]*fg[3]+bg[1]*(1-fg[3]), fg[2]*fg[3]+bg[2]*(1-fg[3]), 1];
+            const lum = (c) => { const ch = (v) => { v/=255; return v<=0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); }; return 0.2126*ch(c[0])+0.7152*ch(c[1])+0.0722*ch(c[2]); };
+            const r = document.querySelector('sutradhar-overlay').shadowRoot;
+            const cap = r.querySelector('.caption');
+            const fg = parse(getComputedStyle(cap).color);
+            const cbg = parse(getComputedStyle(cap).backgroundColor);
+            const pbg = parse(getComputedStyle(document.body).backgroundColor);
+            const effBg = over(cbg, pbg);
+            const l1 = lum(fg), l2 = lum(effBg);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        }""")
+        ratios[name] = round(ratio, 2)
+    check("O-clear/contrast", all(v >= 4.5 for v in ratios.values()), f"WCAG contrast ratios: {ratios} (min 4.5)")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1174,6 +1227,7 @@ def main() -> int:
         run("sleep-sound", sleep_sounds_flow, browser)
         run("bookmark", bookmark_resume_flow, browser)
         run("short-turn", short_turn_flow, browser)
+        run("clear-look", clear_look_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

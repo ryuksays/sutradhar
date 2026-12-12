@@ -123,8 +123,11 @@ def build(check_only: bool) -> int:
             + css_vars("", t["component"], colors) + scales)
     hc = css_vars("glass-", t["alias"]["glass-contrast"], colors)
     looks = ""
-    for theme, tone in (("liquid-light", "light"), ("liquid-dark", "dark")):
-        looks += (f'[data-look="liquid"][data-tone="{tone}"] {{\n  '
+    for look_name, theme, tone in (
+        ("liquid", "liquid-light", "light"), ("liquid", "liquid-dark", "dark"),
+        ("clear", "clear-light", "light"), ("clear", "clear-dark", "dark"),
+    ):
+        looks += (f'[data-look="{look_name}"][data-tone="{tone}"] {{\n  '
                   + "\n  ".join(css_vars("glass-", t["alias"][theme], colors)) + "\n}\n")
     overlay_vars = (":host {\n  " + "\n  ".join(host) + "\n}\n" + looks +
                     "@media (prefers-contrast: more), (forced-colors: active) {\n  :host, [data-look] {\n    "
