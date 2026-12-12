@@ -247,6 +247,12 @@ svg { display: block; flex: none; }
   transform-origin: bottom right;
   animation: rise var(--move) var(--sd-easing-standard);
 }
+.card[data-panel="cook"] {
+  width: min(var(--sd-guide-width), calc(100vw - 2 * var(--sd-edge)));
+  max-height: min(46vh, 420px);
+}
+.card-head-actions { display: inline-flex; align-items: center; gap: var(--sd-space-1); flex: none; }
+.bar[data-phase="cook"] .caption { cursor: pointer; }
 .dock[data-side="left"] .card { transform-origin: bottom left; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 .card h2 {
@@ -512,6 +518,8 @@ svg { display: block; flex: none; }
 .veil { position: fixed; inset: 0; background: var(--sd-glass-surface-solid); opacity: 0.55; pointer-events: none; animation: fadein var(--settle) var(--sd-easing-standard); }
 @keyframes fadein { from { opacity: 0; } to { opacity: 0.55; } }
 @media (max-width: 560px) {
+  .card[data-panel="cook"] { max-height: 40vh; padding: var(--sd-space-3); }
+  .card[data-panel="cook"] .breath-circle { width: 104px; height: 104px; }
   .breath-circle { width: 120px; height: 120px; }
   .g-count { font-size: 48px; }
 }

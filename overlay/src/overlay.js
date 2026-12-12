@@ -272,6 +272,7 @@ const ICON = {
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>',
   mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
   again: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  minimise: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 10l6 6 6-6"/></svg>',
 };
 const BEAD = (cls) => `<svg class="bead ${cls || ""}" viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg>`;
 
@@ -1110,7 +1111,7 @@ const K_TEXT = {
           breath: (b, def) => `${b} s (in–hold–out)${def ? "; 4 rounds is a default" : ""}.`,
           listening: "Listening", voiceOff: "Voice off", turnOn: "Turn voice on", turnOff: "Turn voice off", needChrome: "Voice commands need Chrome.",
           speaking: "Speaking…", say: "Say", timesUp: "Time's up", thenCheck: (c) => `Then check: ${c}`, running: "Timer running", leave: "Leave the guide",
-          less: "Less", more: "More", paused: "Paused",
+          minimise: "Minimise", openGuide: "Open guide", less: "Less", more: "More", paused: "Paused",
           cmds: { workout: "next · wait · go · slower · faster · repeat · back · time left", calm: "wait · go · slower · faster · next · back",
                   other: "next · wait · repeat · back · time left · one more minute" } } },
   hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का टाइमर लगा दिया है।`,
@@ -1129,7 +1130,7 @@ const K_TEXT = {
           breath: (b, def) => `${b} सेकंड (अंदर–रोकें–बाहर)${def ? "; 4 चक्र डिफ़ॉल्ट हैं" : ""}।`,
           listening: "सुन रहा हूँ", voiceOff: "आवाज़ बंद", turnOn: "आवाज़ चालू करें", turnOff: "आवाज़ बंद करें", needChrome: "आवाज़ से निर्देश Chrome में चलते हैं।",
           speaking: "बोल रहा हूँ…", say: "बोलिए", timesUp: "समय पूरा", thenCheck: (c) => `फिर देखिए: ${c}`, running: "टाइमर चल रहा है", leave: "गाइड बंद करें",
-          less: "कम", more: "ज़्यादा", paused: "रुका हुआ",
+          minimise: "छोटा करें", openGuide: "गाइड खोलें", less: "कम", more: "ज़्यादा", paused: "रुका हुआ",
           cmds: { workout: "आगे · रुकिए · चलो · धीरे · तेज़ · फिर से · पीछे · कितना समय", calm: "रुकिए · चलो · धीरे · तेज़ · आगे · पीछे",
                   other: "आगे · रुकिए · फिर से · पीछे · कितना समय · एक मिनट और" } } },
   mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}चा टायमर लावला आहे.`,
@@ -1148,7 +1149,7 @@ const K_TEXT = {
           breath: (b, def) => `${b} सेकंद (आत–थांबा–बाहेर)${def ? "; 4 फेरे डीफॉल्ट आहेत" : ""}.`,
           listening: "ऐकतो आहे", voiceOff: "आवाज बंद", turnOn: "आवाज सुरू करा", turnOff: "आवाज बंद करा", needChrome: "आवाजाने सूचना Chrome मध्ये चालतात.",
           speaking: "बोलतो आहे…", say: "म्हणा", timesUp: "वेळ पूर्ण", thenCheck: (c) => `मग पहा: ${c}`, running: "टायमर चालू आहे", leave: "मार्गदर्शक बंद करा",
-          less: "कमी", more: "जास्त", paused: "थांबले",
+          minimise: "लहान करा", openGuide: "मार्गदर्शक उघडा", less: "कमी", more: "जास्त", paused: "थांबले",
           cmds: { workout: "पुढे · थांबा · सुरू · हळू · जलद · पुन्हा · मागे · किती वेळ", calm: "थांबा · सुरू · हळू · जलद · पुढे · मागे",
                   other: "पुढे · थांबा · पुन्हा · मागे · किती वेळ · आणखी एक मिनिट" } } },
 };
@@ -1735,8 +1736,8 @@ function dockBottom() {
 
 function render() {
   const w = W();
-  // Calm guides (breathing, meditation, sleep) keep the orb round, so it can breathe with you.
-  const reading = S.phase === "reading" || S.phase === "turning" || (S.phase === "cook" && !(S.cook && CALM.has(S.cook.kind)));
+  // Calm guides keep the orb round while the sheet is open so it can breathe with you; when minimised they use the pill so step and timer stay visible.
+  const reading = S.phase === "reading" || S.phase === "turning" || (S.phase === "cook" && (S.panel !== "cook" || !(S.cook && CALM.has(S.cook.kind))));
   dock.dataset.side = S.side;
   dock.dataset.reading = String(reading);
   dock.dataset.look = S.look;
@@ -1757,7 +1758,8 @@ function render() {
   if (bad) { badge.dataset.kind = S.problem.kind === "offline" ? "info" : "error"; badge.textContent = "!"; }
   orbBtn.setAttribute("aria-label",
     S.phase === "understanding" ? "Sutradhar is understanding the page"
-      : reading ? "Sutradhar. Drag to move" : "Sutradhar: read this page aloud (Alt+Shift+S)");
+      : S.phase === "cook" && S.panel !== "cook" ? kt().ui.openGuide
+        : reading ? "Sutradhar. Drag to move" : "Sutradhar: read this page aloud (Alt+Shift+S)");
   orbBtn.setAttribute("aria-expanded", String(!!S.panel));
   orbBtn.title = reading ? "" : "Sutradhar: read this page aloud. Press and hold (or right-click) for options";
 
@@ -1828,10 +1830,12 @@ function renderCaption() {
   else if (S.phase === "cook" && S.cook) {
     const c = S.cook, it = c.items[c.i];
     const steps = c.items.length - (c.items[0].ing ? 1 : 0);
-    main = guideStatus(c) || it.text;
+    const gs = guideStatus(c);
+    main = gs ? `${gs} · ${norm(it.text).slice(0, 64)}` : it.text;
     sub = it.ing ? w.ingredients : `${(w.guide && w.guide[c.kind]) || ""} · ${w.step(c.i + (c.items[0].ing ? 0 : 1), steps)}`;
     if (c.timer && !c.timer.done) sub += ` · ${fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)}`;
     if (c.paused) sub += ` · ${kt().ui.paused}`;
+    if (S.panel !== "cook") captionEl.title = kt().ui.openGuide; else captionEl.title = "";
   } else if (S.plan) {
     const b = S.plan.blocks[S.idx];
     const s = b && b.sents[Math.max(0, S.sent)];
@@ -1942,6 +1946,7 @@ function panelKey() {
 
 function renderPanel() {
   cardEl.hidden = !S.panel;
+  cardEl.dataset.panel = S.panel || "";
   if (!S.panel) { cardEl.dataset.key = ""; return; }
   const key = panelKey();
   if (cardEl.dataset.key === key) { if (S.panel === "cook") renderTimer(); return; }
@@ -2138,7 +2143,9 @@ const PANELS = {
     return [
       h("div", { class: "card-head" },
         h("p", { class: "label", lang }, it.ing ? w.ingredients : `${(w.guide && w.guide[c.kind]) || ""} · ${w.step(c.i + (c.items[0].ing ? 0 : 1), steps)}`),
-        h("button", { class: "ib", type: "button", "aria-label": u.leave, html: ICON.close, onclick: () => exitCook(false) })),
+        h("div", { class: "card-head-actions" },
+          h("button", { class: "ib", type: "button", "aria-label": u.minimise, title: u.minimise, html: ICON.minimise, onclick: () => { S.panel = null; render(); } }),
+          h("button", { class: "ib", type: "button", "aria-label": u.leave, title: u.leave, html: ICON.close, onclick: () => exitCook(false) }))),
       h("p", { class: "step", lang }, it.text),
       widget,
       ...controls,
@@ -2267,6 +2274,7 @@ function bind() {
     jump(S.idx + 1);
   });
   moreBtn.addEventListener("click", () => { clearMoreHint(); S.panel = S.panel === "menu" ? (S.phase === "cook" ? "cook" : null) : "menu"; S.panelKey = ""; render(); if (S.panel === "menu") focusFirst(); });
+  captionEl.addEventListener("click", () => { if (S.phase === "cook" && S.panel !== "cook") { S.panel = "cook"; S.panelKey = ""; render(); } });
 
   audio.addEventListener("timeupdate", onTime);
   audio.addEventListener("loadedmetadata", updateMedia);

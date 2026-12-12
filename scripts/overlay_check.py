@@ -832,6 +832,46 @@ def menu_controls_flow(browser) -> None:
     ctx.close()
 
 
+def guide_sheet_flow(browser) -> None:
+    """O-guide-sheet: guide card is <=40% height on phone, <=360px wide on desktop, page scrollable, Minimise keeps pill & reopens."""
+    ctx, page = new_page(browser, "phone")
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Cook along"))
+    wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+    tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
+    page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
+    box = page.evaluate("""() => {
+        const c = document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.card');
+        const r = c.getBoundingClientRect();
+        return { h: r.height, vh: innerHeight, w: r.width };
+    }""")
+    y0 = page.evaluate("() => scrollY")
+    page.evaluate("() => window.scrollBy(0, 140)")
+    y1 = page.evaluate("() => scrollY")
+    # Minimise -> pill keeps step name and timer; tap caption -> reopens
+    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Minimise']"))
+    minimised = wait_state(page, "s.phase === 'cook' && s.panel === null")
+    cap = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption').textContent || ''")
+    tap(page, page.locator("sutradhar-overlay .caption"))
+    reopened = wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+    check("O-guide-sheet/phone",
+          box["h"] <= box["vh"] * 0.40 + 2 and y1 != y0 and minimised and (":" in cap) and reopened,
+          f"h={box['h']:.0f}/{box['vh']} ({box['h']/box['vh']*100:.0f}%), scrolled={y1 != y0}, min={minimised}, cap={cap[:60]!r}, reopen={reopened}")
+    ctx.close()
+
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Cook along"))
+    wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+    w = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.card').getBoundingClientRect().width")
+    check("O-guide-sheet/desktop", w <= 362, f"desktop guide card width={w:.0f}px (max 360px)")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -847,6 +887,7 @@ def main() -> int:
         run("lock", lock_and_outside_tap_flow, browser)
         run("voice", voice_order_flow, browser)
         run("menu", menu_controls_flow, browser)
+        run("guide-sheet", guide_sheet_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
