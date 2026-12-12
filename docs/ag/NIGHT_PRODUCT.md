@@ -120,7 +120,11 @@ If a gate fails, fix the cause (name it: source, pathway, sink), never loosen a 
 Not tonight (write them as roadmap lines in docs/FEATURE_MAP.md): soft sounds under stories, a teaching mode.
 
 ## Already done by Claude (do not redo)
-Claude owns items 0 (help page and /api/suggest) and 7 (forum noise) tonight, on main. Skip both; never edit
+Gemini answers nothing today (billing: docs/FACTS.md). Build and test with the stored Gemini clips and the fallbacks; never
+fake a Gemini result.
+Items 0 and 7 are DONE by Claude on main (commits 1a97e13 help page + /api/suggest, and the forum meta filter). Your only
+part of item 0: add a "Help us build it" link to /help in the demo strip in overlay/src/overlay.js (the SITES select and
+the links row, next to About). Skip the rest of both; never edit
 backend/app/segmenter.py, backend/app/main.py, web/help.html or evals/gold_samples.json. Before each push: git pull --rebase origin main.
 The server was switched to the Gemini key at 01:55 IST (deploy/gcp.env, deploy/service.env). Never touch deploy/.
 
