@@ -152,3 +152,9 @@ def test_forum_meta_is_not_read_but_author_is():
     long = "I asked my teacher 2 days ago and she said it was viewed 3 times. " * 3
     assert speech_text(long) == long  # prose is never touched
     assert speech_text("A plain sentence.") == "A plain sentence."
+
+
+def test_news_byline_unchanged_so_stored_voice_matches():
+    from app.pagemap import speech_text
+    line = "By Asha Kulkarni · 11 December 2026 · 4 min read"
+    assert speech_text(line) == line

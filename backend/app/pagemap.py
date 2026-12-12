@@ -341,8 +341,8 @@ _META_FRAG = re.compile(
     r"^(?:(?:asked|answered|edited|modified|posted|updated|active|viewed|commented)\b.*\b(?:ago|today|yesterday|times?)"
     r"|viewed\s+[\d,.]+\s*k?\s*times?"
     r"|[\d,.]+\s*k?\s*(?:votes?|views?|likes?|upvotes?|points?|replies|comments?|answers?|shares?)"
-    r"|(?:share|flag|follow|report|reply|save|improve this answer|add a comment)"
-    r"|\d+\s*(?:min|minute)s?\s+read)$", re.I)
+    r"|(?:share|flag|follow|report|reply|save|improve this answer|add a comment))$", re.I)
+# "4 min read" is kept on purpose: news bylines stay word-for-word, so their stored Gemini voice clips still match.
 META_MAX_CHARS = 120
 
 
