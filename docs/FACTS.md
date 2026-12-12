@@ -105,3 +105,7 @@ If a team bio is shown: Mohanish Ingole, 10+ years in paid media. Never call his
   on this project bills from AI Studio prepaid credit, which is zero; the hackathon's $100 Google Cloud credits do not fund it.
   Vertex AI refuses for billing eligibility. So today's bottleneck is billing access to Gemini, not the code: the same server
   switches to smart mode and the live storyteller voice the moment either route is funded (one setting, no code change).
+- Voice, 13 Dec 05:10 IST (probes: gemini-probe and cue-inventory workflows): no guide cue ("Breathe in", counts, "Down/Up")
+  has a stored Gemini clip, so guided modes speak with the device voice today. Chirp 3 HD (Google Cloud Text-to-Speech, Kore
+  voice in en-IN, hi-IN, mr-IN) is refused only because the Text-to-Speech API is not enabled on the project (403). Enabling
+  it puts a studio-quality voice on every page and cue, paid from the hackathon's Google Cloud credits, inside the daily caps.
