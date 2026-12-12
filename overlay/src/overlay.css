@@ -373,6 +373,8 @@ svg { display: block; flex: none; }
 .routine-title { font-weight: var(--sd-font-weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .routine-actions { display: flex; align-items: center; gap: var(--sd-space-1); flex: none; }
 .small-btn { min-height: 36px; padding-inline: var(--sd-space-3); font-size: var(--sd-font-size-supporting); }
+.resume-box { margin-top: var(--sd-space-3); padding: var(--sd-space-3); border-radius: var(--sd-radius-md); border: 1px solid var(--sd-glass-accent); background: var(--sd-glass-field); }
+.resume-box .lead { margin-top: 0; font-weight: var(--sd-font-weight-medium); }
 
 /* toast: a one-line notice, what happened -> what next */
 .toast {

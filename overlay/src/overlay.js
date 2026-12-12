@@ -253,7 +253,7 @@ const S = {
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
-  cook: null, gen: 0, live: "", kbd: false, routines: [],
+  cook: null, gen: 0, live: "", kbd: false, routines: [], bookmark: null,
 };
 
 // ===================================================================== DOM: one host, one shadow root, built once
@@ -909,6 +909,7 @@ async function understand(opts = {}) {
     return;
   }
   S.plan = plan; S.req = req; S.idx = 0; S.sent = -1;
+  await loadPageBookmark();
   if (result.notice) notify("info", result.notice);
   dimClutter();
   if (opts.auto) { startReading(0); return; }
@@ -1027,15 +1028,23 @@ function goPrevPage() {
 
 // ===================================================================== bookmarks (saved on this device only)
 const bookmarkKey = () => `${location.origin}${location.pathname}`;
+async function loadPageBookmark() {
+  const all = (await store.get(KEY_BOOKMARKS)) || {};
+  const b = all[bookmarkKey()];
+  S.bookmark = b && Number.isInteger(b.idx) && b.idx >= 0 ? b : null;
+  return S.bookmark;
+}
 async function saveBookmark() {
   if (!S.plan) return;
   const all = (await store.get(KEY_BOOKMARKS)) || {};
-  all[bookmarkKey()] = {
+  const entry = {
     idx: S.idx,
     total: S.plan.blocks.length,
     topic: S.plan.result.topic || S.plan.result.title || "",
     at: Date.now(),
   };
+  all[bookmarkKey()] = entry;
+  S.bookmark = entry;
   const keys = Object.keys(all);
   if (keys.length > 100) {
     keys.sort((a, b) => (all[a].at || 0) - (all[b].at || 0));
@@ -1043,6 +1052,15 @@ async function saveBookmark() {
   }
   await store.set(KEY_BOOKMARKS, all);
   notify("ok", `Bookmarked part ${S.idx + 1} of ${S.plan.blocks.length} on this device.`);
+  render();
+}
+async function clearBookmark() {
+  const all = (await store.get(KEY_BOOKMARKS)) || {};
+  delete all[bookmarkKey()];
+  S.bookmark = null;
+  await store.set(KEY_BOOKMARKS, all);
+  notify("info", "Bookmark cleared for this page.");
+  render();
 }
 
 // ===================================================================== turning pages
@@ -2288,10 +2306,10 @@ function renderTimer() {
 function panelKey() {
   const p = S.panel;
   if (!p) return "";
-  if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}`;
+  if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? `${S.summary.ai ? 1 : 0}|${S.summary.upgrading ? 1 : 0}|${S.summary.summary.length}|${(S.summary.label || "").length}` : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}`;
+  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "parts") return `parts|${S.gen}|${S.phase}|${S.idx}|${S.cook ? S.cook.i : -1}`;
   if (p === "routines") return `routines|${S.routines.length}|${S.routines.map((r) => r.id).join(",")}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
@@ -2329,8 +2347,14 @@ const PANELS = {
       h("span", { class: "chip" }, LANG_NAME[p.lang] || LANG_NAME.other),
       h("span", { class: "chip", lang }, w.min(p.minutes)),
       h("span", { class: smart ? "chip smart" : "chip", title: smart ? "Gemini picked the real content and skipped the rest" : "Simple rules picked the content (Gemini not used)" }, smart ? w.smart : w.basic));
+    const bm = S.bookmark && S.bookmark.idx >= 0 && S.bookmark.idx < p.blocks.length ? S.bookmark : null;
+    const resumeBox = bm ? h("div", { class: "resume-box" },
+      h("p", { class: "lead" }, `Continue from part ${bm.idx + 1}?`),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", type: "button", onclick: () => startReading(bm.idx), html: ICON.play }, "Continue"),
+        h("button", { class: "btn", type: "button", onclick: () => startReading(0) }, "From the start"))) : null;
     const choices = h("div", { class: "choices" },
-      h("button", { class: "btn primary", type: "button", lang, onclick: () => startReading(0), html: ICON.play }, w.read),
+      bm ? null : h("button", { class: "btn primary", type: "button", lang, onclick: () => startReading(0), html: ICON.play }, w.read),
       h("button", { class: "btn", type: "button", lang, onclick: showSummary }, w.summary),
       h("button", { class: "btn", type: "button", lang, onclick: () => { S.panel = "onepart"; S.panelKey = ""; render(); focusFirst(); } }, w.onepart),
       p.cook && p.cook.steps && p.cook.steps.length ? h("button", { class: "btn guide-btn", type: "button", lang, "data-kind": p.cook.kind || "cook", onclick: startCook }, (w.guide && w.guide[p.cook.kind || "cook"]) || w.cook) : null);
@@ -2339,7 +2363,7 @@ const PANELS = {
     const foot = h("div", { class: "row end" },
       hasRecognition() ? micToggle("Answer by voice") : h("span"),
       h("button", { class: "btn quiet", type: "button", lang, onclick: stopAll }, w.notnow));
-    return [chips, h("h2", { lang }, p.confirm), gist, skipped, choices, foot];
+    return [chips, h("h2", { lang }, p.confirm), resumeBox, gist, skipped, choices, foot];
   },
   summary() {
     if (!S.summary) return [];
@@ -2451,6 +2475,7 @@ const PANELS = {
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
       S.plan && S.phase === "reading" ? item("Bookmark here", `Part ${S.idx + 1}`, () => { S.panel = null; saveBookmark(); render(); }) : null,
+      S.bookmark ? item("Clear bookmark", `Part ${S.bookmark.idx + 1}`, () => { S.panel = null; clearBookmark(); }) : null,
       item("My routines", S.routines.length ? String(S.routines.length) : null, () => { loadRoutines().then(() => { S.panel = "routines"; S.panelKey = ""; render(); focusFirst(); }); }),
       hasRecognition() && S.phase === "reading" ? item("Hands-free commands", S.listening ? "On" : "Off", () => { if (S.listening) { stopListening(); render(); } else startListening(); }) : null,
       h("hr"),
@@ -2814,6 +2839,7 @@ async function mount() {
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
   await loadRoutines();
+  await loadPageBookmark();
   if (MODE === "demo" || MODE === "reader") mountStrip();
   document.documentElement.append(hostEl);
   bind();

@@ -1089,6 +1089,45 @@ def sleep_sounds_flow(browser) -> None:
     ctx.close()
 
 
+def bookmark_resume_flow(browser) -> None:
+    """O-bookmark: Bookmark here in menu, reload prompts 'Continue from part K?' (Continue / From the start), Clear bookmark."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading'")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 1")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 2")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Bookmark here"))
+    page.wait_for_timeout(150)
+
+    # Return to the same page -> asks "Continue from part 3?"
+    page.reload(wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    card_txt = page.locator("sutradhar-overlay .card").text_content() or ""
+    has_prompt = "Continue from part 3?" in card_txt and "From the start" in card_txt
+    tap(page, card_btn(page, "Continue"))
+    resumed = wait_state(page, "s.phase === 'reading' && s.idx === 2")
+
+    # Clear bookmark from menu -> reload no longer asks
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Clear bookmark"))
+    page.wait_for_timeout(150)
+    page.reload(wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    after_txt = page.locator("sutradhar-overlay .card").text_content() or ""
+    cleared = "Continue from part" not in after_txt
+    check("O-bookmark", has_prompt and resumed and cleared,
+          f"prompt={has_prompt}, resumed_part3={resumed}, cleared={cleared}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1111,6 +1150,7 @@ def main() -> int:
         run("workout-guide", workout_routines_flow, browser)
         run("breathing-teacher", breathing_teacher_flow, browser)
         run("sleep-sound", sleep_sounds_flow, browser)
+        run("bookmark", bookmark_resume_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
