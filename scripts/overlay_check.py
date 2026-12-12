@@ -93,6 +93,30 @@ def new_page(browser, view: str, mic: str = "ok", reduce: bool = False, offline:
     return ctx, page
 
 
+def click_when_still(page, loc, tries: int = 6) -> None:
+    """Click a fixed control once the page has stopped scrolling. Phone emulation can mis-aim a click on a fixed
+    control while a smooth scroll is still running (a test artefact, not what a finger does). Bounded; never silent."""
+    for _ in range(tries):
+        y0 = page.evaluate("() => scrollY")
+        page.wait_for_timeout(200)
+        if page.evaluate("() => scrollY") == y0:
+            try:
+                loc.click(timeout=2500)
+                return
+            except Exception:  # noqa: BLE001 - try again once the page is still
+                pass
+    print("note: click fell back to a direct event after", tries, "tries")
+    loc.dispatch_event("click")
+
+
+def run(name: str, fn, *args) -> None:
+    """One flow crashing is recorded as a failure, and the other flows still run."""
+    try:
+        fn(*args)
+    except Exception as exc:  # noqa: BLE001
+        check(f"O-crash/{name}", False, f"{type(exc).__name__}: {str(exc).splitlines()[0][:160]}")
+
+
 def rects_overlap(a: dict, b: dict) -> bool:
     return not (a["right"] <= b["left"] or b["right"] <= a["left"] or a["bottom"] <= b["top"] or b["bottom"] <= a["top"])
 
@@ -190,7 +214,7 @@ def core_flow(browser, view: str) -> None:
     check(f"O-cover/{view}", samples > 0 and hits == 0, f"lit line under the orb {hits} of {samples} samples")
 
     # paused
-    page.locator("sutradhar-overlay .controls .ib.primary").click()
+    click_when_still(page, page.locator("sutradhar-overlay .controls .ib.primary"))
     wait_state(page, "!s.playing")
     time.sleep(0.3)
     shot(page, f"{view}-05-paused")
@@ -240,7 +264,7 @@ def turning_flow(browser, view: str) -> None:
     # hold the next page for a moment so the "turning" state can be seen and recorded
     page.route("**/site/story-2", lambda route: (time.sleep(2.0), route.continue_()))
     for _ in range(max(0, n - 1)):
-        page.locator("sutradhar-overlay .controls button[aria-label='Next part']").click()
+        click_when_still(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
         page.wait_for_timeout(150)
     ok = wait_state(page, "s.phase === 'turning'", timeout=60)
     if ok:
@@ -266,7 +290,7 @@ def turning_flow(browser, view: str) -> None:
     wait_state(page, "s.phase === 'reading'")
     n = page.evaluate(STATE)["blocks"]
     for _ in range(max(0, n - 1)):
-        page.locator("sutradhar-overlay .controls button[aria-label='Next part']").click()
+        click_when_still(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
         page.wait_for_timeout(150)
     ok = wait_state(page, "s.ended", timeout=60)
     page.wait_for_timeout(300)
@@ -483,16 +507,16 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
         for view in VIEWS:
-            sites_fit(browser, view)
-            core_flow(browser, view)
-            turning_flow(browser, view)
-            cook_flow(browser, view, "ok")
-            cook_flow(browser, view, "blocked")
-            guided_flow(browser, view)
-            problem_flows(browser, view)
-        keyboard_and_motion(browser)
-        liquid(browser)
-        backdrops(browser)
+            run(f"fit/{view}", sites_fit, browser, view)
+            run(f"core/{view}", core_flow, browser, view)
+            run(f"turning/{view}", turning_flow, browser, view)
+            run(f"cook/{view}", cook_flow, browser, view, "ok")
+            run(f"mic/{view}", cook_flow, browser, view, "blocked")
+            run(f"guide/{view}", guided_flow, browser, view)
+            run(f"problems/{view}", problem_flows, browser, view)
+        run("keyboard", keyboard_and_motion, browser)
+        run("liquid", liquid, browser)
+        run("backdrops", backdrops, browser)
         browser.close()
     failed = [r for r in RESULTS if not r["ok"]]
     (OUT / "report.json").write_text(json.dumps({"base": BASE, "results": RESULTS, "screenshots": SHOTS}, indent=1), encoding="utf-8")

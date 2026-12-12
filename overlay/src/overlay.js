@@ -479,6 +479,13 @@ function unlockAudio() {
   // Real voice levels drive the thread on desktop. On phones the audio stays a plain media element,
   // so it keeps playing with the screen locked.
   if (COARSE() || !MOTION_OK() || actx) return;
+  // Made after the next paint, so the tap answers at once (creating an audio context can take ~100 ms on some machines).
+  // The page already has the user's tap (sticky activation), so the context may still start; if not, the thread keeps
+  // its plain animation.
+  requestAnimationFrame(() => setTimeout(makeAnalyser, 0));
+}
+function makeAnalyser() {
+  if (actx) return;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     const ctx = new Ctx();
