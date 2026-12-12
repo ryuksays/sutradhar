@@ -1,0 +1,39 @@
+# Manual probe: which Gemini models answer with the stored key. Prints status codes and Google's messages, never the key.
+name: gemini-probe
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Load config
+        run: grep -E '^[A-Z_]+=' deploy/gcp.env >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Probe models
+        run: |
+          set -u
+          KEY="$(gcloud secrets versions access "${GEMINI_SECRET##*:}" --secret="${GEMINI_SECRET%%:*}" --project "$PROJECT_ID")"
+          echo "::add-mask::$KEY"
+          H="x-goog-api-key: $KEY"
+          B=https://generativelanguage.googleapis.com/v1beta
+          echo "== models with flash in the name"
+          curl -sS -H "$H" "$B/models?pageSize=200" | grep -o '"name": "models/[^"]*flash[^"]*"' | head -40
+          for M in gemini-3.5-flash-lite gemini-3.8-flash; do
+            C=$(curl -sS -o /tmp/r.json -w '%{http_code}' -H "$H" -H 'Content-Type: application/json' \
+              -d '{"contents":[{"parts":[{"text":"Reply with the word ok."}]}]}' "$B/models/$M:generateContent")
+            echo "== text $M -> $C $(grep -o '"message": *"[^"]*"' /tmp/r.json | head -1 | cut -c1-220)"
+          done
+          for M in gemini-3.8-flash-tts gemini-3.8-flash-lite-tts; do
+            C=$(curl -sS -o /tmp/r.json -w '%{http_code}' -H "$H" -H 'Content-Type: application/json' \
+              -d '{"contents":[{"parts":[{"text":"Hello there."}]}],"generationConfig":{"responseModalities":["AUDIO"],"speechConfig":{"voiceConfig":{"prebuiltVoiceConfig":{"voiceName":"Kore"}}}}}' \
+              "$B/models/$M:generateContent")
+            echo "== tts $M -> $C $(grep -o '"message": *"[^"]*"' /tmp/r.json | head -1 | cut -c1-220)"
+          done
