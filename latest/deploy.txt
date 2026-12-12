@@ -1,4 +1,4 @@
-commit=746fa553fba21cebeaeebc3042ae8a190bebd74f
+commit=4dcae50558a1349618b37a531a3be79af4e7e3ef
 url=https://sutradhar-r4hz5pd4ra-el.a.run.app
-time=2026-12-12T21:40:06Z
+time=2026-12-12T21:46:15Z
 smoke_failed=1
