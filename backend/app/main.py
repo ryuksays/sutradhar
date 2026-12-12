@@ -5,6 +5,7 @@ import asyncio
 import dataclasses
 import hashlib
 import json
+from datetime import datetime, timezone
 import logging
 import re
 import sys
@@ -99,6 +100,12 @@ GUIDE_CUES = frozenset(
        "तयार व्हा.", "खाली", "वर", "थांबा", "शेवटचा.", "श्वास आत", "श्वास बाहेर", "आता दुसरी बाजू.", "हळू.", "जलद."])
 
 
+class SuggestRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1, max_length=1_500)
+    name: str = Field(default="", max_length=60)
+
+
 class TtsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=3_000)
@@ -131,13 +138,13 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             raise RuntimeError("SUTRADHAR_BACKEND=fake needs an injected Gemini adapter (tests only)")
         gemini = OfflineGemini() if settings.backend == "offline" else GenAIGemini(settings)
     cache = cache or Cache(settings.cache_bucket)
-    budget = budget or Budget({"map": settings.daily_map_cap, "tts": settings.daily_tts_cap},
+    budget = budget or Budget({"map": settings.daily_map_cap, "tts": settings.daily_tts_cap, "suggest": 200},
                               settings.cache_bucket)
     if cloud_voice is None and settings.backend in ("vertex", "apikey"):
         cloud_voice = ChirpVoice(timeout_s=settings.tts_timeout_s)
     gemini_breaker = Breaker(threshold=4, cooldown_s=90)
     chirp_breaker = Breaker(threshold=2, cooldown_s=300)
-    limiter = IpLimiter({"map": settings.ip_map_per_10min, "tts": settings.ip_tts_per_10min})
+    limiter = IpLimiter({"map": settings.ip_map_per_10min, "tts": settings.ip_tts_per_10min, "suggest": 5})
     # Hashes of text that came from public pages ("pub") or our own samples ("sample").
     # Only these may have their audio reused; only sample audio is ever written to storage.
     public_text = MemoryLRU(max_items=20_000, max_bytes=8 * 1024 * 1024)
@@ -472,6 +479,29 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         """The judges' link lands on a sample site with the orb on it. Old ?sample= links still work."""
         name = sample if sample in tagged else "news-en"
         return RedirectResponse(f"/site/{name}", status_code=302)
+
+    @app.get("/help")
+    async def help_page():
+        return FileResponse(WEB_DIR / "help.html", media_type="text/html")
+
+    @app.post("/api/suggest")
+    async def suggest(req: SuggestRequest, request: Request):
+        """A suggestion from a judge or user: kept (bucket, else one log line), never shown to anyone else."""
+        clean = lambda t: re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", t).strip()
+        text, name = clean(req.text), clean(req.name)
+        if not text:
+            raise bad_input("Please write a suggestion first.")
+        if not limiter.allow("suggest", _client_ip(request)):
+            raise rate_limited()
+        if not await budget.take("suggest"):
+            raise rate_limited()
+        now = datetime.now(timezone.utc)
+        sid = hashlib.sha256(f"{now.isoformat()}|{request.state.rid}".encode()).hexdigest()[:16]
+        record = {"id": sid, "at": now.isoformat(timespec="seconds"), "name": name, "text": text}
+        log.info(json.dumps({"event": "suggestion", **record}, ensure_ascii=False))
+        await cache.put(f"suggestions/{now:%Y-%m-%d}/{sid}.json",
+                        json.dumps(record, ensure_ascii=False).encode("utf-8"), "application/json")
+        return {"ok": True, "id": sid}
 
     @app.get("/about")
     async def about():

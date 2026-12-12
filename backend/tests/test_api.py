@@ -231,3 +231,27 @@ def test_breaker_skips_failing_voices_fast(settings):
         assert client.post("/api/tts", json={"text": "Hello there.", "lang": "en"}).status_code == 503
     # Gemini: 4 requests x 2 attempts x 2 models before its breaker opens; Chirp: 2 failures then open
     assert len(gem.tts_calls) == 16 and len(chirp.calls) == 2
+
+
+def test_suggest_valid_empty_long_and_limit(make_client):
+    client, _ = make_client()
+    r = client.post("/api/suggest", json={"text": "Read PDFs too, please.", "name": "Judge"})
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert client.post("/api/suggest", json={"text": "   "}).status_code == 400
+    assert client.post("/api/suggest", json={"text": "x" * 1501}).status_code in (400, 422)
+    assert client.post("/api/suggest", json={"text": "hi", "extra": 1}).status_code in (400, 422)
+    codes = [client.post("/api/suggest", json={"text": f"idea {i}"}).status_code for i in range(6)]
+    assert 429 in codes  # 5 per 10 minutes per address
+
+
+def test_help_page_served(make_client):
+    client, _ = make_client()
+    r = client.get("/help")
+    assert r.status_code == 200 and "What should Sutradhar do next" in r.text
+
+
+def test_help_script_is_a_file_not_inline(make_client):
+    client, _ = make_client()
+    page = client.get("/help").text
+    assert "<script>" not in page and 'src="/help.js"' in page  # our CSP blocks inline scripts
+    assert client.get("/help.js").status_code == 200
