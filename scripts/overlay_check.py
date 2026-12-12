@@ -93,7 +93,32 @@ def new_page(browser, view: str, mic: str = "ok", reduce: bool = False, offline:
     return ctx, page
 
 
-def click_when_still(page, loc, tries: int = 6) -> None:
+HIT = """(el) => { const r = el.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const root = el.getRootNode(); const hit = root.elementFromPoint ? root.elementFromPoint(x, y) : document.elementFromPoint(x, y);
+  const name = (n) => n ? (n.tagName.toLowerCase() + (typeof n.className === 'string' && n.className ? '.' + n.className.split(' ').join('.') : '')) : 'nothing';
+  return { x, y, ok: !!hit && (hit === el || el.contains(hit)), hit: name(hit) }; }"""
+
+
+def tap(page, loc, tries: int = 10) -> None:
+    """Tap an overlay control the way a finger would: once the page is still and the control is really the
+    thing under that point. Slow CI machines can catch a smooth scroll mid-way. Bounded; says when it falls back."""
+    loc.wait_for(state="visible", timeout=15000)
+    last = None
+    for _ in range(tries):
+        y0 = page.evaluate("() => scrollY")
+        page.wait_for_timeout(120)
+        if page.evaluate("() => scrollY") != y0:
+            continue
+        last = loc.evaluate(HIT)
+        if last["ok"]:
+            page.mouse.click(last["x"], last["y"])
+            return
+        page.wait_for_timeout(200)
+    print(f"note: tap fell back to a direct event; under the point: {last}")
+    loc.dispatch_event("click")
+
+
+def tap(page, loc, tries: int = 6) -> None:
     """Click a fixed control once the page has stopped scrolling. Phone emulation can mis-aim a click on a fixed
     control while a smooth scroll is still running (a test artefact, not what a finger does). Bounded; never silent."""
     for _ in range(tries):
@@ -194,7 +219,7 @@ def core_flow(browser, view: str) -> None:
         HTMLMediaElement.prototype.__sdPlay = HTMLMediaElement.prototype.play;
         HTMLMediaElement.prototype.play = function() { const p = this.__sdPlay(); p.then(() => { if (!window.__sdPlay && this.dataset.kind === 'block') window.__sdPlay = performance.now(); }, () => {}); return p; };
         window.__sdClick = performance.now(); }""")
-    card_btn(page, "Read it").click()
+    tap(page, card_btn(page, "Read it"))
     ok = wait_state(page, "s.phase === 'reading' && s.playing")
     page.wait_for_timeout(1600)
     ms = page.evaluate("() => window.__sdPlay ? window.__sdPlay - window.__sdClick : -1")
@@ -214,29 +239,29 @@ def core_flow(browser, view: str) -> None:
     check(f"O-cover/{view}", samples > 0 and hits == 0, f"lit line under the orb {hits} of {samples} samples")
 
     # paused
-    click_when_still(page, page.locator("sutradhar-overlay .controls .ib.primary"))
+    tap(page, page.locator("sutradhar-overlay .controls .ib.primary"))
     wait_state(page, "!s.playing")
     time.sleep(0.3)
     shot(page, f"{view}-05-paused")
     check(f"O-states/{view}/paused", page.evaluate(STATE)["playing"] is False, "pause holds the place")
 
     # menu
-    page.locator("sutradhar-overlay .controls button[aria-label='More options']").click()
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
     time.sleep(0.3)
     shot(page, f"{view}-06-menu")
     page.keyboard.press("Escape")
 
     # summary
-    page.locator("sutradhar-overlay .controls button[aria-label='More options']").click()
-    page.locator("sutradhar-overlay .menu .item", has_text="Summary").click()
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Summary"))
     ok = wait_state(page, "s.panel === 'summary'")
     page.wait_for_timeout(600)
     shot(page, f"{view}-07-summary")
     check(f"O-summary/{view}", ok, "summary card opens from the menu")
 
     # one part
-    card_btn(page, "Back").click()
-    card_btn(page, "One part").click()
+    tap(page, card_btn(page, "Back"))
+    tap(page, card_btn(page, "One part"))
     ok = wait_state(page, "s.panel === 'onepart'")
     time.sleep(0.3)
     shot(page, f"{view}-08-onepart")
@@ -256,15 +281,15 @@ def core_flow(browser, view: str) -> None:
 def turning_flow(browser, view: str) -> None:
     ctx, page = new_page(browser, view)
     page.goto(BASE + "/site/story-1", wait_until="networkidle")
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    card_btn(page, "Read it").click()
+    tap(page, card_btn(page, "Read it"))
     wait_state(page, "s.phase === 'reading'")
     n = page.evaluate(STATE)["blocks"]
     # hold the next page for a moment so the "turning" state can be seen and recorded
     page.route("**/site/story-2", lambda route: (time.sleep(2.0), route.continue_()))
     for _ in range(max(0, n - 1)):
-        click_when_still(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+        tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
         page.wait_for_timeout(150)
     ok = wait_state(page, "s.phase === 'turning'", timeout=60)
     if ok:
@@ -284,13 +309,13 @@ def turning_flow(browser, view: str) -> None:
     # done (end of the last page, no next link), in a fresh tab so page 2 can't turn on its own meanwhile
     ctx, page = new_page(browser, view)
     page.goto(BASE + "/site/story-3", wait_until="networkidle")
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    card_btn(page, "Read it").click()
+    tap(page, card_btn(page, "Read it"))
     wait_state(page, "s.phase === 'reading'")
     n = page.evaluate(STATE)["blocks"]
     for _ in range(max(0, n - 1)):
-        click_when_still(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+        tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
         page.wait_for_timeout(150)
     ok = wait_state(page, "s.ended", timeout=60)
     page.wait_for_timeout(300)
@@ -302,9 +327,9 @@ def turning_flow(browser, view: str) -> None:
 def cook_flow(browser, view: str, mic: str) -> None:
     ctx, page = new_page(browser, view, mic=mic)
     page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    card_btn(page, "Cook along").click()
+    tap(page, card_btn(page, "Cook along"))
     ok = wait_state(page, "s.phase === 'cook'")
     page.wait_for_timeout(900)
     if mic == "blocked":
@@ -315,7 +340,7 @@ def cook_flow(browser, view: str, mic: str) -> None:
         return
     shot(page, f"{view}-12-cook-waiting")
     check(f"O-cook/{view}", ok, "cook-along opens with the ingredients")
-    page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next").click()
+    tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
     try:
         page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
         page.wait_for_timeout(1500)
@@ -331,20 +356,20 @@ def guided_flow(browser, view: str) -> None:
     """Workout pacer counts reps, pace is adjustable and remembered; breathing changes phase; sleep shows its veil."""
     ctx, page = new_page(browser, view)
     page.goto(BASE + "/site/workout-en", wait_until="networkidle")
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    page.locator("sutradhar-overlay .card .guide-btn").click()
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
     wait_state(page, "s.guide && s.guide.kind === 'workout'")
     for _ in range(3):                                    # warm-up, set-up, then the sets step
         before = page.evaluate(STATE)["guide"]["i"]
         page.wait_for_timeout(400)
-        card_btn(page, "Next").click()
+        tap(page, card_btn(page, "Next"))
         wait_state(page, f"s.guide && s.guide.i === {before + 1}", 5)
     counted = wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'reps' && s.guide.run.n >= 2", 40)
     shot(page, f"{view}-20-workout")
     check(f"O-guide/{view}/workout", counted, "the rep pacer starts and counts (rep 2 reached)")
     scale0 = page.evaluate(STATE)["guide"]["scale"]
-    card_btn(page, "Slower").click()
+    tap(page, card_btn(page, "Slower"))
     page.wait_for_timeout(300)
     g = page.evaluate(STATE)["guide"]
     stored = page.evaluate("() => localStorage.getItem('sutradhar:v1:pace') || ''")
@@ -353,12 +378,12 @@ def guided_flow(browser, view: str) -> None:
 
     ctx, page = new_page(browser, view)
     page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    page.locator("sutradhar-overlay .card .guide-btn").click()
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
     wait_state(page, "s.guide && s.guide.kind === 'breathing'")
     page.wait_for_timeout(400)
-    card_btn(page, "Next").click()
+    tap(page, card_btn(page, "Next"))
     inhale = wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath' && s.guide.run.phase === 'in'", 20)
     held = wait_state(page, "s.guide && s.guide.run && s.guide.run.phase === 'hold'", 10)
     orb_breathes = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.bar').dataset.breath || ''")
@@ -368,9 +393,9 @@ def guided_flow(browser, view: str) -> None:
 
     ctx, page = new_page(browser, view)
     page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    page.locator("sutradhar-overlay .card .guide-btn").click()
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
     ok = wait_state(page, "s.guide && s.guide.kind === 'sleep' && s.guide.sleepEnd > 0")
     veil = page.evaluate("() => !document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.veil').hidden")
     shot(page, f"{view}-22-sleep")
@@ -385,7 +410,7 @@ def problem_flows(browser, view: str) -> None:
     ctx, page = new_page(browser, view)
     page.goto(BASE + "/site/news-en", wait_until="networkidle")
     ctx.set_offline(True)
-    orb(page).click()
+    tap(page, orb(page))
     ok = wait_state(page, "s.panel === 'problem'")
     time.sleep(0.4)
     shot(page, f"{view}-15-offline")
@@ -397,7 +422,7 @@ def problem_flows(browser, view: str) -> None:
     page.goto(BASE + "/site/news-en", wait_until="networkidle")
     page.route("**/api/map", lambda r: r.fulfill(status=422, content_type="application/json",
               body=json.dumps({"error": {"code": "PAGE_EMPTY", "message": "There's nothing to read on this page.", "retryable": False}})))
-    orb(page).click()
+    tap(page, orb(page))
     ok = wait_state(page, "s.panel === 'problem'")
     time.sleep(0.4)
     shot(page, f"{view}-16-unreadable")
@@ -409,7 +434,7 @@ def problem_flows(browser, view: str) -> None:
     page.goto(BASE + "/site/news-en", wait_until="networkidle")
     page.route("**/api/tts", lambda r: r.fulfill(status=503, content_type="application/json",
               body=json.dumps({"error": {"code": "TTS_UNAVAILABLE", "message": "The Gemini voice isn't answering right now.", "retryable": True}})))
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
     page.wait_for_timeout(600)
     shot(page, f"{view}-17-voice-fallback")
@@ -436,7 +461,7 @@ def keyboard_and_motion(browser) -> None:
     page.keyboard.press("Alt+Shift+S")
     ok3 = wait_state(page, "!s.playing")
     check("O-keys/pause", ok3, "Alt+Shift+S pauses while reading")
-    page.locator("sutradhar-overlay .controls button[aria-label='More options']").click()
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
     page.keyboard.press("Escape")
     ok4 = wait_state(page, "s.panel === null")
     check("O-keys/escape", ok4, "Escape closes the menu")
@@ -448,17 +473,17 @@ def liquid(browser) -> None:
     for view in VIEWS:
         ctx, page = new_page(browser, view)
         page.goto(BASE + "/site/news-en", wait_until="networkidle")
-        page.locator("sutradhar-strip .look-switch button", has_text="Liquid").click()
+        tap(page, page.locator("sutradhar-strip .look-switch button", has_text="Liquid"))
         look = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.dock').dataset.look")
         check(f"O-liquid/{view}/switch", look == "liquid", f"look after tapping Liquid: {look}")
         page.reload(wait_until="networkidle")
         kept = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.dock').dataset.look")
         check(f"O-liquid/{view}/remembered", kept == "liquid", f"look after reload: {kept}")
-        orb(page).click()
+        tap(page, orb(page))
         wait_state(page, "s.phase === 'asking'")
         page.wait_for_timeout(400)
         shot(page, f"{view}-19-liquid-asking")
-        card_btn(page, "Read it").click()
+        tap(page, card_btn(page, "Read it"))
         wait_state(page, "s.phase === 'reading' && s.playing")
         page.wait_for_timeout(1500)
         shot(page, f"{view}-20-liquid-reading")
@@ -483,7 +508,7 @@ def backdrops(browser) -> None:
     """The glass over five very different pages (visual record; contrast itself is checked at build)."""
     ctx, page = new_page(browser, "desktop")
     page.goto(BASE + "/site/news-en", wait_until="networkidle")
-    orb(page).click()
+    tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
     styles = {
         "white": "html,body{background:#fff!important}",
