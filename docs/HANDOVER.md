@@ -82,4 +82,11 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   8/8 locally; added to CI (bundled Chromium). Known gap: strict media-src sites use the device voice (BP38).
 - Plan after the 78% budget note: AI-judge panel cut (his choice). Brief, README, deck, video handed to Antigravity
   (docs/ANTIGRAVITY_SUBMISSION.md, facts in docs/FACTS.md); Claude reviews its branch submission-pack and merges.
+- 12 Dec ~10:45 IST — Guide card labels in Hindi/Marathi. CI green again (100/100 overlay, 8/8 extension) and deployed: the
+  earlier CI failures were the test tool's click, not the product: a finger-like tap (page still, control really under the
+  point) lands every time. Waiting on: the Gemini key block (then voice pick), Antigravity's submission-pack reply.
+- Learnings to file in chunk F: (1) Playwright's locator.click on fixed shadow-DOM controls misfires on slow CI Chrome; tap at
+  the control's centre after checking what is under it. (2) "Password box on screen = private" was too broad (news pages have
+  sign-in boxes); private now means a sign-in page (password box and little text). (3) A blind text replace renamed an old
+  helper into a second definition that silently overrode the new one; after scripted edits, check for duplicate definitions.
 
