@@ -872,6 +872,49 @@ def guide_sheet_flow(browser) -> None:
     ctx.close()
 
 
+def speed_per_mode_flow(browser) -> None:
+    """O-speed: stepper 0.75..2 with words, preservesPitch, reading speed never leaks into workout/breathing."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    w0 = page.locator("sutradhar-overlay .menu .speed-words").inner_text()
+    tap(page, page.locator("sutradhar-overlay .menu button[aria-label='Faster speed']"))
+    w1 = page.locator("sutradhar-overlay .menu .speed-words").inner_text()
+    tap(page, page.locator("sutradhar-overlay .menu button[aria-label='Faster speed']"))
+    w2 = page.locator("sutradhar-overlay .menu .speed-words").inner_text()
+    r_read = page.evaluate(STATE)["rate"]
+    check("O-speed/stepper", w0 == "1x, normal" and w1 == "1.15x, a little faster" and w2 == "1.3x, faster" and r_read == 1.3,
+          f"{w0!r} -> {w1!r} -> {w2!r} (rate={r_read})")
+
+    # Workout guide has its own speed (1x, unaffected by reading 1.3x)
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    r_work0 = page.evaluate(STATE)["rate"]
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu button[aria-label='Slower speed']"))
+    r_work1 = page.evaluate(STATE)["rate"]
+
+    # Breathing guide has its own speed (still 1x, unaffected by reading 1.3x or workout 0.9x)
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    r_breath = page.evaluate(STATE)["rate"]
+    check("O-speed/isolated", r_work0 == 1 and r_work1 == 0.9 and r_breath == 1,
+          f"reading=1.3 -> workout={r_work0} -> slowed={r_work1} -> breathing={r_breath}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -888,6 +931,7 @@ def main() -> int:
         run("voice", voice_order_flow, browser)
         run("menu", menu_controls_flow, browser)
         run("guide-sheet", guide_sheet_flow, browser)
+        run("speed", speed_per_mode_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

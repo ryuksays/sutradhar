@@ -19,7 +19,18 @@ const MODE = HOST ? "extension" : ((SCRIPT && SCRIPT.dataset.mode) || "demo");
 const SAMPLE = (SCRIPT && SCRIPT.dataset.sample) || "";
 const API_BASE = HOST ? "" : "";
 const MAP_TIMEOUT_MS = 45000, TTS_TIMEOUT_MS = 60000, PREFETCH = 2;
-const SPEEDS = [1, 1.15, 1.3, 0.85];
+const SPEEDS = [0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2];
+const SPEED_WORDS = {
+  0.75: "0.75x, much slower",
+  0.9: "0.9x, a little slower",
+  1: "1x, normal",
+  1.15: "1.15x, a little faster",
+  1.3: "1.3x, faster",
+  1.5: "1.5x, brisk",
+  1.75: "1.75x, fast",
+  2: "2x, twice as fast",
+};
+const DEFAULT_GUIDE_SPEEDS = { cook: 2, workout: 2, breathing: 2, meditation: 2, sleep: 1, steps: 2 };
 const BCP = { en: "en-IN", hi: "hi-IN", mr: "mr-IN", other: "" };
 const ANCHOR = "data-sutradhar-id";
 const DIM = "data-sutradhar-dim";
@@ -237,7 +248,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 0, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false,
+  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -548,7 +559,7 @@ const Speaker = (() => {
       const v = pickVoice(lang);
       if (v) u.voice = v;
       u.lang = (v && v.lang) || BCP[lang] || "";
-      u.rate = opts.rate || SPEEDS[S.speed];
+      u.rate = opts.rate || currentRate();
       u.volume = opts.volume != null ? Math.min(1, Math.max(0, opts.volume)) : 1;
       const started = Date.now();
       let ticker = null;
@@ -677,10 +688,35 @@ function pickVoice(lang) {
 }
 const hasBrowserVoice = () => "speechSynthesis" in window;
 
+function activeSpeedMode() { return S.phase === "cook" && S.cook ? S.cook.kind : "reading"; }
+function activeSpeedIdx(mode) {
+  const m = mode || activeSpeedMode();
+  if (m === "reading") return Number.isInteger(S.speed) && S.speed >= 0 && S.speed < SPEEDS.length ? S.speed : 2;
+  const v = S.guideSpeeds && S.guideSpeeds[m];
+  return Number.isInteger(v) && v >= 0 && v < SPEEDS.length ? v : (DEFAULT_GUIDE_SPEEDS[m] ?? 2);
+}
+function currentRate(mode) { return SPEEDS[activeSpeedIdx(mode)] || 1; }
+function speedLabel(mode) { const r = currentRate(mode); return SPEED_WORDS[r] || `${r}x`; }
+function stepSpeed(dir, mode) {
+  const m = mode || activeSpeedMode();
+  const next = Math.min(SPEEDS.length - 1, Math.max(0, activeSpeedIdx(m) + dir));
+  if (m === "reading") S.speed = next;
+  else S.guideSpeeds[m] = next;
+  const rate = SPEEDS[next];
+  audio.preservesPitch = true;
+  audio.mozPreservesPitch = true;
+  audio.webkitPreservesPitch = true;
+  if (audio.getAttribute("src")) audio.playbackRate = rate;
+  if (m === "reading" && S.voice === "browser" && S.playing) playBlock(S.idx);
+  savePrefs();
+  announce(SPEED_WORDS[rate] || `${rate}x`);
+  render();
+}
+
 /** Speak one piece with the browser's own voice, through the single Speaker. Resolves true when finished. */
 function browserSpeak(text, lang, onChar, spId) {
   const id = spId != null ? spId : Speaker.claim("browser");
-  return Speaker.speakBrowser(id, text, lang, { onChar, rate: SPEEDS[S.speed] });
+  return Speaker.speakBrowser(id, text, lang, { onChar, rate: currentRate("reading") });
 }
 
 // ===================================================================== reading
@@ -699,7 +735,7 @@ async function playBlock(i) {
     S.voice = "ai";
     S.voiceLabel = voiceLabel(c.model, c.cache) || "Gemini voice";
     render();
-    const res = await Speaker.playUrl(sp, c.url, { kind: "block", idx: i, rate: SPEEDS[S.speed] });
+    const res = await Speaker.playUrl(sp, c.url, { kind: "block", idx: i, rate: currentRate("reading") });
     if (res.stale || g !== S.gen || !Speaker.isCurrent(sp)) return;
     prefetch(i + 1);
     render();
@@ -744,7 +780,7 @@ function onTime() {
   if (audio.dataset.kind !== "block" || !S.plan || !audio.duration || !isFinite(audio.duration)) return;
   const b = S.plan.blocks[S.idx];
   if (!b) return;
-  const lead = 0.15 * SPEEDS[S.speed];
+  const lead = 0.15 * currentRate("reading");
   const target = Math.min(1, (audio.currentTime + lead) / audio.duration) * b.total;
   let k = 0;
   while (k + 1 < b.sents.length && b.sents[k + 1].at <= target) k++;
@@ -788,7 +824,7 @@ function play() {
   S.playing = true;
   if (S.ended) { playBlock(S.ended && S.idx + 1 >= S.plan.blocks.length ? 0 : S.idx); return; }
   if (S.voice === "ai" && audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && audio.getAttribute("src")) {
-    const p = Speaker.resumeAudio(SPEEDS[S.speed]);
+    const p = Speaker.resumeAudio(currentRate("reading"));
     if (p) p.catch(() => playBlock(S.idx));
     render(); updateMedia();
   } else playBlock(S.idx);
@@ -894,7 +930,8 @@ async function speakLine(text, lang, kind, volume) {
     if (g !== S.gen || !Speaker.isCurrent(sp)) { URL.revokeObjectURL(c.url); return false; }
     S.voice = "ai";
     S.voiceLabel = voiceLabel(c.model, c.cache) || "Gemini voice";
-    const rate = kind === "confirm" ? 1 : SPEEDS[S.speed] * (kind === "calm" ? 0.9 : 1);
+    const mode = (kind === "say" || kind === "calm") && S.cook ? S.cook.kind : "reading";
+    const rate = kind === "confirm" ? 1 : currentRate(mode);
     const res = await Speaker.playUrl(sp, c.url, { kind: kind || "say", rate, volume: volume != null ? volume : 1, waitEnd: true });
     URL.revokeObjectURL(c.url);
     return !!(res && res.ok && !res.stale);
@@ -910,7 +947,8 @@ async function speakLine(text, lang, kind, volume) {
       }
     }
     if (!Speaker.isCurrent(sp)) return false;
-    return !!(await Speaker.speakBrowser(sp, text, lang, { rate: kind === "confirm" ? 1 : SPEEDS[S.speed], volume: volume != null ? volume : 1 }));
+    const mode = (kind === "say" || kind === "calm") && S.cook ? S.cook.kind : "reading";
+    return !!(await Speaker.speakBrowser(sp, text, lang, { rate: kind === "confirm" ? 1 : currentRate(mode), volume: volume != null ? volume : 1 }));
   }
 }
 
@@ -1931,7 +1969,7 @@ function panelKey() {
   if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? S.summary.summary.length : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${S.speed}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
+  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
   if (p === "parts") return `parts|${S.gen}|${S.phase}|${S.idx}|${S.cook ? S.cook.i : -1}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
   if (p === "cook") {
@@ -2056,7 +2094,17 @@ const PANELS = {
       prevUrl ? item("Previous page", null, () => { S.panel = null; goPrevPage(); }) : null,
       S.phase === "rest" ? item("Read this page", null, () => { S.panel = null; understand(); }) : null,
       S.plan && S.phase !== "rest" ? h("hr") : null,
-      item("Speed", `${SPEEDS[S.speed]}×`, () => { S.speed = (S.speed + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[S.speed]; if (S.voice === "browser" && S.playing) playBlock(S.idx); savePrefs(); render(); }),
+      (() => {
+        const mode = activeSpeedMode();
+        const si = activeSpeedIdx(mode);
+        const title = mode === "reading" ? "Speed" : `${KIND_LABEL[mode] || "Guide"} speed`;
+        return h("div", { class: "menu-stepper", role: "group", "aria-label": title },
+          h("div", { class: "menu-stepper-head" }, h("span", null, title), h("span", { class: "val speed-words", "aria-live": "polite" }, speedLabel(mode))),
+          h("div", { class: "menu-stepper-btns" },
+            h("button", { class: "ib small", type: "button", "aria-label": "Slower speed", disabled: si <= 0 || null, onclick: () => stepSpeed(-1, mode) }, "−"),
+            h("span", { class: "speed-num" }, `${SPEEDS[si]}x`),
+            h("button", { class: "ib small", type: "button", "aria-label": "Faster speed", disabled: si >= SPEEDS.length - 1 || null, onclick: () => stepSpeed(1, mode) }, "+")));
+      })(),
       S.phase === "reading" ? item("Follow the voice on the page", S.follow ? "On" : "Off", () => { S.follow = !S.follow; S.offFollow = false; if (S.follow) markSentence(true); render(); }) : null,
       item("Look", S.look === "liquid" ? "Liquid glass" : "Minimal glass", () => setLook(S.look === "liquid" ? "minimal" : "liquid")),
       item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; savePrefs(); render(); }),
@@ -2235,7 +2283,11 @@ async function savePosition() {
   await store.set(KEY_POS, all);
 }
 async function savePrefs() {
-  await store.set(KEY_PREFS, { dim: S.dim, speed: S.speed, auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked, seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint });
+  await store.set(KEY_PREFS, {
+    dim: S.dim, speedVal: SPEEDS[S.speed], guideSpeeds: S.guideSpeeds,
+    auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked,
+    seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint,
+  });
 }
 
 // ===================================================================== events
@@ -2384,7 +2436,17 @@ function mountStrip() {
 async function mount() {
   if (!document.body) { document.addEventListener("DOMContentLoaded", mount, { once: true }); return; }
   const prefs = (await store.get(KEY_PREFS)) || {};
-  S.dim = prefs.dim !== false; S.speed = Number.isInteger(prefs.speed) && prefs.speed >= 0 && prefs.speed < SPEEDS.length ? prefs.speed : 0;
+  S.dim = prefs.dim !== false;
+  if (prefs.speedVal != null && SPEEDS.includes(Number(prefs.speedVal))) S.speed = SPEEDS.indexOf(Number(prefs.speedVal));
+  else if (Number.isInteger(prefs.speed) && prefs.speed >= 0 && prefs.speed < 4) S.speed = [2, 3, 4, 1][prefs.speed];
+  else S.speed = 2;
+  S.guideSpeeds = { ...DEFAULT_GUIDE_SPEEDS };
+  if (prefs.guideSpeeds && typeof prefs.guideSpeeds === "object") {
+    for (const k of Object.keys(DEFAULT_GUIDE_SPEEDS)) {
+      const v = prefs.guideSpeeds[k];
+      if (Number.isInteger(v) && v >= 0 && v < SPEEDS.length) S.guideSpeeds[k] = v;
+    }
+  }
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = prefs.look === "liquid" ? "liquid" : "minimal";
   S.keepLocked = prefs.keepLocked !== false; S.seenMoreHint = !!prefs.seenMoreHint;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
@@ -2403,7 +2465,8 @@ async function mount() {
 
 window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(), stop: stopAll,
   _state: () => ({ phase: S.phase, panel: S.panel, idx: S.idx, sent: S.sent, playing: S.playing, ended: S.ended, voice: S.voice,
-                   voiceLabel: S.voiceLabel, blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
+                   voiceLabel: S.voiceLabel, rate: currentRate(), speedMode: activeSpeedMode(),
+                   blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
                                      scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd } : null }) };
 // In the extension the host decides when to mount (not on hidden sites, not twice on our own demo sites).
