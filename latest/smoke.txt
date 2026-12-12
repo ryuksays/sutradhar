@@ -1,26 +1,26 @@
-PASS  health  429ms {'ok': True, 'version': '0.1.0', 'backend': 'apikey', 'map_models': ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], 'tts_models': ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'], 'samples': ['article-hi', 'article-mr', 'breathing-en', 'forum-en', 'news-en', 'recipe-en', 'reference-en', 'short-1', 'short-2', 'sleep-hi', 'story-1', 'story-2', 'story-3', 'workout-en']}
+PASS  health  446ms {'ok': True, 'version': '0.1.0', 'backend': 'apikey', 'map_models': ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], 'tts_models': ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'], 'samples': ['article-hi', 'article-mr', 'breathing-en', 'forum-en', 'news-en', 'recipe-en', 'reference-en', 'short-1', 'short-2', 'sleep-hi', 'story-1', 'story-2', 'story-3', 'workout-en']}
 GEMINI: UNAVAILABLE: checking basic mode, which must still be right
-PASS  map news-en  937ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Volunteers turn a forgotten stepwell into a reading garden. About 3 minutes. Shall I read it?'
-PASS  map article-hi  1123ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत: आँखों को आराम कैसे दें। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
-PASS  map article-mr  901ms mode=basic lang=mr next=None missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री: एक छोटी भटकंती. सुमारे 1 मिनिटे. वाचू का?'
-PASS  map story-1  547ms mode=basic lang=en next=story-2 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 1. About 2 minutes. Shall I read it?'
-PASS  map story-2  304ms mode=basic lang=en next=story-3 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 2. About 2 minutes. Shall I read it?'
-PASS  map story-3  546ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 3. About 2 minutes. Shall I read it?'
-PASS  map recipe-en  312ms mode=basic lang=en next=None missing=[] clutter=[] confirm="This is about Aaji's Kanda Poha (15-minute Maharashtrian breakfast). About 2 minutes. Shall I read it?"
-PASS  map forum-en  548ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about How can a working adult learn to read Marathi in 3 months. About 2 minutes. Shall I read it?'
-PASS  map reference-en  302ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Stepwell. About 2 minutes. Shall I read it?'
-PASS  map workout-en  562ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Bench dips for beginners: a 10-minute triceps routine. About 2 minutes. Shall I read it?'
-PASS  map breathing-en  556ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about 4-7-8 breathing: a 3-minute practice to settle your mind. About 2 minutes. Shall I read it?'
-PASS  map sleep-hi  572ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: नींद से पहले 10 मिनट: शरीर और मन को शांत करने का आसान तरीका। लगभग 1 मिनट। क्या मैं पढ़ूँ?'
+PASS  map news-en  1013ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Volunteers turn a forgotten stepwell into a reading garden. About 3 minutes. Shall I read it?'
+PASS  map article-hi  860ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत: आँखों को आराम कैसे दें। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
+PASS  map article-mr  653ms mode=basic lang=mr next=None missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री: एक छोटी भटकंती. सुमारे 1 मिनिटे. वाचू का?'
+PASS  map story-1  493ms mode=basic lang=en next=story-2 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 1. About 2 minutes. Shall I read it?'
+PASS  map story-2  495ms mode=basic lang=en next=story-3 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 2. About 2 minutes. Shall I read it?'
+PASS  map story-3  270ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 3. About 2 minutes. Shall I read it?'
+PASS  map recipe-en  283ms mode=basic lang=en next=None missing=[] clutter=[] confirm="This is about Aaji's Kanda Poha (15-minute Maharashtrian breakfast). About 2 minutes. Shall I read it?"
+PASS  map forum-en  509ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about How can a working adult learn to read Marathi in 3 months. About 2 minutes. Shall I read it?'
+PASS  map reference-en  503ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Stepwell. About 2 minutes. Shall I read it?'
+PASS  map workout-en  274ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Bench dips for beginners: a 10-minute triceps routine. About 2 minutes. Shall I read it?'
+PASS  map breathing-en  282ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about 4-7-8 breathing: a 3-minute practice to settle your mind. About 2 minutes. Shall I read it?'
+PASS  map sleep-hi  270ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: नींद से पहले 10 मिनट: शरीर और मन को शांत करने का आसान तरीका। लगभग 1 मिनट। क्या मैं पढ़ूँ?'
 SKIP  cache hit on repeat (only smart-mode maps are cached; Gemini unavailable)
-FAIL  tts en  3071ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'a6186b7c54d602f06108f3cbf875ccd5'}} bytes model=?
-PASS  tts hi  601ms audio/mpeg 49248 bytes model=gemini
+PASS  tts en  668ms audio/mpeg 59904 bytes model=gemini
+      saved /tmp/sutradhar-en.mp3 (listen to it)
+PASS  tts hi  748ms audio/mpeg 49248 bytes model=gemini
       saved /tmp/sutradhar-hi.mp3 (listen to it)
-PASS  tts mr  1182ms audio/mpeg 161424 bytes model=gemini
+PASS  tts mr  843ms audio/mpeg 161424 bytes model=gemini
       saved /tmp/sutradhar-mr.mp3 (listen to it)
 PASS  metadata server blocked  
 
 ----- PASTE THIS BACK TO CLAUDE -----
-SMOKE 16/17 passed on https://sutradhar-r4hz5pd4ra-el.a.run.app
-FAIL tts en: 3071ms application/json {'error': {'code': 'TTS_UNAVAILABLE', 'message': "The Gemini voice isn't answering right now. I'll read with your browser's own voice instead.", 'retryable': True, 'request_id': 'a6186b7c54d602f06108f3cbf875ccd5'}} bytes model=?
+SMOKE 17/17 passed on https://sutradhar-r4hz5pd4ra-el.a.run.app
 ----- END -----
