@@ -118,22 +118,6 @@ def tap(page, loc, tries: int = 10) -> None:
     loc.dispatch_event("click")
 
 
-def tap(page, loc, tries: int = 6) -> None:
-    """Click a fixed control once the page has stopped scrolling. Phone emulation can mis-aim a click on a fixed
-    control while a smooth scroll is still running (a test artefact, not what a finger does). Bounded; never silent."""
-    for _ in range(tries):
-        y0 = page.evaluate("() => scrollY")
-        page.wait_for_timeout(200)
-        if page.evaluate("() => scrollY") == y0:
-            try:
-                loc.click(timeout=2500)
-                return
-            except Exception:  # noqa: BLE001 - try again once the page is still
-                pass
-    print("note: click fell back to a direct event after", tries, "tries")
-    loc.dispatch_event("click")
-
-
 def run(name: str, fn, *args) -> None:
     """One flow crashing is recorded as a failure, and the other flows still run."""
     try:
