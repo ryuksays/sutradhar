@@ -903,7 +903,18 @@ const K_TEXT = {
         lastOne: "Last one.", wellDone: (s) => `Well done. ${s > 1 ? `That's all ${s} sets.` : "That's the set."}`, in: "Breathe in", out: "Breathe out",
         rounds: (n) => `That's ${n} rounds. Let your breathing return to normal.`, sides: "Switch sides.", calmEnd: "That's the end. Take your time before you get up.",
         sleepEnd: "Rest now. Sleep well.", slower: "Slower.", faster: "Faster.", quiet: "Quiet", repOf: (n, m) => `Rep ${n} of ${m}`,
-        setOf: (i, n) => `Set ${i} of ${n}`, round: (i, n) => `Round ${i} of ${n}`, restLabel: "Rest", nextRep: "Next rep" },
+        setOf: (i, n) => `Set ${i} of ${n}`, round: (i, n) => `Round ${i} of ${n}`, restLabel: "Rest", nextRep: "Next rep",
+        ui: { wait: "Wait", go: "Continue", back: "Back", next: "Next", repeat: "Repeat", plus1: "+1 minute", timeLeft: "Time left",
+          skipRest: "Skip rest", skip: "Skip", gap: "Gap between reps", remembered: "Remembered for this exercise.",
+          sayEvery: "Say every breath", sayingEvery: "Saying every breath", sleep: (m) => m ? `Sleep timer: ${m} min` : "Sleep timer: off",
+          quietGap: "Quiet between steps", aDefault: "A default; remembered.", waiting: "Waiting",
+          tempo: (d, h, u, def) => `Tempo ${d}–${h}–${u} s (down–hold–up)${def ? ", a default: the page gives none" : ", from the page"}.`,
+          breath: (b, def) => `${b} s (in–hold–out)${def ? "; 4 rounds is a default" : ""}.`,
+          listening: "Listening", voiceOff: "Voice off", turnOn: "Turn voice on", turnOff: "Turn voice off", needChrome: "Voice commands need Chrome.",
+          speaking: "Speaking…", say: "Say", timesUp: "Time's up", thenCheck: (c) => `Then check: ${c}`, running: "Timer running", leave: "Leave the guide",
+          less: "Less", more: "More", paused: "Paused",
+          cmds: { workout: "next · wait · go · slower · faster · repeat · back · time left", calm: "wait · go · slower · faster · next · back",
+                  other: "next · wait · repeat · back · time left · one more minute" } } },
   hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का टाइमर लगा दिया है।`,
         last: "यह आख़िरी स्टेप था।", left: (t) => `${t} बाकी हैं।`, none: "कोई टाइमर नहीं चल रहा।", added: "एक मिनट और जोड़ दिया।",
         min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "तैयार हों तो “आगे” कहिए।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।",
@@ -911,7 +922,18 @@ const K_TEXT = {
         lastOne: "आख़िरी बार।", wellDone: (s) => `बहुत बढ़िया। ${s > 1 ? `सारे ${s} सेट पूरे हुए।` : "सेट पूरा हुआ।"}`, in: "साँस अंदर", out: "साँस बाहर",
         rounds: (n) => `${n} चक्र पूरे हुए। अब साँस सामान्य होने दीजिए।`, sides: "अब दूसरी तरफ़।", calmEnd: "अभ्यास पूरा हुआ। आराम से उठिए।",
         sleepEnd: "अब आराम कीजिए। शुभ रात्रि।", slower: "धीरे।", faster: "तेज़।", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
-        setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `चक्र ${i} / ${n}`, restLabel: "आराम", nextRep: "अगली बार" },
+        setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `चक्र ${i} / ${n}`, restLabel: "आराम", nextRep: "अगली बार",
+        ui: { wait: "रोकें", go: "जारी रखें", back: "पीछे", next: "आगे", repeat: "फिर से", plus1: "+1 मिनट", timeLeft: "कितना समय बाकी",
+          skipRest: "आराम छोड़ें", skip: "छोड़ें", gap: "हर बार के बीच का अंतर", remembered: "इस व्यायाम के लिए याद रहेगा।",
+          sayEvery: "हर साँस पर बोलें", sayingEvery: "हर साँस पर बोल रहा हूँ", sleep: (m) => m ? `स्लीप टाइमर: ${m} मिनट` : "स्लीप टाइमर: बंद",
+          quietGap: "स्टेप्स के बीच शांति", aDefault: "डिफ़ॉल्ट; याद रहेगा।", waiting: "रुका है",
+          tempo: (d, h, u, def) => `गति ${d}–${h}–${u} सेकंड (नीचे–रुकें–ऊपर)${def ? ", डिफ़ॉल्ट: पेज पर नहीं दी गई" : ", पेज से"}।`,
+          breath: (b, def) => `${b} सेकंड (अंदर–रोकें–बाहर)${def ? "; 4 चक्र डिफ़ॉल्ट हैं" : ""}।`,
+          listening: "सुन रहा हूँ", voiceOff: "आवाज़ बंद", turnOn: "आवाज़ चालू करें", turnOff: "आवाज़ बंद करें", needChrome: "आवाज़ से निर्देश Chrome में चलते हैं।",
+          speaking: "बोल रहा हूँ…", say: "बोलिए", timesUp: "समय पूरा", thenCheck: (c) => `फिर देखिए: ${c}`, running: "टाइमर चल रहा है", leave: "गाइड बंद करें",
+          less: "कम", more: "ज़्यादा", paused: "रुका हुआ",
+          cmds: { workout: "आगे · रुकिए · चलो · धीरे · तेज़ · फिर से · पीछे · कितना समय", calm: "रुकिए · चलो · धीरे · तेज़ · आगे · पीछे",
+                  other: "आगे · रुकिए · फिर से · पीछे · कितना समय · एक मिनट और" } } },
   mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}चा टायमर लावला आहे.`,
         last: "ही शेवटची पायरी होती.", left: (t) => `${t} उरली आहेत.`, none: "कोणताही टायमर चालू नाही.", added: "आणखी एक मिनिट वाढवला.",
         min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "तयार झालात की “पुढे” म्हणा.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा.",
@@ -919,7 +941,18 @@ const K_TEXT = {
         lastOne: "शेवटचा.", wellDone: (s) => `छान. ${s > 1 ? `सगळे ${s} सेट पूर्ण झाले.` : "सेट पूर्ण झाला."}`, in: "श्वास आत", out: "श्वास बाहेर",
         rounds: (n) => `${n} फेरे पूर्ण झाले. आता श्वास सामान्य होऊ द्या.`, sides: "आता दुसरी बाजू.", calmEnd: "सराव पूर्ण झाला. सावकाश उठा.",
         sleepEnd: "आता विश्रांती घ्या. शुभ रात्री.", slower: "हळू.", faster: "जलद.", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
-        setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `फेरी ${i} / ${n}`, restLabel: "विश्रांती", nextRep: "पुढची वेळ" },
+        setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `फेरी ${i} / ${n}`, restLabel: "विश्रांती", nextRep: "पुढची वेळ",
+        ui: { wait: "थांबवा", go: "सुरू ठेवा", back: "मागे", next: "पुढे", repeat: "पुन्हा", plus1: "+1 मिनिट", timeLeft: "किती वेळ उरला",
+          skipRest: "विश्रांती वगळा", skip: "वगळा", gap: "प्रत्येक वेळेमधील अंतर", remembered: "या व्यायामासाठी लक्षात राहील.",
+          sayEvery: "प्रत्येक श्वासाला सांगा", sayingEvery: "प्रत्येक श्वासाला सांगतो आहे", sleep: (m) => m ? `झोपेचा टायमर: ${m} मिनिटे` : "झोपेचा टायमर: बंद",
+          quietGap: "पायऱ्यांमधील शांतता", aDefault: "डीफॉल्ट; लक्षात राहील.", waiting: "थांबले आहे",
+          tempo: (d, h, u, def) => `गती ${d}–${h}–${u} सेकंद (खाली–थांबा–वर)${def ? ", डीफॉल्ट: पानावर दिलेली नाही" : ", पानावरून"}.`,
+          breath: (b, def) => `${b} सेकंद (आत–थांबा–बाहेर)${def ? "; 4 फेरे डीफॉल्ट आहेत" : ""}.`,
+          listening: "ऐकतो आहे", voiceOff: "आवाज बंद", turnOn: "आवाज सुरू करा", turnOff: "आवाज बंद करा", needChrome: "आवाजाने सूचना Chrome मध्ये चालतात.",
+          speaking: "बोलतो आहे…", say: "म्हणा", timesUp: "वेळ पूर्ण", thenCheck: (c) => `मग पहा: ${c}`, running: "टायमर चालू आहे", leave: "मार्गदर्शक बंद करा",
+          less: "कमी", more: "जास्त", paused: "थांबले",
+          cmds: { workout: "पुढे · थांबा · सुरू · हळू · जलद · पुन्हा · मागे · किती वेळ", calm: "थांबा · सुरू · हळू · जलद · पुढे · मागे",
+                  other: "पुढे · थांबा · पुन्हा · मागे · किती वेळ · आणखी एक मिनिट" } } },
 };
 const kt = () => K_TEXT[S.plan && K_TEXT[S.plan.lang] ? S.plan.lang : "en"];
 function spoken(secs) {
@@ -1585,7 +1618,7 @@ function renderCaption() {
     main = guideStatus(c) || it.text;
     sub = it.ing ? w.ingredients : `${(w.guide && w.guide[c.kind]) || ""} · ${w.step(c.i + (c.items[0].ing ? 0 : 1), steps)}`;
     if (c.timer && !c.timer.done) sub += ` · ${fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)}`;
-    if (c.paused) sub += " · Paused";
+    if (c.paused) sub += ` · ${kt().ui.paused}`;
   } else if (S.plan) {
     const b = S.plan.blocks[S.idx];
     const s = b && b.sents[Math.max(0, S.sent)];
@@ -1660,7 +1693,7 @@ function renderGuideLive() {
     const fill = cardEl.querySelector(".g-fill");
     if (fill) fill.style.width = `${Math.round((1 - (r.left || 0) / Math.max(1, r.total || 1)) * 100)}%`;
   }
-  if (c.kind === "sleep") set(".g-sleep", c.sleepEnd ? `Sleep timer: ${Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000))} min` : "Sleep timer: off");
+  if (c.kind === "sleep") set(".g-sleep", t.ui.sleep(c.sleepEnd ? Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000)) : 0));
   renderCaption();
 }
 function renderTimer() {
@@ -1789,7 +1822,7 @@ const PANELS = {
     ];
   },
   cook() {
-    const c = S.cook, w = W(), t = kt();
+    const c = S.cook, w = W(), t = kt(), u = t.ui;
     if (!c) return [];
     const it = c.items[c.i];
     const r = c.run || {};
@@ -1798,68 +1831,67 @@ const PANELS = {
     const btn = (label, cmd, extra, aria) => h("button", { class: `btn${extra || ""}`, type: "button", "aria-label": aria || null, onclick: () => cookCommand(cmd) }, label);
     const stepper = (label, value, what, note) => h("div", { class: "pace-row" },
       h("span", { class: "pace-label" }, label),
-      h("button", { class: "ib small", type: "button", "aria-label": `Less: ${label}`, onclick: () => adjustPace(c, what, -1) }, "−"),
+      h("button", { class: "ib small", type: "button", "aria-label": `${u.less}: ${label}`, onclick: () => adjustPace(c, what, -1) }, "−"),
       h("span", { class: "pace-val", "aria-live": "polite" }, value),
-      h("button", { class: "ib small", type: "button", "aria-label": `More: ${label}`, onclick: () => adjustPace(c, what, 1) }, "+"),
+      h("button", { class: "ib small", type: "button", "aria-label": `${u.more}: ${label}`, onclick: () => adjustPace(c, what, 1) }, "+"),
       note ? h("span", { class: "note" }, note) : null);
     const sleepBtn = () => c.kind !== "sleep" ? null : h("button", { class: "btn quiet", type: "button", onclick: cycleSleepTimer }, h("span", { class: "g-sleep" },
-      c.sleepEnd ? `Sleep timer: ${Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000))} min` : "Sleep timer: off"));
-    const waitGo = h("button", { class: "btn primary", type: "button", onclick: () => cookCommand(c.paused ? "go" : "wait") }, c.paused ? "Continue" : "Wait");
+      u.sleep(c.sleepEnd ? Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000)) : 0)));
+    const waitGo = h("button", { class: "btn primary", type: "button", onclick: () => cookCommand(c.paused ? "go" : "wait") }, c.paused ? u.go : u.wait);
     let widget = null, controls = null;
     if (r.type === "reps") {
       widget = r.phase === "rest"
         ? h("div", { class: "g-panel" }, h("p", { class: "label" }, t.restLabel), h("div", { class: "g-big g-phase" }, phaseText(c)),
-            h("div", { class: "row" }, btn("Skip rest", "next"), btn("+1 minute", "more")))
+            h("div", { class: "row" }, btn(u.skipRest, "next"), btn(u.plus1, "more")))
         : h("div", { class: "g-panel" },
             h("div", { class: "g-counter" }, h("span", { class: "g-count" }, String(r.n || 0)), h("span", { class: "g-of" }, `/ ${r.of}`)),
             h("p", { class: "g-set label" }, t.setOf(r.set, r.sets)),
             h("p", { class: "g-phase lead", "aria-live": "off" }, phaseText(c)),
-            h("p", { class: "note" }, `Tempo ${r.tempo.down}–${r.tempo.hold}–${r.tempo.up} s (down–hold–up)${r.tempoDefault ? ", a default: the page gives none" : ", from the page"}.`));
+            h("p", { class: "note" }, u.tempo(r.tempo.down, r.tempo.hold, r.tempo.up, r.tempoDefault)));
       controls = [h("div", { class: "row" }, btn(t.slower.replace(/[.।]$/, ""), "slower"), waitGo, btn(t.faster.replace(/[.।]$/, ""), "faster")),
-                  stepper("Gap between reps", `${c.pace.gap} s`, "gap", "Remembered for this exercise.")];
+                  stepper(u.gap, `${c.pace.gap} s`, "gap", u.remembered)];
     } else if (r.type === "breath") {
       widget = h("div", { class: "g-panel breath" },
         h("div", { class: "breath-circle", "data-phase": r.phase || "" }, h("span", { class: "g-phase" }, r.phase === "in" ? t.in : r.phase === "out" ? t.out : t.hold), h("span", { class: "g-left" }, String(Math.ceil(r.left || 0)))),
         h("p", { class: "g-set label" }, t.round(r.cycle || 1, r.cycles)),
-        h("p", { class: "note" }, `${r.b.in}–${r.b.hold}–${r.b.out}${r.b.hold2 ? `–${r.b.hold2}` : ""} s (in–hold–out)${r.cyclesDefault ? "; 4 rounds is a default" : ""}.`));
+        h("p", { class: "note" }, u.breath(`${r.b.in}–${r.b.hold}–${r.b.out}${r.b.hold2 ? `–${r.b.hold2}` : ""}`, r.cyclesDefault)));
       controls = [h("div", { class: "row" }, btn(t.slower.replace(/[.।]$/, ""), "slower"), waitGo, btn(t.faster.replace(/[.।]$/, ""), "faster")),
                   h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", "aria-pressed": String(c.sayEvery), onclick: () => { c.sayEvery = !c.sayEvery; render(); } },
-                    c.sayEvery ? "Saying every breath" : "Say every breath"), btn("Skip", "next", " quiet"), sleepBtn())];
+                    c.sayEvery ? u.sayingEvery : u.sayEvery), btn(u.skip, "next", " quiet"), sleepBtn())];
     } else if (r.type === "hold" || r.type === "quiet") {
       widget = h("div", { class: "g-panel" },
         h("p", { class: "label" }, r.type === "hold" ? `${t.hold}${r.sides > 1 ? ` · ${r.side}/${r.sides}` : ""}` : t.quiet),
         h("div", { class: "g-big g-left" }, fmtTime(Math.ceil(r.left || 0))),
         h("div", { class: "track" }, h("div", { class: "fill g-fill" })));
-      controls = [h("div", { class: "row" }, btn("Back", "back"), waitGo, btn("Next", "next")),
-                  r.type === "quiet" && r.isDefault ? stepper("Quiet between steps", `${c.pace.quiet} s`, "quiet", "A default; remembered.") : null,
+      controls = [h("div", { class: "row" }, btn(u.back, "back"), waitGo, btn(u.next, "next")),
+                  r.type === "quiet" && r.isDefault ? stepper(u.quietGap, `${c.pace.quiet} s`, "quiet", u.aDefault) : null,
                   sleepBtn() ? h("div", { class: "row" }, sleepBtn()) : null];
     } else if (c.timer) {
       widget = h("div", { class: "timer", "data-done": String(!!c.timer.done) },
         h("div", { class: "time", "aria-live": "off" }, fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)),
         h("div", { class: "track" }, h("div", { class: "fill" })),
-        h("p", { class: "note", lang }, c.timer.done ? "Time's up" : c.timer.check ? `Then check: ${c.timer.check}` : "Timer running"));
+        h("p", { class: "note", lang }, c.timer.done ? u.timesUp : c.timer.check ? u.thenCheck(c.timer.check) : u.running));
     }
     if (!controls) {
       controls = CALM.has(c.kind)
-        ? [h("div", { class: "row" }, btn("Back", "back"), waitGo, btn("Next", "next")), sleepBtn() ? h("div", { class: "row" }, sleepBtn()) : null]
+        ? [h("div", { class: "row" }, btn(u.back, "back"), waitGo, btn(u.next, "next")), sleepBtn() ? h("div", { class: "row" }, sleepBtn()) : null]
         : [h("div", { class: "cook-grid" },
-            btn("Back", "back"), btn("Repeat", "repeat"), btn(c.paused ? "Waiting" : "Wait", "wait"),
-            btn("+1 minute", "more"), btn("Time left", "time"), btn("Next", "next", " primary"))];
+            btn(u.back, "back"), btn(u.repeat, "repeat"), btn(c.paused ? u.waiting : u.wait, "wait"),
+            btn(u.plus1, "more"), btn(u.timeLeft, "time"), btn(u.next, "next", " primary"))];
     }
-    const say = c.kind === "workout" ? "next · wait · go · slower · faster · repeat · back · time left"
-      : CALM.has(c.kind) ? "wait · go · slower · faster · next · back" : "next · wait · repeat · back · time left · one more minute";
+    const say = u.cmds[c.kind === "workout" ? "workout" : CALM.has(c.kind) ? "calm" : "other"];
     return [
       h("div", { class: "card-head" },
         h("p", { class: "label", lang }, it.ing ? w.ingredients : `${(w.guide && w.guide[c.kind]) || ""} · ${w.step(c.i + (c.items[0].ing ? 0 : 1), steps)}`),
-        h("button", { class: "ib", type: "button", "aria-label": "Leave the guide", html: ICON.close, onclick: () => exitCook(false) })),
+        h("button", { class: "ib", type: "button", "aria-label": u.leave, html: ICON.close, onclick: () => exitCook(false) })),
       h("p", { class: "step", lang }, it.text),
       widget,
       ...controls,
       h("div", { class: "row end" },
-        hasRecognition() ? h("span", { class: "listening", "data-on": String(S.listening) }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? "Listening" : "Voice off") : h("span", { class: "note" }, "Voice commands need Chrome."),
-        hasRecognition() ? micToggle(S.listening ? "Turn voice off" : "Turn voice on") : null),
-      h("p", { class: "hint", lang }, c.speaking ? "Speaking…" : (c.status || (CALM.has(c.kind) ? "" : kt().ready))),
-      hasRecognition() ? h("p", { class: "hint" }, `Say: ${say}${S.heard ? `  (heard: “${S.heard}”)` : ""}`) : null,
+        hasRecognition() ? h("span", { class: "listening", "data-on": String(S.listening) }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? u.listening : u.voiceOff) : h("span", { class: "note" }, u.needChrome),
+        hasRecognition() ? micToggle(S.listening ? u.turnOff : u.turnOn) : null),
+      h("p", { class: "hint", lang }, c.speaking ? u.speaking : (c.status || (CALM.has(c.kind) ? "" : kt().ready))),
+      hasRecognition() ? h("p", { class: "hint" }, `${u.say}: ${say}${S.heard ? `  (heard: “${S.heard}”)` : ""}`) : null,
     ];
   },
 };
