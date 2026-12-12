@@ -781,6 +781,57 @@ def voice_order_flow(browser) -> None:
     ctx.close()
 
 
+def menu_controls_flow(browser) -> None:
+    """O-menu: More button labelled, first-time More hint once, Parts jump, Read from start, Follow toggle, Next/Prev page."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    page.wait_for_timeout(200)
+    more_lbl = page.locator("sutradhar-overlay .controls button[aria-label='More options']").inner_text().strip()
+    hint_txt = page.locator("sutradhar-overlay .hint-bubble").inner_text() if page.locator("sutradhar-overlay .hint-bubble").is_visible() else ""
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    hint_gone = not page.locator("sutradhar-overlay .hint-bubble").is_visible()
+    menu_text = page.locator("sutradhar-overlay .menu").inner_text()
+    need_items = ["Read from the start", "Parts", "Speed", "Follow the voice on the page", "Look", "Keep reading when the screen locks", "Bookmark here", "Stop reading"]
+    missing = [m for m in need_items if m not in menu_text]
+    check("O-menu/items", more_lbl == "More" and "More" in hint_txt and hint_gone and not missing,
+          f"label={more_lbl!r}, hint={hint_txt!r}, hint_gone={hint_gone}, missing={missing}")
+
+    # Jump to Part 3 via Parts panel, then Read from the start back to Part 1
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Parts"))
+    wait_state(page, "s.panel === 'parts'")
+    tap(page, page.locator("sutradhar-overlay .parts-list .part-item").nth(2))
+    jumped = wait_state(page, "s.idx === 2")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Read from the start"))
+    restarted = wait_state(page, "s.idx === 0")
+    # Toggle Follow the voice on the page Off
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Follow the voice on the page"))
+    follow_off = not page.evaluate(STATE)["follow"]
+    check("O-menu/actions", jumped and restarted and follow_off,
+          f"jumped_to_3={jumped}, restarted={restarted}, follow_off={follow_off}")
+
+    # On story-2, menu has both Next page and Previous page, and More hint does not reappear
+    page.goto(BASE + "/site/story-2", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading'")
+    page.wait_for_timeout(200)
+    hint_again = page.locator("sutradhar-overlay .hint-bubble").is_visible()
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    s2_menu = page.locator("sutradhar-overlay .menu").inner_text()
+    check("O-menu/nav-and-once", (not hint_again) and "Next page" in s2_menu and "Previous page" in s2_menu,
+          f"hint_again={hint_again}, has_next={'Next page' in s2_menu}, has_prev={'Previous page' in s2_menu}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -795,6 +846,7 @@ def main() -> int:
         run("onevoice", one_voice_flow, browser)
         run("lock", lock_and_outside_tap_flow, browser)
         run("voice", voice_order_flow, browser)
+        run("menu", menu_controls_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

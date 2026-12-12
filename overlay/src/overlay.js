@@ -27,6 +27,7 @@ const NOW = "data-sutradhar-now";
 const KEY_PREFS = "sutradhar:v1:prefs";
 const KEY_POS = "sutradhar:v1:pos";
 const KEY_CONTINUE = "sutradhar:v1:continue";
+const KEY_BOOKMARKS = "sutradhar:v1:bookmarks";
 const MOTION_OK = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const COARSE = () => matchMedia("(pointer: coarse)").matches;
 
@@ -238,7 +239,7 @@ const S = {
   idx: 0, sent: -1, playing: false, ended: false,
   voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 0, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
-  hint: false, firstRun: false, mic: false, listening: false, heard: "",
+  hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
   cook: null, gen: 0, live: "", kbd: false,
 };
@@ -298,7 +299,7 @@ const captionEl = h("div", { class: "caption", "aria-hidden": "true" });
 const prevBtn = h("button", { class: "ib", type: "button", "aria-label": "Previous part", html: ICON.prev });
 const playBtn = h("button", { class: "ib primary", type: "button", "aria-label": "Pause", html: ICON.pause });
 const nextBtn = h("button", { class: "ib", type: "button", "aria-label": "Next part", html: ICON.next });
-const moreBtn = h("button", { class: "ib", type: "button", "aria-label": "More options", "aria-haspopup": "true", html: ICON.more });
+const moreBtn = h("button", { class: "ib more-btn", type: "button", "aria-label": "More options", "aria-haspopup": "true", html: ICON.more }, h("span", { class: "more-lbl" }, "More"));
 const controls = h("div", { class: "controls" }, prevBtn, playBtn, nextBtn, moreBtn);
 const bar = h("div", { class: "bar glass", "data-shape": "orb", "data-phase": "rest" }, orbBtn, captionEl, controls);
 const veil = h("div", { class: "veil", hidden: true, "aria-hidden": "true" });
@@ -439,10 +440,10 @@ function markSentence(forceScroll) {
   }
 }
 
-/** The top of whatever Sutradhar shows at the bottom of the screen (pill, notice, back chip). */
+/** The top of whatever Sutradhar shows at the bottom of the screen (pill, notice, back chip, hint). */
 function dockTop() {
   let t = window.innerHeight;
-  for (const el of [bar, toastEl, backChip]) {
+  for (const el of [bar, toastEl, backChip, hintEl]) {
     if (el.hidden) continue;
     const r = el.getBoundingClientRect();
     if (r.height) t = Math.min(t, r.top);
@@ -760,9 +761,24 @@ function advance() {
   render();
 }
 
+let moreHintTimer = null;
+function showMoreHintOnce() {
+  if (S.seenMoreHint) return;
+  S.seenMoreHint = true;
+  S.moreHint = true;
+  savePrefs();
+  clearTimeout(moreHintTimer);
+  moreHintTimer = setTimeout(() => { if (S.moreHint) { S.moreHint = false; render(); } }, 6500);
+}
+function clearMoreHint() {
+  if (!S.moreHint) return;
+  S.moreHint = false;
+  clearTimeout(moreHintTimer);
+}
 function startReading(i, stopAt) {
   S.stopAt = stopAt == null ? null : stopAt;
   S.phase = "reading"; S.panel = null; S.playing = true; S.ended = false; S.follow = true; S.offFollow = false;
+  showMoreHintOnce();
   stopSound();
   playBlock(i);
 }
@@ -926,12 +942,66 @@ function closeProblem() { S.problem = null; S.panel = null; render(); orbBtn.foc
 
 function stopAll() {
   S.gen++;
+  clearMoreHint();
   stopSound(); dropClips(); clearMarks(); undim(); stopListening(); stopCookTimer(); keepAwake(false);
   S.phase = "rest"; S.panel = null; S.plan = null; S.full = null; S.focus = null; S.cook = null; S.playing = false;
   S.ended = false; S.toast = null; S.summary = null; S.offFollow = false;
   render();
   updateMedia();
   orbBtn.focus({ preventScroll: true });
+}
+
+/** Find a previous-page link on the page itself (<link rel="prev"> or pagination Prev link). */
+function prevPageUrl() {
+  const rel = document.querySelector('link[rel="prev"][href]');
+  if (rel) {
+    try { const u = new URL(rel.getAttribute("href"), location.href); if (u.href !== location.href) return u.href; } catch (_) { /* invalid */ }
+  }
+  const cand = document.querySelectorAll('.pagination a[href], .pager a[href], nav a[href][rel="prev"]');
+  for (const a of cand) {
+    const txt = norm(a.textContent || "");
+    if (!/^(?:‹|«|←)?\s*(?:prev(?:ious)?(?:\s+(?:page|part|chapter))?|पिछला(?:\s+(?:पृष्ठ|पेज|भाग))?|मागील(?:\s+(?:पान|भाग))?)\s*$/i.test(txt)) continue;
+    const raw = a.getAttribute("href") || "";
+    if (!raw || raw === "#") continue;
+    try {
+      const u = new URL(raw, location.href);
+      if (u.href !== location.href && /^https?:$/.test(u.protocol)) return u.href;
+    } catch (_) { /* invalid */ }
+  }
+  return "";
+}
+function goPrevPage() {
+  const url = prevPageUrl();
+  if (!url) return;
+  stopSound();
+  S.phase = "turning"; S.panel = null;
+  render();
+  session.set(KEY_CONTINUE, { at: Date.now() });
+  setTimeout(() => {
+    if (S.phase !== "turning") return;
+    if (HOST && HOST.next) { HOST.next(url); return; }
+    location.assign(url);
+  }, 400);
+}
+
+// ===================================================================== bookmarks (saved on this device only)
+const bookmarkKey = () => `${location.origin}${location.pathname}`;
+async function saveBookmark() {
+  if (!S.plan) return;
+  const all = (await store.get(KEY_BOOKMARKS)) || {};
+  all[bookmarkKey()] = {
+    idx: S.idx,
+    total: S.plan.blocks.length,
+    topic: S.plan.result.topic || S.plan.result.title || "",
+    at: Date.now(),
+  };
+  const keys = Object.keys(all);
+  if (keys.length > 100) {
+    keys.sort((a, b) => (all[a].at || 0) - (all[b].at || 0));
+    delete all[keys[0]];
+  }
+  await store.set(KEY_BOOKMARKS, all);
+  notify("ok", `Bookmarked part ${S.idx + 1} of ${S.plan.blocks.length} on this device.`);
 }
 
 // ===================================================================== turning pages
@@ -1710,16 +1780,21 @@ function render() {
   if (S.phase === "cook") { prevBtn.disabled = !S.cook || S.cook.i === 0; nextBtn.disabled = !S.cook || S.cook.i + 1 >= S.cook.items.length; }
   moreBtn.setAttribute("aria-expanded", String(S.panel === "menu"));
 
-  // first-run hint, or what the orb is doing right now
+  // first-run hint, More-menu hint (once when the pill first appears), or what the orb is doing right now
   const busy = S.phase === "understanding";
-  hintEl.hidden = !(busy || (S.hint && S.phase === "rest" && !S.panel));
-  const hintKey = busy ? `busy|${pageLang()}` : `hint|${pageLang()}`;
+  const showMore = S.moreHint && S.phase === "reading" && !S.panel;
+  const showFirst = S.hint && S.phase === "rest" && !S.panel;
+  hintEl.hidden = !(busy || showMore || showFirst);
+  const hintKey = busy ? `busy|${pageLang()}` : showMore ? "morehint" : `hint|${pageLang()}`;
   if (!hintEl.hidden && hintEl.dataset.key !== hintKey) {
     hintEl.dataset.key = hintKey;
     hintEl.replaceChildren(...(busy
       ? [h("span", { class: "spinner", "aria-hidden": "true" }), h("span", { lang: pageLang() }, w.understanding)]
-      : [h("span", { lang: pageLang() }, w.tap),
-         h("button", { class: "ib", type: "button", "aria-label": "Dismiss", html: ICON.close, onclick: () => { S.hint = false; savePrefs(); render(); } })]));
+      : showMore
+        ? [h("span", null, "Tap More for parts, restart, speed and settings."),
+           h("button", { class: "ib", type: "button", "aria-label": "Dismiss", html: ICON.close, onclick: () => { clearMoreHint(); render(); } })]
+        : [h("span", { lang: pageLang() }, w.tap),
+           h("button", { class: "ib", type: "button", "aria-label": "Dismiss", html: ICON.close, onclick: () => { S.hint = false; savePrefs(); render(); } })]));
   }
 
   // toast
@@ -1852,7 +1927,8 @@ function panelKey() {
   if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? S.summary.summary.length : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${S.speed}|${S.dim}|${S.auto}|${S.keepLocked}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
+  if (p === "menu") return `menu|${S.speed}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
+  if (p === "parts") return `parts|${S.gen}|${S.phase}|${S.idx}|${S.cook ? S.cook.i : -1}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
   if (p === "cook") {
     const c = S.cook;
@@ -1931,18 +2007,57 @@ const PANELS = {
         h("button", { class: "btn quiet", type: "button", onclick: () => { S.panel = "confirm"; S.panelKey = ""; render(); } }, "Back")),
     ];
   },
+  parts() {
+    const p = S.plan, c = S.cook;
+    const lang = p && p.lang !== "other" ? p.lang : "";
+    if (S.phase === "cook" && c) {
+      const list = c.items.map((it, k) => h("button", {
+        class: "item part-item", type: "button", lang, "aria-current": k === c.i ? "true" : null,
+        onclick: () => { stopSound(); c.skip = true; c.i = k; S.gen++; S.panel = "cook"; S.panelKey = ""; cookSpeak(); },
+      }, h("span", { class: "part-num" }, it.ing ? W().ingredients : `${k + (c.items[0].ing ? 0 : 1)}`),
+         h("span", { class: "part-txt" }, norm(it.text).slice(0, 72))));
+      return [
+        h("div", { class: "card-head" }, h("h2", null, "Steps"),
+          h("button", { class: "ib", type: "button", "aria-label": "Close", html: ICON.close, onclick: () => { S.panel = "cook"; S.panelKey = ""; render(); } })),
+        h("div", { class: "parts-list" }, ...list),
+      ];
+    }
+    if (!p) return [];
+    const secs = p.sections || [];
+    const list = p.blocks.map((b, bi) => {
+      const preview = norm((b.parts[0] && b.parts[0].text) || b.speak || "").slice(0, 72);
+      return h("button", {
+        class: "item part-item", type: "button", lang, "aria-current": bi === S.idx ? "true" : null,
+        onclick: () => { S.panel = null; jump(bi); },
+      }, h("span", { class: "part-num" }, String(bi + 1)), h("span", { class: "part-txt" }, preview));
+    });
+    return [
+      h("div", { class: "card-head" }, h("h2", null, "Parts"),
+        h("button", { class: "ib", type: "button", "aria-label": "Close", html: ICON.close, onclick: () => { S.panel = null; render(); moreBtn.focus(); } })),
+      secs.length ? h("div", { class: "row" }, ...secs.map((s, k) => h("button", { class: "chip-btn", type: "button", lang, title: s.title, onclick: () => { S.panel = null; playSection(k); } }, s.title))) : null,
+      h("div", { class: "parts-list" }, ...list),
+    ];
+  },
   menu() {
     const item = (label, val, fn) => h("button", { class: "item", type: "button", onclick: fn }, h("span", null, label), val != null ? h("span", { class: "val" }, val) : null);
+    const prevUrl = prevPageUrl();
+    const inGuide = S.phase === "cook" && S.cook;
     const items = [
-      S.focus || S.stopAt != null ? item("Read the whole page", null, () => { S.panel = null; readEverything(); }) : null,
+      S.plan && S.phase !== "rest" ? item("Read from the start", null, () => { S.panel = null; if (inGuide) { S.cook.skip = true; S.cook.i = 0; S.gen++; S.panel = "cook"; cookSpeak(); } else readEverything(); }) : null,
+      S.plan && S.phase !== "rest" ? item(inGuide ? "Steps" : "Parts", inGuide ? `${S.cook.i + 1}/${S.cook.items.length}` : `${S.idx + 1}/${S.plan.blocks.length}`, () => { S.panel = "parts"; S.panelKey = ""; render(); focusFirst(); }) : null,
       S.plan && S.phase === "reading" ? item("Summary", null, () => { pause(); showSummary(); }) : null,
       S.plan && S.phase === "reading" ? item("One part", null, () => { pause(); S.phase = "asking"; S.panel = "onepart"; S.panelKey = ""; render(); focusFirst(); }) : null,
+      S.plan && S.plan.next ? item("Next page", null, () => { S.panel = null; turnPage(); }) : null,
+      prevUrl ? item("Previous page", null, () => { S.panel = null; goPrevPage(); }) : null,
       S.phase === "rest" ? item("Read this page", null, () => { S.panel = null; understand(); }) : null,
-      item("Look", S.look === "liquid" ? "Liquid glass" : "Minimal glass", () => setLook(S.look === "liquid" ? "minimal" : "liquid")),
+      S.plan && S.phase !== "rest" ? h("hr") : null,
       item("Speed", `${SPEEDS[S.speed]}×`, () => { S.speed = (S.speed + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[S.speed]; if (S.voice === "browser" && S.playing) playBlock(S.idx); savePrefs(); render(); }),
-      item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
+      S.phase === "reading" ? item("Follow the voice on the page", S.follow ? "On" : "Off", () => { S.follow = !S.follow; S.offFollow = false; if (S.follow) markSentence(true); render(); }) : null,
+      item("Look", S.look === "liquid" ? "Liquid glass" : "Minimal glass", () => setLook(S.look === "liquid" ? "minimal" : "liquid")),
       item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; savePrefs(); render(); }),
+      item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
+      S.plan && S.phase === "reading" ? item("Bookmark here", `Part ${S.idx + 1}`, () => { S.panel = null; saveBookmark(); render(); }) : null,
       hasRecognition() && S.phase === "reading" ? item("Hands-free commands", S.listening ? "On" : "Off", () => { if (S.listening) { stopListening(); render(); } else startListening(); }) : null,
       h("hr"),
       HOST && HOST.hide ? item("Hide on this site", null, () => { stopAll(); HOST.hide("site"); }) : null,
@@ -2113,7 +2228,7 @@ async function savePosition() {
   await store.set(KEY_POS, all);
 }
 async function savePrefs() {
-  await store.set(KEY_PREFS, { dim: S.dim, speed: S.speed, auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked, seenHint: !S.hint || S.firstRunDone });
+  await store.set(KEY_PREFS, { dim: S.dim, speed: S.speed, auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked, seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint });
 }
 
 // ===================================================================== events
@@ -2151,7 +2266,7 @@ function bind() {
     if (S.ended && S.plan && S.plan.next) { turnPage(); return; }
     jump(S.idx + 1);
   });
-  moreBtn.addEventListener("click", () => { S.panel = S.panel === "menu" ? (S.phase === "cook" ? "cook" : null) : "menu"; S.panelKey = ""; render(); if (S.panel === "menu") focusFirst(); });
+  moreBtn.addEventListener("click", () => { clearMoreHint(); S.panel = S.panel === "menu" ? (S.phase === "cook" ? "cook" : null) : "menu"; S.panelKey = ""; render(); if (S.panel === "menu") focusFirst(); });
 
   audio.addEventListener("timeupdate", onTime);
   audio.addEventListener("loadedmetadata", updateMedia);
@@ -2263,7 +2378,7 @@ async function mount() {
   const prefs = (await store.get(KEY_PREFS)) || {};
   S.dim = prefs.dim !== false; S.speed = Number.isInteger(prefs.speed) && prefs.speed >= 0 && prefs.speed < SPEEDS.length ? prefs.speed : 0;
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = prefs.look === "liquid" ? "liquid" : "minimal";
-  S.keepLocked = prefs.keepLocked !== false;
+  S.keepLocked = prefs.keepLocked !== false; S.seenMoreHint = !!prefs.seenMoreHint;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
   if (MODE === "demo") mountStrip();
