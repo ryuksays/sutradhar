@@ -1,0 +1,38 @@
+PASS  health  659ms {'ok': True, 'version': '0.1.0', 'backend': 'apikey', 'map_models': ['gemini-3.5-flash-lite', 'gemini-3.8-flash'], 'tts_models': ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'], 'samples': ['article-hi', 'article-mr', 'breathing-en', 'forum-en', 'news-en', 'recipe-en', 'reference-en', 'sleep-hi', 'story-1', 'story-2', 'story-3', 'workout-en']}
+FAIL  map news-en  879ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Volunteers turn a forgotten stepwell into a reading garden. About 3 minutes. Shall I read it?'
+FAIL  map article-hi  935ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत: आँखों को आराम कैसे दें। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
+FAIL  map article-mr  1135ms mode=basic lang=mr next=None missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री: एक छोटी भटकंती. सुमारे 1 मिनिटे. वाचू का?'
+FAIL  map story-1  637ms mode=basic lang=en next=story-2 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 1. About 2 minutes. Shall I read it?'
+FAIL  map story-2  311ms mode=basic lang=en next=story-3 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 2. About 2 minutes. Shall I read it?'
+FAIL  map story-3  329ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 3. About 2 minutes. Shall I read it?'
+FAIL  map recipe-en  341ms mode=basic lang=en next=None missing=[] clutter=[] confirm="This is about Aaji's Kanda Poha (15-minute Maharashtrian breakfast). About 2 minutes. Shall I read it?"
+FAIL  map forum-en  576ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about How can a working adult learn to read Marathi in 3 months. About 2 minutes. Shall I read it?'
+FAIL  map reference-en  323ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Stepwell. About 2 minutes. Shall I read it?'
+FAIL  map workout-en  323ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Bench dips for beginners: a 10-minute triceps routine. About 2 minutes. Shall I read it?'
+FAIL  map breathing-en  312ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about 4-7-8 breathing: a 3-minute practice to settle your mind. About 2 minutes. Shall I read it?'
+FAIL  map sleep-hi  297ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: नींद से पहले 10 मिनट: शरीर और मन को शांत करने का आसान तरीका। लगभग 1 मिनट। क्या मैं पढ़ूँ?'
+FAIL  cache hit on repeat  304ms
+PASS  tts en  990ms audio/mpeg 59904 bytes model=gemini
+      saved /tmp/sutradhar-en.mp3 (listen to it)
+PASS  tts hi  898ms audio/mpeg 49248 bytes model=gemini
+      saved /tmp/sutradhar-hi.mp3 (listen to it)
+PASS  tts mr  1281ms audio/mpeg 161424 bytes model=gemini
+      saved /tmp/sutradhar-mr.mp3 (listen to it)
+PASS  metadata server blocked  
+
+----- PASTE THIS BACK TO CLAUDE -----
+SMOKE 5/18 passed on https://sutradhar-r4hz5pd4ra-el.a.run.app
+FAIL map news-en: 879ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Volunteers turn a forgotten stepwell into a reading garden. About 3 minutes. Shall I read it?'
+FAIL map article-hi: 935ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: रात में पढ़ने की आदत: आँखों को आराम कैसे दें। लगभग 2 मिनट। क्या मैं पढ़ूँ?'
+FAIL map article-mr: 1135ms mode=basic lang=mr next=None missing=[] clutter=[] confirm='विषय: पावसाळ्यातील सह्याद्री: एक छोटी भटकंती. सुमारे 1 मिनिटे. वाचू का?'
+FAIL map story-1: 637ms mode=basic lang=en next=story-2 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 1. About 2 minutes. Shall I read it?'
+FAIL map story-2: 311ms mode=basic lang=en next=story-3 missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 2. About 2 minutes. Shall I read it?'
+FAIL map story-3: 329ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about The Lamplighter of Kasba Peth, Part 3. About 2 minutes. Shall I read it?'
+FAIL map recipe-en: 341ms mode=basic lang=en next=None missing=[] clutter=[] confirm="This is about Aaji's Kanda Poha (15-minute Maharashtrian breakfast). About 2 minutes. Shall I read it?"
+FAIL map forum-en: 576ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about How can a working adult learn to read Marathi in 3 months. About 2 minutes. Shall I read it?'
+FAIL map reference-en: 323ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Stepwell. About 2 minutes. Shall I read it?'
+FAIL map workout-en: 323ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about Bench dips for beginners: a 10-minute triceps routine. About 2 minutes. Shall I read it?'
+FAIL map breathing-en: 312ms mode=basic lang=en next=None missing=[] clutter=[] confirm='This is about 4-7-8 breathing: a 3-minute practice to settle your mind. About 2 minutes. Shall I read it?'
+FAIL map sleep-hi: 297ms mode=basic lang=hi next=None missing=[] clutter=[] confirm='विषय: नींद से पहले 10 मिनट: शरीर और मन को शांत करने का आसान तरीका। लगभग 1 मिनट। क्या मैं पढ़ूँ?'
+FAIL cache hit on repeat: 304ms
+----- END -----
