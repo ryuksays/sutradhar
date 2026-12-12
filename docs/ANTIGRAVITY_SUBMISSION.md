@@ -1,5 +1,31 @@
 # Task for Antigravity: Sutradhar submission pack (brief, README, deck PDF, demo video)
 
+## Update, 13 Dec 2026 02:00 IST (overrides anything below that disagrees)
+- Run tonight, alone: Mohanish is asleep and Claude may be out of usage. Finish by 08:30 IST.
+- Work in a separate git worktree so the product agent (docs/ag/NIGHT_PRODUCT.md, branch night/product) is never disturbed:
+  from the main clone run `git fetch origin && git worktree add ../Code-submission -b submission-pack origin/main`, then work
+  only in ../Code-submission.
+- Rule 6 replaced: these installs are pre-approved (anything else: skip that item and list it in your report): a venv with
+  `pip install playwright` and `python -m playwright install chromium`; ffmpeg with `brew install ffmpeg`; Noto Sans and Noto
+  Sans Devanagari from Google Fonts into video/fonts/ (OFL licence; record it in submission/ASSETS.md).
+- Facts: docs/FACTS.md, including its new section "Added 13 Dec 2026". Never state roadmap as built.
+- Be honest about Gemini: if the live link answers in basic mode, say so in plain words with the reason in FACTS.md, and show
+  what Gemini does when on (the design, the stored Gemini voice clips on the samples, the code path). Never fake a Gemini
+  result.
+- New Deliverable 5: submission/judges-qa.md and the same content as 2 appendix slides at the end of the deck: the questions
+  a judge would ask, each answered in 1 to 3 sentences from FACTS.md, grouped as Architecture; Gemini (incl. today's
+  bottleneck and the fallback); Usefulness (who, which moment, why now); Where it works today vs next (web link on any phone
+  or computer browser incl. iPhone; Chrome extension on any site incl. WhatsApp Web; Android app over any app incl. WhatsApp:
+  roadmap; iPhone apps: roadmap, with the platform limit stated); Scope (built vs roadmap); Scale and cost (understood once,
+  cached, audio reused, daily caps, cost per page); Privacy and security; Business (who pays; free core). Add at least 18
+  questions, including the hard ones ("isn't this just text-to-speech?", "what happens when Gemini is down?", "why would a
+  website allow it?", "how does it reach WhatsApp?").
+- Deck: slide 7 (roadmap) shows the reach plan in one simple picture: today (web link, Chrome extension) and next (Android
+  app over any app, iPhone, desktop). The brief gets a short "How people will use it" section with the same picture in words.
+- Video: make the draft tonight with the current live site. Scenes that depend on product fixes being merged (lock screen,
+  guide sheet, breathing count) are captured again after Mohanish merges night/product; keep `capture --force` per scene.
+- When done, write the reply below and also commit it as submission/MORNING_REPORT.md.
+
 You are building the hackathon submission pack for Sutradhar (Hack2skill "Build with Google Gemini"; submit by 9 PM IST,
 Sun 13 Dec 2026). Another agent (Claude) owns the product code and will review and merge your branch.
 

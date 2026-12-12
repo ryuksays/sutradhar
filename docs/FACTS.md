@@ -82,3 +82,21 @@ never leave the phone; a different voice per character in stories; reading text 
 ## Words to avoid
 No "revolutionary", "seamless", "cutting-edge", "AI-powered" as filler. No invented user counts or market sizes.
 If a team bio is shown: Mohanish Ingole, 10+ years in paid media. Never call his IIM Ahmedabad course an MBA.
+
+
+## Added 13 Dec 2026 (Claude; sources named on each line)
+- Gemini status on the live link: Google refuses Gemini calls on Vertex AI for this new billing account ("Access requires an
+  eligible paid billing account in a supported region"), seen in qa-reports history/20261211T2222Z-cee120c-voice.md and every
+  live smoke since. So the live link runs in basic mode (no AI page understanding) and plays stored Gemini voice clips where
+  they exist, else the next voice. Fix in progress: a Gemini API key (AI Studio) as a stopgap; Vertex without a key is the target.
+- Voice order (backend/app/main.py /api/tts, overlay): live Gemini voice, stored Gemini clips, Chirp 3 HD (Cloud
+  Text-to-Speech), then the device's own voice. Each fallback is said out loud. Nothing is ever silent.
+- Where it works TODAY: the web link in any modern browser on Android, iPhone, Mac or PC (sample sites, and /read for your
+  own link or text); the Chrome extension (desktop Chrome and other Chromium browsers) puts the orb on any site, including
+  WhatsApp Web, where private pages are read from your selection only, with the device voice, and nothing is sent.
+- NEXT (roadmap, not built): an Android app with a floating orb over any app (WhatsApp, news apps, PDFs), then iPhone (Apple
+  does not let apps float over other apps, so: a Safari extension and a Share-sheet action; verify against Apple docs before
+  stating), desktop apps, more Indian languages, on-device models (Gemma), a voice per character, soft sounds under stories,
+  a teaching mode.
+- Limits: the Chrome extension cannot run on Chrome for Android (no extensions there); on phones the web link and the future
+  app are the routes.
