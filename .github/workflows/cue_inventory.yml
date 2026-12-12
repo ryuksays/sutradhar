@@ -1,0 +1,32 @@
+# Manual, read-only: which guide cues already have a stored Gemini clip; uploads found clips + manifest as an artifact.
+name: cue-inventory
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  inventory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - name: Load config
+        run: grep -E '^[A-Z_]+=' deploy/gcp.env >> "$GITHUB_ENV"
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.DEPLOY_SA }}
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: List and fetch stored cue clips
+        run: |
+          gcloud storage ls "gs://${BUCKET}/audio/mem/v1/" > /tmp/listing.txt 2>/dev/null || true
+          python3 scripts/cue_inventory.py /tmp/listing.txt out/cues
+          if [ -s out/cues/fetch.txt ] && grep -q gs:// out/cues/fetch.txt; then
+            grep gs:// out/cues/fetch.txt | head -200 | gcloud storage cp -I out/cues/ || true
+          fi
+          ls out/cues | head
+      - uses: actions/upload-artifact@v5
+        with:
+          name: guide-cues
+          path: out/cues
+          retention-days: 14
