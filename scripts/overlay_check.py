@@ -702,8 +702,17 @@ def lock_and_outside_tap_flow(browser) -> None:
           f"kept playing when ON={kept_playing}, paused when OFF={paused_when_off}")
     ctx.close()
 
-    # Device voice + lock shows the one-time notice
+    # Device voice + lock shows the one-time notice. The device voice is stubbed so the check does not depend on which
+    # voices the test machine has (CI Chromium has none, so real speech fails at once with a different toast).
     ctx, page = new_page(browser, "phone")
+    page.add_init_script("""(() => {
+        const synth = { speaking: false, pending: false, paused: false,
+          getVoices: () => [{ name: 'Test voice', lang: 'en-US', default: true, localService: true, voiceURI: 'test' }],
+          speak(u) { this.speaking = true; setTimeout(() => u.dispatchEvent(new Event('start')), 10); },
+          cancel() { this.speaking = false; }, pause() { this.paused = true; }, resume() { this.paused = false; },
+          addEventListener() {}, removeEventListener() {} };
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => synth });
+    })()""")
     page.goto(BASE + "/site/news-en", wait_until="networkidle")
     page.route("**/api/tts", lambda r: r.fulfill(status=503, content_type="application/json",
                body=json.dumps({"error": {"code": "TTS_UNAVAILABLE", "message": "Voice down.", "retryable": True}})))
