@@ -915,6 +915,52 @@ def speed_per_mode_flow(browser) -> None:
     ctx.close()
 
 
+def instant_summary_flow(browser) -> None:
+    """O-summary/instant: shows Quick summary (no AI) in <300ms even when Gemini fails, and upgrades when Gemini answers."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+
+    # 1. Failing /api/summary -> instant Quick summary appears in <300ms (same frame) and stays after 503
+    page.route("**/api/summary", lambda r: r.fulfill(status=503, content_type="application/json",
+               body=json.dumps({"error": {"code": "SUMMARY_UNAVAILABLE", "message": "No AI", "retryable": True}})))
+    res1 = page.evaluate("""() => {
+        const r = document.querySelector('sutradhar-overlay').shadowRoot;
+        const btn = [...r.querySelectorAll('.card button')].find(b => b.textContent.trim() === 'Summary');
+        const t0 = performance.now();
+        btn.click();
+        const ms = performance.now() - t0;
+        const lbl = (r.querySelector('.card .label') || {}).textContent || '';
+        const txt = (r.querySelector('.card .summary-text') || {}).textContent || '';
+        return { ms, lbl, txt };
+    }""")
+    page.wait_for_timeout(400)
+    still_there = page.evaluate(STATE)["panel"] == "summary"
+    check("O-summary/instant-no-ai", res1["ms"] < 300 and "Quick summary (no AI)" in res1["lbl"] and len(res1["txt"]) > 40 and still_there,
+          f"{res1['ms']:.1f}ms, label={res1['lbl']!r}, len={len(res1['txt'])}, stays_after_503={still_there}")
+
+    # 2. Succeeding /api/summary -> shows Quick summary first, then upgrades to Gemini's summary
+    tap(page, card_btn(page, "Back"))
+    wait_state(page, "s.panel === 'confirm'")
+    page.unroute("**/api/summary")
+    page.route("**/api/summary", lambda r: r.fulfill(status=200, content_type="application/json",
+               body=json.dumps({"summary": "Gemini summarised the stepwell reading garden story.", "language": "en",
+                                "topic": "stepwell", "label": "Summary by Gemini, not the page's own words."})))
+    before_lbl = page.evaluate("""() => {
+        const r = document.querySelector('sutradhar-overlay').shadowRoot;
+        const btn = [...r.querySelectorAll('.card button')].find(b => b.textContent.trim() === 'Summary');
+        btn.click();
+        return (r.querySelector('.card .label') || {}).textContent || '';
+    }""")
+    page.wait_for_timeout(400)
+    after_lbl = page.locator("sutradhar-overlay .card .label").text_content() or ""
+    after_txt = page.locator("sutradhar-overlay .card .summary-text").text_content() or ""
+    check("O-summary/gemini-upgrade", "Quick summary" in before_lbl and "Gemini's summary" in after_lbl and "Gemini summarised" in after_txt,
+          f"before={before_lbl!r} -> after={after_lbl!r}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -932,6 +978,7 @@ def main() -> int:
         run("menu", menu_controls_flow, browser)
         run("guide-sheet", guide_sheet_flow, browser)
         run("speed", speed_per_mode_flow, browser)
+        run("summary-instant", instant_summary_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
