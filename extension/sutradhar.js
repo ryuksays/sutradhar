@@ -62,7 +62,7 @@ async function fetchApi(path, body, timeoutMs, wantAudio) {
   }
   if (!wantAudio) return res.json();
   const blob = await res.blob();
-  return { url: URL.createObjectURL(blob), model: res.headers.get("X-Sutradhar-Model") || "" };
+  return { url: URL.createObjectURL(blob), model: res.headers.get("X-Sutradhar-Model") || "", cache: res.headers.get("X-Sutradhar-Cache") || "" };
 }
 
 // Private pages (extension): nothing is ever sent, whatever path asks. Checked at every call.
@@ -83,7 +83,7 @@ async function apiAudio(text, lang) {
       const r = await HOST.api("/api/tts", { text, lang }, { timeoutMs: TTS_TIMEOUT_MS, audio: true });
       if (!r || !r.ok) throw new ApiError((r && r.code) || "NETWORK", (r && r.message) || "Couldn't reach Sutradhar.", r ? r.retryable : true);
       const bytes = Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0));
-      return { url: URL.createObjectURL(new Blob([bytes], { type: r.type || "audio/mpeg" })), model: r.model || "" };
+      return { url: URL.createObjectURL(new Blob([bytes], { type: r.type || "audio/mpeg" })), model: r.model || "", cache: r.cache || "" };
     } catch (e) {
       const again = attempt === 0 && (e.code === "NETWORK" || e.code === "TIMEOUT" || String(e.code).startsWith("HTTP_5"));
       if (!again) throw e;
@@ -242,7 +242,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", speed: 0, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false,
+  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 0, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -655,18 +655,20 @@ function clip(i) {
   const key = `${S.gen}:${i}`;
   if (!clips.has(key)) {
     const p = apiAudio(S.plan.blocks[i].speak, S.plan.lang);
-    p.catch(() => {});
+    p.catch(() => { if (clips.get(key) === p) clips.delete(key); });  // failed clip is not sticky; next try retries server
     clips.set(key, p);
   }
   return clips.get(key);
 }
 function prefetch(from) {
-  if (S.voice !== "ai" || !S.plan) return;
+  if (!S.plan || privatePage() || S.privateReading) return;
   for (let j = from; j < Math.min(S.plan.blocks.length, from + PREFETCH); j++) clip(j);
 }
-function voiceLabel(model) {
+function voiceLabel(model, cache) {
   if (!model) return "";
-  return model.startsWith("chirp") ? "Google Chirp voice" : "Gemini voice";
+  if (model.startsWith("chirp")) return "Google Chirp voice";
+  if (cache === "hit" || model === "gemini") return "Stored Gemini voice";
+  return "Gemini voice";
 }
 
 function pickVoice(lang) {
@@ -693,11 +695,14 @@ async function playBlock(i) {
   render();
   markSentence(true);
   updateMedia();
-  if (S.voice === "browser") { readBrowser(i, g, sp); return; }
+  // Decide per part: only private pages stay on the device voice; otherwise always try the better server voice first.
+  if (privatePage() || S.privateReading) { S.voice = "browser"; S.voiceLabel = "Browser voice"; render(); readBrowser(i, g, sp); return; }
   try {
     const c = await clip(i);
     if (g !== S.gen || !Speaker.isCurrent(sp) || S.idx !== i || !S.playing) return;
-    S.voiceLabel = voiceLabel(c.model);
+    S.voice = "ai";
+    S.voiceLabel = voiceLabel(c.model, c.cache) || "Gemini voice";
+    render();
     const res = await Speaker.playUrl(sp, c.url, { kind: "block", idx: i, rate: SPEEDS[S.speed] });
     if (res.stale || g !== S.gen || !Speaker.isCurrent(sp)) return;
     prefetch(i + 1);
@@ -718,7 +723,12 @@ function toBrowserVoice(e) {
     return;
   }
   S.voice = "browser";
-  notify("info", `${e && e.code === "DAILY_CAP" ? e.message + " " : "The storyteller voice isn't answering, so "}I'm reading with your browser's voice for now.`);
+  S.voiceLabel = "Browser voice";
+  if (!S.toldFallback) {
+    S.toldFallback = true;
+    notify("info", `${e && e.code === "DAILY_CAP" ? e.message + " " : "The storyteller voice isn't answering, so "}I'm reading with your browser's voice for now.`);
+  }
+  render();
 }
 
 async function readBrowser(i, g, sp) {
@@ -804,7 +814,7 @@ function readLocally(g) {
   const result = { language: lang, blocks: paras.map((t) => ({ speak: t, parts: [{ text: t, anchor: "" }] })), next: null, cook: null,
                    sections: [], confirm_line: "", minutes: Math.max(1, Math.round(text.split(/\s+/).length / 150)), topic: "Selected text" };
   S.plan = buildPlan(result); S.full = null; S.req = null; S.idx = 0; S.sent = -1;
-  S.voice = "browser";
+  S.privateReading = true; S.voice = "browser"; S.voiceLabel = "Browser voice";
   notify("info", "Private page: reading only your selection, with this device's voice. Nothing is sent.");
   startReading(0);
 }
@@ -821,7 +831,8 @@ async function understand(opts = {}) {
   const g = ++S.gen;
   stopSound(); dropClips(); clearMarks(); undim();
   S.plan = null; S.full = null; S.focus = null; S.stopAt = null; S.summary = null; S.problem = null;
-  S.phase = "understanding"; S.panel = null; S.hint = false; S.toast = null; S.voice = "ai";
+  S.phase = "understanding"; S.panel = null; S.hint = false; S.toast = null; S.voice = "ai"; S.voiceLabel = "";
+  S.privateReading = false; S.toldFallback = false;
   render();
   announce(W().understanding);
   if (privatePage()) { readLocally(g); return; }
@@ -861,16 +872,17 @@ async function understand(opts = {}) {
   speakLine(plan.confirm, plan.lang, "confirm");
 }
 
-/** Speak a short line (the question, a summary, a cook step). Owned by Speaker; falls back to the browser voice. */
+/** Speak a short line (the question, a summary, a cook step). Owned by Speaker; decides per line and falls back to browser voice. */
 async function speakLine(text, lang, kind, volume) {
   const g = S.gen;
   const sp = Speaker.claim(kind || "say");
   noteSaid(text);
   try {
-    if (S.voice !== "ai") throw new ApiError("BROWSER", "browser voice");
+    if (privatePage() || S.privateReading) throw new ApiError("BROWSER", "browser voice");
     const c = await apiAudio(text, lang);
     if (g !== S.gen || !Speaker.isCurrent(sp)) { URL.revokeObjectURL(c.url); return false; }
-    S.voiceLabel = voiceLabel(c.model);
+    S.voice = "ai";
+    S.voiceLabel = voiceLabel(c.model, c.cache) || "Gemini voice";
     const rate = kind === "confirm" ? 1 : SPEEDS[S.speed] * (kind === "calm" ? 0.9 : 1);
     const res = await Speaker.playUrl(sp, c.url, { kind: kind || "say", rate, volume: volume != null ? volume : 1, waitEnd: true });
     URL.revokeObjectURL(c.url);
@@ -878,9 +890,13 @@ async function speakLine(text, lang, kind, volume) {
   } catch (e) {
     if (g !== S.gen || !Speaker.isCurrent(sp)) return false;
     if (e.name === "NotAllowedError" || e.name === "AbortError") return false;  // the words are on screen
-    if (e.code !== "BROWSER" && S.voice === "ai" && hasBrowserVoice()) {
+    if (e.code !== "BROWSER" && hasBrowserVoice()) {
       S.voice = "browser";
-      notify("info", "The storyteller voice isn't answering, so I'm using your browser's voice for now.");
+      S.voiceLabel = "Browser voice";
+      if (!S.toldFallback) {
+        S.toldFallback = true;
+        notify("info", "The storyteller voice isn't answering, so I'm using your browser's voice for now.");
+      }
     }
     if (!Speaker.isCurrent(sp)) return false;
     return !!(await Speaker.speakBrowser(sp, text, lang, { rate: kind === "confirm" ? 1 : SPEEDS[S.speed], volume: volume != null ? volume : 1 }));
@@ -1139,7 +1155,7 @@ function cue(text) {
   if (!cues.has(key)) {
     const entry = { url: "" };
     cues.set(key, entry);
-    if (S.voice === "ai") apiAudio(text, S.plan.lang).then((c) => { entry.url = c.url; }, () => { entry.failed = true; });
+    if (!privatePage() && !S.privateReading) apiAudio(text, S.plan.lang).then((c) => { entry.url = c.url; }, () => { entry.failed = true; });
     return;
   }
   const entry = cues.get(key);
@@ -1755,7 +1771,8 @@ function renderCaption() {
     sub = S.ended ? w.finished : w.part(S.idx + 1, n);
     if (S.focus) sub += ` · ${S.focus.note || ""}`;
     if (!S.playing && !S.ended) sub += " · Paused";
-    if (S.voice === "browser") sub += " · Browser voice";
+    const vLbl = S.voice === "browser" ? "Browser voice" : (S.voiceLabel || "");
+    if (vLbl) sub += ` · ${vLbl}`;
   }
   const key = `${main}|${sub}|${lang}`;
   if (captionEl.dataset.key === key) return;
@@ -2269,7 +2286,7 @@ async function mount() {
 
 window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(), stop: stopAll,
   _state: () => ({ phase: S.phase, panel: S.panel, idx: S.idx, sent: S.sent, playing: S.playing, ended: S.ended, voice: S.voice,
-                   blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
+                   voiceLabel: S.voiceLabel, blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
                                      scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd } : null }) };
 // In the extension the host decides when to mount (not on hidden sites, not twice on our own demo sites).

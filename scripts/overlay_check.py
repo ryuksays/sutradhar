@@ -721,6 +721,66 @@ def lock_and_outside_tap_flow(browser) -> None:
     ctx.close()
 
 
+def voice_order_flow(browser) -> None:
+    """O-voice: per-part voice decision, recovers from one failed part, caption shows voice name in words."""
+    ctx, page = new_page(browser, "desktop")
+    # Fetch a real silent MP3 from our local dev server to serve with controlled headers per part
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    sample_mp3 = page.evaluate("""async () => {
+        const text = 'A calm storyteller reads this sentence slowly so each part lasts several seconds during the voice order check. '.repeat(3);
+        const r = await fetch('/api/tts', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, lang: 'en'}) });
+        const buf = new Uint8Array(await r.arrayBuffer());
+        let s = ''; for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
+        return btoa(s);
+    }""")
+    import base64
+    mp3_bytes = base64.b64decode(sample_mp3)
+
+    def route_tts(route):
+        body = json.loads(route.request.post_data or "{}")
+        txt = body.get("text", "")
+        if "Shall I read it" in txt:
+            route.fulfill(status=200, content_type="audio/mpeg", body=mp3_bytes,
+                          headers={"X-Sutradhar-Model": "gemini", "X-Sutradhar-Cache": "hit"})
+        elif "Volunteers turn a forgotten stepwell" in txt:
+            route.fulfill(status=503, content_type="application/json",
+                          body=json.dumps({"error": {"code": "TTS_UNAVAILABLE", "message": "Temporary hiccup.", "retryable": True}}))
+        elif "For most of the last thirty years" in txt:
+            route.fulfill(status=200, content_type="audio/mpeg", body=mp3_bytes,
+                          headers={"X-Sutradhar-Model": "chirp3-hd", "X-Sutradhar-Cache": "miss"})
+        else:
+            route.fulfill(status=200, content_type="audio/mpeg", body=mp3_bytes,
+                          headers={"X-Sutradhar-Model": "gemini-3.8-flash-tts", "X-Sutradhar-Cache": "miss"})
+
+    page.route("**/api/tts", route_tts)
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    page.wait_for_timeout(300)
+    confirm_lbl = page.evaluate(STATE)["voiceLabel"]
+
+    # Part 1 fails -> falls back to Browser voice for part 1
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.voice === 'browser'")
+    cap0 = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption .sub').textContent || ''")
+
+    # Skip to part 2 -> recovers to server voice (Chirp 3 HD) and caption shows Google Chirp voice
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 1 && s.voice === 'ai' && s.voiceLabel === 'Google Chirp voice'")
+    cap1 = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption .sub').textContent || ''")
+
+    # Skip to part 3 -> live Gemini voice in caption
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 2 && s.voice === 'ai' && s.voiceLabel === 'Gemini voice'")
+    cap2 = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption .sub').textContent || ''")
+
+    ok = (confirm_lbl == "Stored Gemini voice"
+          and "Browser voice" in cap0
+          and "Google Chirp voice" in cap1
+          and "Gemini voice" in cap2)
+    check("O-voice/per-part", ok, f"confirm={confirm_lbl!r}, p1={cap0!r}, p2={cap1!r}, p3={cap2!r}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -734,6 +794,7 @@ def main() -> int:
             run(f"problems/{view}", problem_flows, browser, view)
         run("onevoice", one_voice_flow, browser)
         run("lock", lock_and_outside_tap_flow, browser)
+        run("voice", voice_order_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
