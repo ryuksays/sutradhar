@@ -15,6 +15,7 @@
   <a href="/site/news-en">Sample sites</a>
   <a href="/read">Your own link</a>
   <a href="/about">About</a>
+  <a href="/help" aria-current="page">Help us build it</a>
 </header>
 <main class="plain-main">
   <h1>Help us build it</h1>
@@ -33,14 +34,14 @@
   </ul>
 
   <h2 id="form-title">What should Sutradhar do next?</h2>
-  <form id="suggest" aria-labelledby="form-title" novalidate>
+  <form id="suggest" class="card-plain" aria-labelledby="form-title" novalidate>
     <label for="s-text">Your suggestion</label>
-    <textarea id="s-text" name="text" rows="5" maxlength="1500" required aria-describedby="s-count"></textarea>
+    <textarea id="s-text" name="text" rows="6" maxlength="1500" required aria-describedby="s-count" placeholder="For example: read PDFs too, or a slower voice for my grandmother."></textarea>
     <p id="s-count" class="hint">Up to 1,500 characters.</p>
     <label for="s-name">Your name <small>(optional)</small></label>
-    <input id="s-name" name="name" maxlength="60" autocomplete="name">
+    <input id="s-name" type="text" name="name" maxlength="60" autocomplete="name">
     <p class="hint">We keep your words and the name you give, nothing else. We never show them to anyone outside the team.</p>
-    <button type="submit" id="s-send">Send suggestion</button>
+    <button type="submit" id="s-send" class="btn-plain primary">Send suggestion</button>
     <p id="s-status" role="status" aria-live="polite"></p>
   </form>
 </main>

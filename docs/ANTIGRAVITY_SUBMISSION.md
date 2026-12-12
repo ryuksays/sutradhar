@@ -44,6 +44,10 @@
   saved routines and bookmarks across devices, offline voices later), and Sites: publishers and government or education
   portals embed the orb as an accessibility and engagement layer, priced per site; cost per page from FACTS.md. Keep the
   deck at 8 to 10 main slides plus the 2 Q&A appendix slides.
+- Why we build it (Mohanish, 13 Dec 03:00): to help people who write bring readers to their pages, by removing the
+  roadblock between their words and the reader (tired eyes, busy hands, another language). Put this in the brief's first
+  section and on the deck's audience and business slides: readers get a storyteller; writers and site owners get more of
+  their words heard (the "Sites" plan). Two-way voice (speak to write, Wispr-style, in the same orb) is a roadmap line only.
 - When done, write the reply below and also commit it as submission/MORNING_REPORT.md.
 
 You are building the hackathon submission pack for Sutradhar (Hack2skill "Build with Google Gemini"; submit by 9 PM IST,

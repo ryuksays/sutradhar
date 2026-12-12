@@ -125,3 +125,48 @@ textarea { min-height: 160px; resize: vertical; }
 #sutradhar-reader :is(p, h2):lang(hi), #sutradhar-reader :is(p, h2):lang(mr) { line-height: 1.95; }
 #sutradhar-reader .source { font-size: 14px; color: var(--text-secondary); }
 @media (max-width: 560px) { .plain-main h1 { font-size: 28px; } }
+
+/* Brand layer (13 Dec): our pages wear the product's look, not plain black and white.
+   Atmosphere = a quiet warm glow from the accent; surfaces = the orb's glass; the thread under every page title.
+   Only token colours, mixed; no new hex values. */
+body.plain {
+  background:
+    radial-gradient(1200px 520px at 85% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    radial-gradient(900px 480px at -10% 110%, color-mix(in srgb, var(--link) 10%, transparent), transparent 70%),
+    var(--canvas);
+  background-attachment: fixed;
+  min-height: 100vh;
+}
+.plain-top {
+  position: sticky; top: 0; z-index: 2; max-width: none; padding: var(--sd-space-3) var(--sd-space-4);
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}
+.plain-top a:not(.brand) { color: var(--text-secondary); text-decoration: none; font-weight: var(--sd-font-weight-medium); padding: var(--sd-space-2) var(--sd-space-1); }
+.plain-top a:not(.brand):hover, .plain-top a[aria-current="page"] { color: var(--text-primary); box-shadow: inset 0 -2px 0 var(--accent); }
+.plain-main h1 { position: relative; padding-bottom: var(--sd-space-3); }
+.plain-main h1::after {   /* the thread: sutra means thread */
+  content: ""; position: absolute; left: 0; bottom: 0; width: 96px; height: 3px; border-radius: var(--sd-radius-full);
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 0%, transparent));
+}
+.card-plain, .sites a {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--border) 80%, var(--accent) 20%);
+  box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--text-primary) 45%, transparent);
+}
+.sites a { transition: transform var(--sd-duration-fast) var(--sd-easing-standard), border-color var(--sd-duration-fast) var(--sd-easing-standard); }
+.sites a:hover { transform: translateY(-2px); border-color: var(--accent); }
+input[type="text"], input[type="url"], input:not([type]), textarea {
+  width: 100%; font: inherit; color: var(--text-primary);
+  background: color-mix(in srgb, var(--canvas) 85%, var(--surface));
+  border: 2px solid color-mix(in srgb, var(--text-secondary) 55%, var(--border));
+  border-radius: var(--sd-radius-md); padding: var(--sd-space-3); min-height: 48px;
+}
+input:hover, textarea:hover { border-color: var(--text-secondary); }
+input:focus-visible, textarea:focus-visible { border-color: var(--accent); outline-offset: 0; }
+textarea::placeholder, input::placeholder { color: var(--text-secondary); opacity: 1; }
+.hint { font-size: 14px; color: var(--text-secondary); margin: var(--sd-space-1) 0 var(--sd-space-4); }
+.status-ok { color: var(--text-primary); font-weight: var(--sd-font-weight-medium); }
+@media (prefers-reduced-motion: reduce) { .sites a { transition: none; } .sites a:hover { transform: none; } }
