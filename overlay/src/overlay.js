@@ -2788,7 +2788,7 @@ function bind() {
 
 // ===================================================================== demo strip (sample sites only)
 const SITES = [
-  ["news-en", "News"], ["story-1", "Story"], ["recipe-en", "Recipe"], ["article-hi", "हिन्दी"],
+  ["news-en", "News"], ["short-1", "Short turn"], ["story-1", "Story"], ["recipe-en", "Recipe"], ["article-hi", "हिन्दी"],
   ["article-mr", "मराठी"], ["workout-en", "Workout"], ["breathing-en", "Breathing"], ["sleep-hi", "नींद"],
   ["forum-en", "Forum"], ["reference-en", "Encyclopedia"],
 ];
@@ -2796,7 +2796,7 @@ function mountStrip() {
   stripHost = document.createElement("sutradhar-strip");
   const root = stripHost.attachShadow({ mode: "open" });
   adoptStyles(root, SD_CSS);
-  const current = MODE === "reader" ? "read" : (SAMPLE.startsWith("story-") ? "story-1" : SAMPLE);
+  const current = MODE === "reader" ? "read" : (SAMPLE.startsWith("story-") ? "story-1" : (SAMPLE.startsWith("short-") ? "short-1" : SAMPLE));
   const links = SITES.map(([id, label]) => h("a", { href: `/site/${id}`, "aria-current": id === current ? "page" : null, lang: /[^\x00-\x7F]/.test(label) ? (id.endsWith("-hi") ? "hi" : "mr") : null }, label));
   const select = h("select", { class: "field", "aria-label": "Choose a sample site", onchange: (e) => location.assign(e.target.value) },
     ...SITES.map(([id, label]) => h("option", { value: `/site/${id}`, selected: id === current || null }, label)),

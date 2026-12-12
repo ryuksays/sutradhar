@@ -207,7 +207,7 @@ LINE = """() => {
 }"""
 
 
-SITES = ["news-en", "story-1", "story-2", "story-3", "recipe-en", "article-hi", "article-mr", "forum-en", "reference-en",
+SITES = ["news-en", "short-1", "short-2", "story-1", "story-2", "story-3", "recipe-en", "article-hi", "article-mr", "forum-en", "reference-en",
          "workout-en", "breathing-en", "sleep-hi"]
 
 
@@ -1128,6 +1128,28 @@ def bookmark_resume_flow(browser) -> None:
     ctx.close()
 
 
+def short_turn_flow(browser) -> None:
+    """O-turning/short: short-1 confirms, reads, turns to short-2 automatically, reads to The End."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/short-1", wait_until="networkidle")
+    tap(page, orb(page))
+    asked = wait_state(page, "s.phase === 'asking'")
+    confirm_txt = page.locator("sutradhar-overlay .card h2").text_content() or ""
+    tap(page, card_btn(page, "Read it"))
+    reading1 = wait_state(page, "s.phase === 'reading' && s.playing")
+    turning = wait_state(page, "s.phase === 'turning'", timeout=40)
+    try:
+        page.wait_for_url("**/site/short-2", timeout=15000)
+        moved = True
+    except Exception:
+        moved = False
+    reading2 = moved and wait_state(page, "s.phase === 'reading' && s.playing", timeout=15)
+    ended2 = reading2 and wait_state(page, "s.ended", timeout=40)
+    check("O-turning/short", asked and "Alibag" in confirm_txt and reading1 and turning and moved and reading2 and ended2,
+          f"asked={asked}, reading1={reading1}, turning={turning}, moved={moved}, reading2={reading2}, ended2={ended2}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1151,6 +1173,7 @@ def main() -> int:
         run("breathing-teacher", breathing_teacher_flow, browser)
         run("sleep-sound", sleep_sounds_flow, browser)
         run("bookmark", bookmark_resume_flow, browser)
+        run("short-turn", short_turn_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
