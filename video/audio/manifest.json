@@ -1,0 +1,50 @@
+{
+  "920d7e46c2be714f": {
+    "scene": "opening",
+    "lang": "en",
+    "file": "opening-920d7e46c2be714f.mp3",
+    "source": "draft-local-voice (macOS say; /api/tts returned 503)"
+  },
+  "144c8d820fcefaec": {
+    "scene": "news",
+    "lang": "en",
+    "file": "news-144c8d820fcefaec.mp3",
+    "source": "draft-local-voice (macOS say; /api/tts returned 503)"
+  },
+  "6c7a34eb0f201dae": {
+    "scene": "hindi",
+    "lang": "hi",
+    "file": "hindi-6c7a34eb0f201dae.mp3",
+    "source": "api/tts:gemini (cache=hit)"
+  },
+  "24f8930cd8f3443c": {
+    "scene": "recipe",
+    "lang": "en",
+    "file": "recipe-24f8930cd8f3443c.mp3",
+    "source": "draft-local-voice (macOS say; /api/tts returned 503)"
+  },
+  "14d2adbca4faeb5a": {
+    "scene": "workout",
+    "lang": "en",
+    "file": "workout-14d2adbca4faeb5a.mp3",
+    "source": "draft-local-voice (macOS say; /api/tts returned 503)"
+  },
+  "a0dfbb6434b17ea0": {
+    "scene": "breathing",
+    "lang": "en",
+    "file": "breathing-a0dfbb6434b17ea0.mp3",
+    "source": "draft-local-voice (macOS say; /api/tts returned 503)"
+  },
+  "5018f5be8224c347": {
+    "scene": "looks",
+    "lang": "en",
+    "file": "looks-5018f5be8224c347.mp3",
+    "source": "draft-local-voice (macOS say; /api/tts returned 503)"
+  },
+  "2ec1527a74c72ccf": {
+    "scene": "endcard",
+    "lang": "en",
+    "file": "endcard-2ec1527a74c72ccf.mp3",
+    "source": "draft-local-voice (macOS say; /api/tts returned 503)"
+  }
+}

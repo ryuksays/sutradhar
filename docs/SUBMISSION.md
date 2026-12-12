@@ -1,71 +1,63 @@
-# Sutradhar: submission draft (team RyuksOne)
-
-Status: draft written 12 Dec 2026, 04:30 IST. Numbers marked ⟨…⟩ get filled from the final live run.
+# Sutradhar: prototype brief and build journey (team RyuksOne)
 
 ## One line
-Sutradhar is the narrator for any page. It understands what's on screen, asks "Is this what you want to hear?", and then reads it like a human. It skips the menus, ads and comments, reads only the part you want, and turns the page for you. English, Hindi and Marathi.
+Sutradhar is a voice that reads any web page for you, on the page itself: a small glass orb you tap, it asks what you want, then reads the page's own words aloud while lighting each line, in English, Hindi and Marathi.
 
 ## The problem
-- Listening to the web is still mostly dictation. Screen readers read everything in order: menus, cookie banners, ads, comments. Built-in "listen" modes read the main article, but they can't ask what you want, read one part, or guide you through steps while your hands are busy.
-- People who need listening most are the least served: people with low vision or dyslexia, older readers, readers in Hindi or Marathi, and anyone whose eyes or hands are busy (cooking, commuting, tired at night).
-- Good AI voices cost money (Speechify is about $29 a month) and usually send your pages to a server that keeps them.
+Web audio is still dictation. Screen readers read menus, ads and comments. Built-in listen tools read whole pages without asking what you want, isolating one part, or guiding hands-free tasks.
+- **Shanta, 68, low vision:** long news pages tire her eyes; needs big, calm controls.
+- **Rahul, 34, cooking or working out:** hands busy; needs timers and rep pacing untouched.
+- **Priya, 27, reads Hindi commuting:** wants her language, not translated English.
 
-## What works today (prototype, all live)
-1. **Understands the page once.** Gemini (`gemini-3.5-flash-lite`, with `gemini-3.8-flash` as the second try) picks which numbered parts of the page are the real content, in reading order, and which link is the true next page. It names the sections, and for recipes and how-tos it finds the steps, the timings and what to check. Gemini never rewrites the page: every word read aloud is the page's own. The plan is cached, so the same page is never understood twice.
-2. **Asks before reading.** "This is about X. About 4 minutes. Shall I read it?" Options: read it, a summary (clearly labelled as Gemini's words), only one section, or anything you type ("just the ingredients").
-3. **Reads like a narrator.** Gemini TTS (`gemini-3.8-flash-tts`) part by part. The first part is short so the voice starts fast, and the next parts load while it speaks. Lock-screen controls on phones.
-4. **Turns the page.** It follows the real next-page link, and ignores "next story" or "next article" traps, in English, Hindi and Marathi.
-5. **Cook-along, hands-free.** One step at a time. Voice commands: next, wait, repeat, back, time left, one more minute (English, Hindi, Marathi words). When a step says "3 minutes", a timer starts, and when it ends Sutradhar says: "3 minutes are up. Check: until the onion turns soft and translucent." Those words come from the recipe itself. The screen stays awake.
-6. **Chrome extension.** The toolbar button or a right-click on selected text reads any page in a side panel, and it turns the real tab to the next page. The page is cleaned on the device before it's sent: no form fields, no login forms, no scripts.
-7. **Never silent.** If Gemini is busy or refused, basic mode (fixed rules, no AI) still finds the content: it passed ⟨9 of 10⟩ real websites on its own. If the Gemini voice fails, a Google Chirp 3 HD voice reads. If that fails too, the browser's voice reads. Each change is said on screen in plain words.
-8. **Stores nothing you send.** Pages and text are processed in memory and forgotten. Only our own sample pages' audio is stored. Password fields are never read.
+## What works today (built and live)
+1. **Floating orb.** Quiet until tapped; drags to either edge (saved per site). Long-press opens look, speed, dim, page-turn and hands-free controls.
+2. **Asks first.** Speaks topic, minutes and clutter skipped: Read it, Summary (labelled Gemini's words), One part, Guide mode, or Not now.
+3. **Reads in place.** Lights each line, dims clutter, scrolls ahead, turns multi-page stories, supports lock-screen controls.
+4. **English, Hindi, Marathi.** Reads and accepts Chrome voice commands (next, wait, repeat, back, summary) with echo guard.
+5. **Guided mode from page words.** Cook timers with recipe check cues; workout rep pacer; breathing orb; stretches; sleep wind-down with 15-minute fade-out.
+6. **Two WCAG-checked looks.** Minimal and adaptive Liquid glass; build fails on any contrast miss.
+7. **Chrome extension.** Same orb on desktop sites; strips scripts and password forms on-device. Private pages (WhatsApp Web, mail, banking, sign-in) read only selected text via device voice; nothing sent.
+8. **Never silent.** Smart falls back to basic mode; voice falls back from live Gemini to stored clips, Chirp 3 HD, then device voice, stated aloud.
+
+## How people will use it
+- **Today:** web link in any phone or computer browser (incl. iPhone) for samples or `/read` on any public link or text; unpacked Chrome extension on desktop Chrome/Chromium for any site incl. WhatsApp Web.
+- **Next (roadmap, not built):** Android app over any app (WhatsApp, news, PDFs); iPhone Safari Web Extension + Share-sheet action (iOS blocks floating overlays over other apps); desktop apps.
 
 ## How Gemini is used
-| Job | Model | Why |
-|---|---|---|
-| Understand the page: content parts, next link, sections, steps, topic, language | gemini-3.5-flash-lite → gemini-3.8-flash | Cheap and fast; returns IDs as structured JSON, validated by the server |
-| Summary, "read only this part" | same | Spoken summary in the page's language; picks parts for the listener's request |
-| Voice | gemini-3.8-flash-tts → gemini-3.8-flash-lite-tts | Natural narration in English, Hindi, Marathi |
-| Narrator QA (build time) | gemini-3.8-flash listening to the audio | Transcribes and scores each voice; the transcript is checked word for word against the source |
+- **Page map (`gemini-3.5-flash-lite` -> `gemini-3.8-flash`):** returns verified part IDs, sections, next link and guide timings. Never rewrites words, preventing hallucination.
+- **Summary & one part:** Gemini's words, clearly labelled.
+- **Voice (`gemini-3.8-flash-tts` -> `gemini-3.8-flash-lite-tts`):** natural English, Hindi and Marathi speech.
+- **Live status (13 Dec 2026):** Vertex AI refuses this billing account for eligibility, and AI Studio returns HTTP 402 (zero prepaid credit; Cloud credits do not fund AI Studio). Live link runs basic mode with stored Gemini clips where cached; funding either route enables live Gemini via one setting.
 
-## Architecture (one paragraph)
-A web app and a Chrome extension talk to one server on Cloud Run (Mumbai, asia-south1). The server fetches public pages safely: private addresses and the metadata server are blocked, every redirect is re-checked, and size and time are bounded. It splits each page into numbered parts and asks Gemini on Vertex AI for a reading plan. Vertex is called with the server's own identity, so no API key exists anywhere. There's a daily spend cap, per-user limits, circuit breakers, a one-switch "offline" kill mode, and a budget alert. Every push runs 117 tests, deploys only if they pass, runs live checks and the real-page evals, and writes the reports back to the repo.
+## Architecture
+One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves sample sites, `/read`, and one Shadow DOM overlay shared with the extension. Fetches block private IPs and metadata, re-check redirects, and bound size/time. Plans and sample audio cache cleanly; pasted text is never stored. Daily caps, rate limits, breakers and an offline switch guard costs.
 
-## Results
-- Unit tests: 117 passing.
-- Built-in sample pages (9 kinds: news, Hindi article, Marathi essay, 3-page story, recipe, Q&A forum, encyclopedia): smart and basic mode both keep all the main content, read no clutter, and find the right next page.
-- Real websites: ⟨9 of 10⟩ in basic mode alone; smart mode ⟨…⟩. Sites: English, Hindi and Marathi Wikipedia, Python docs (next page), a Project Gutenberg story, a Wikibooks recipe, a Hindi story site, a long essay, GOV.UK, Hacker News.
-- Narrator QA: English narrator scored 9.7/10 (fidelity 1.0) ⟨Hindi, Marathi: …⟩.
+## Results (CI and `qa-reports`)
+- **Push gates:** 147 server tests, 100 Chrome overlay checks (6 widths, 12 samples, guided modes, accessibility, both looks), 8 extension checks.
+- **Real-page evals:** 10/10 real sites passed in basic mode (EN/HI/MR Wikipedia, Python docs, Gutenberg, Wikibooks, Hindi story, essay, GOV.UK, HN).
+- **Narrator QA (run 1, EN):** Kore scored 9.68/10 (1.0 fidelity) before Vertex blocks stopped remaining candidates.
 
 ## Build journey: what we learned
-1. **Check the models first.** The Gemini 2.5 TTS previews shut down on 18 Dec 2026, during judging. Building on them would have broken the demo. We use the 3.8 TTS models.
-2. **Never let the AI rewrite the page.** Gemini returns IDs; the server reads the page's own words. No hallucinated narration, tiny outputs, fast and cheap. Every ID and every "check" phrase is verified against the page.
-3. **The fallback must be good on its own.** Basic mode passed ⟨9/10⟩ real sites, so a Gemini outage costs quality, not function.
-4. **Cloud eligibility is a real-world failure mode.** Vertex refused Gemini calls on a new billing account ("eligible paid billing account"), intermittently. We built a retry, a second Google voice, circuit breakers, and honest on-screen messages. ⟨Fixed by: …⟩
-5. **Automate the checks, not the judgement.** Every push tests, deploys and checks live. Gemini listens to its own voice for QA, and a human approves the final voice.
-6. **Small guards catch real traps:** "Next article" links, "[edit]" links, References sections, recipe "Procedure" headings, and Hacker News threads where the comments are the content.
+1. **Check deprecations first.** Gemini 2.5 TTS shuts down 18 Dec 2026 during judging; we chose 3.8 TTS.
+2. **Rebuild around the orb.** Early feedback found a reader site amateur; one Shadow DOM orb from `design/tokens.json` unified demo and extension.
+3. **Never rewrite pages.** Verified IDs prevent hallucination and keep outputs tiny.
+4. **Make fallbacks real.** Basic mode passing 10/10 real sites turns outages into graceful fallback.
+5. **Guard edge cases.** Finger-tap tests, sign-in detection and SSRF checks caught real bugs.
 
-## What's next (roadmap, not built)
-Android floating button that reads over any app; Gemini Live for natural conversation; on-device models (Gemma) so pages never leave the phone; a different voice for each character in stories and comics; reading text in images and PDFs; more Indian languages.
+## Roadmap (not built)
+Android floating orb over any app (WhatsApp); iPhone Safari extension + Share sheet; desktop apps; Gemini Live; on-device Gemma; character voices; OCR; more Indian languages.
 
----
+## Links
+- Live: https://sutradhar-r4hz5pd4ra-el.a.run.app (`/about`, `/read`)
+- GitHub: https://github.com/ryuksays/sutradhar
+- Demo video (YouTube Unlisted): ⟨TBD: upload submission/sutradhar-demo.mp4⟩
 
-## Demo video: script (target 1:45)
-Rule: everything shown is real. Roadmap moments carry an on-screen "Coming next" label.
-
-| Time | Screen | Voice-over (or Sutradhar's own voice) |
-|---|---|---|
-| 0:00–0:08 | Cluttered news page: ads, cookie banner, comments | "Reading the web aloud is still dictation. It reads everything: menus, ads, comments." |
-| 0:08–0:22 | Sutradhar home → tap the story sample → "Shall I read it?" card speaks | "Sutradhar understands the page first and asks: is this what you want to hear?" |
-| 0:22–0:38 | Reading, highlight moving; skips the sidebar; page 1 → page 2 on its own | "It reads only the story, in a natural voice, and turns the page for you." |
-| 0:38–0:52 | Hindi article, then Marathi essay, playing | "In Hindi and Marathi too." |
-| 0:52–1:15 | Recipe → Cook along → "next" said aloud → timer → "3 minutes are up, check: until the onion turns soft" | "Hands busy? Say next, wait, or repeat. It keeps time, and tells you what to check, in the recipe's own words." |
-| 1:15–1:25 | Summary button; "just the ingredients" box | "Want only a summary, or just one part? Ask." |
-| 1:25–1:35 | Chrome extension on a real site (e.g. Python docs), side panel, next page | "On any website, with the Chrome extension." |
-| 1:35–1:45 | "Coming next" card: floating button over apps, live conversation, on-device | "Next: a floating narrator on your phone, on-device, for every app. Sutradhar: the narrator you'd know with your eyes closed." |
-
-## Recording plan
-1. Phone part: Chrome on the S23 at the live link; Android screen recorder with media sound on.
-2. Desktop part: Mac, Cmd+Shift+5, record the selected portion, with the extension loaded unpacked.
-3. Voice-over: either your own voice (QuickTime audio) or Sutradhar reading the script lines (we can generate them).
-4. Edit: trim and join (iMovie or CapCut), captions on, 1080p, under 2 minutes. Upload to YouTube as Unlisted and check it opens logged out.
+## Demo video script (1:43 cut)
+1. **0:00 Moments:** "Tired eyes at night, flour on your hands, or a crowded train in your own language. I'm Sutradhar. I read the page for you."
+2. **0:13 News (`news-en`):** Tap orb -> asks -> Read it; lights each line, skips clutter.
+3. **0:28 Hindi (`article-hi`):** Stored Gemini Hindi clip reads lit line. Caption: "हिन्दी और मराठी में भी। · Hindi and Marathi too."
+4. **0:41 Recipe (`recipe-en`):** "Hands busy? Say next, wait or repeat. I keep time and tell you what to check, in the recipe's own words."
+5. **0:54 Workout (`workout-en`):** "Working out? I pace every rep. Say slower or widen the gap. I remember your pace."
+6. **1:09 Breathing (`breathing-en`):** "Breathing and sleep get a calmer voice, a breathing orb, and a sleep timer."
+7. **1:22 Look switch:** "Minimal or liquid glass. Always readable."
+8. **1:31 End card:** "Gemini finds what matters. I read the page's own words. Try me below." Live link, GitHub, Built with Google Gemini, `<live link>/help`.
