@@ -100,3 +100,8 @@ If a team bio is shown: Mohanish Ingole, 10+ years in paid media. Never call his
   a teaching mode.
 - Limits: the Chrome extension cannot run on Chrome for Android (no extensions there); on phones the web link and the future
   app are the routes.
+- Gemini status, 13 Dec 02:10 IST (probe: .github/workflows/gemini_probe.yml, run 49022253627): the stored Gemini API key
+  is valid and lists the models we use, but every call returns HTTP 402 "Your prepayment credits are depleted": the Gemini API
+  on this project bills from AI Studio prepaid credit, which is zero; the hackathon's $100 Google Cloud credits do not fund it.
+  Vertex AI refuses for billing eligibility. So today's bottleneck is billing access to Gemini, not the code: the same server
+  switches to smart mode and the live storyteller voice the moment either route is funded (one setting, no code change).
