@@ -358,12 +358,40 @@ function markSentence(forceScroll) {
   const rect = range.getBoundingClientRect();
   if (!rect || (!rect.width && !rect.height)) return;
   const vh = window.innerHeight;
-  const barTop = bar.getBoundingClientRect().top || vh;
-  const top = vh * 0.16, bottom = Math.min(vh * 0.62, barTop - 24);
-  if (forceScroll || rect.top < top || rect.bottom > bottom) {
-    lastScrollAt = Date.now();
-    window.scrollBy({ top: rect.top - vh * 0.28, behavior: MOTION_OK() ? "smooth" : "auto" });
+  const top = vh * 0.16, bottom = Math.min(vh * 0.62, dockTop() - 24);
+  let need = forceScroll || rect.top < top || rect.bottom > bottom;
+  if (!need) {
+    // Look one sentence ahead: if it would start under the pill, move now, so no line is ever lit out of sight.
+    const nx = nextRect();
+    if (nx && nx.bottom > bottom && nx.top - rect.top < vh * 0.5) need = true;
   }
+  if (need) {
+    lastScrollAt = Date.now();
+    window.scrollBy({ top: rect.top - vh * 0.22, behavior: MOTION_OK() ? "smooth" : "auto" });
+  }
+}
+
+/** The top of whatever Sutradhar shows at the bottom of the screen (pill, notice, back chip). */
+function dockTop() {
+  let t = window.innerHeight;
+  for (const el of [bar, toastEl, backChip]) {
+    if (el.hidden) continue;
+    const r = el.getBoundingClientRect();
+    if (r.height) t = Math.min(t, r.top);
+  }
+  return t;
+}
+
+/** Where the next sentence to be lit sits on screen (same paragraph, or the next block's first). */
+function nextRect() {
+  const b = S.plan && S.plan.blocks[S.idx];
+  if (!b) return null;
+  let s = b.sents[Math.max(0, S.sent) + 1];
+  if (!s) { const nb = S.plan.blocks[S.idx + 1]; s = nb && nb.sents[0]; }
+  const el = s && findAnchor(s.anchor);
+  if (!el) return null;
+  const r = rangeFor(el, s.text).getBoundingClientRect();
+  return r && (r.width || r.height) ? r : null;
 }
 
 function userScrolled() {
@@ -597,7 +625,7 @@ async function understand(opts = {}) {
   }
   if (g !== S.gen) return;
   const plan = buildPlan(result);
-  if (MODE === "reader" && window.SutradharReader) window.SutradharReader.render(plan);
+  if (plan.blocks.length && MODE === "reader" && window.SutradharReader) window.SutradharReader.render(plan);
   if (!plan.blocks.length) {
     S.phase = "rest";
     showProblem("Nothing to read here", "This page seems to be mostly pictures, video or a login form. Try a page with an article or a story.", [{ label: "OK", fn: closeProblem }]);
@@ -740,6 +768,7 @@ async function askPart(ask) {
   }
   const plan = buildPlan(res);
   plan.next = null;
+  if (MODE === "reader" && window.SutradharReader && window.SutradharReader.remap) window.SutradharReader.remap(plan);
   S.full = S.full || S.plan; S.plan = plan; S.focus = res.focus; dropClips();
   startReading(0);
 }

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read your own link or text · Sutradhar</title>
+<meta name="description" content="Paste a link or text. Sutradhar keeps the real content, asks before reading, and reads it to you in English, Hindi or Marathi.">
+<meta name="theme-color" content="#14171C">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/overlay/pages.css">
+</head>
+<body class="plain">
+<header class="plain-top">
+  <a class="brand" href="/about"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg>Sutradhar</a>
+  <a href="/site/news-en">Sample sites</a>
+  <a href="/about">About</a>
+</header>
+<main class="plain-main">
+  <section id="ask">
+    <h1>Read your own link or text</h1>
+    <p class="lead">Paste a link to a public article or story, or paste the text itself. Sutradhar keeps the real content, tells you what it's about, and reads it here, lighting each sentence as it goes.</p>
+    <form id="f-link" class="card-plain" novalidate>
+      <label for="url">Web address</label>
+      <input id="url" name="url" type="url" inputmode="url" autocomplete="url" maxlength="2048" placeholder="https://example.com/a-story" aria-describedby="url-help url-error">
+      <p id="url-help" class="note">Public pages only. Pages behind a login can't be fetched here; the Chrome extension reads those in your own browser.</p>
+      <p id="url-error" class="error" role="alert" hidden></p>
+      <div class="row-plain"><button class="btn-plain primary" type="submit">Read this link</button></div>
+    </form>
+    <form id="f-text" class="card-plain" novalidate>
+      <label for="text">Or paste text</label>
+      <textarea id="text" name="text" maxlength="60000" aria-describedby="text-count text-error" lang=""></textarea>
+      <p id="text-error" class="error" role="alert" hidden></p>
+      <div class="row-plain"><button class="btn-plain primary" type="submit">Read this text</button><span id="text-count" class="counter">0 / 60,000</span></div>
+    </form>
+    <p class="note">Nothing you send is stored. Pages and text are read in memory for your request and then forgotten.</p>
+  </section>
+  <article id="sutradhar-reader" hidden></article>
+  <p id="again-row" class="row-plain" hidden><button id="again" class="btn-plain" type="button">Read something else</button></p>
+</main>
+<script src="/overlay/read.js" defer></script>
+<script src="/overlay/sutradhar.js" data-mode="reader" defer></script>
+</body>
+</html>

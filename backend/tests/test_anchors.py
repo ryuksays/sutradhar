@@ -79,3 +79,28 @@ def test_microphone_allowed_on_our_pages_only(make_client):
     r = client.get("/site/recipe-en")
     assert "microphone=(self)" in r.headers["permissions-policy"]
     assert "script-src 'self'" in r.headers["content-security-policy"]
+
+
+def test_root_lands_on_a_sample_site_and_old_links_work(make_client):
+    client, _ = make_client()
+    assert client.get("/", follow_redirects=False).headers["location"] == "/site/news-en"
+    assert client.get("/?sample=recipe-en", follow_redirects=False).headers["location"] == "/site/recipe-en"
+    assert client.get("/?sample=../../etc", follow_redirects=False).headers["location"] == "/site/news-en"
+    assert "Read your own link" in client.get("/read").text
+    assert "The narrator for any page" in client.get("/about").text
+
+
+def test_pages_are_compressed_but_audio_is_not(make_client):
+    client, _ = make_client()
+    js = client.get("/overlay/sutradhar.js", headers={"Accept-Encoding": "gzip"})
+    assert js.headers.get("content-encoding") == "gzip"
+    page = client.post("/api/map", json={"source": "sample", "sample": "news-en"}).json()
+    audio = client.post("/api/tts", json={"text": page["blocks"][0]["speak"], "lang": "en"}, headers={"Accept-Encoding": "gzip"})
+    assert audio.status_code == 200 and "content-encoding" not in audio.headers
+
+
+def test_site_skins_keep_the_anchors(make_client):
+    client, _ = make_client()
+    html = client.get("/site/news-en").text
+    assert 'data-site="news"' in html and "/samples/skins.css" in html
+    assert 'data-site="story"' in client.get("/site/story-2").text

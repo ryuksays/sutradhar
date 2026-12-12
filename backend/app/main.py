@@ -16,7 +16,8 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -39,6 +40,8 @@ MAX_BODY_BYTES = 2_200_000
 _SAMPLE_NAME = re.compile(r"^[a-z0-9][a-z0-9\-]{0,40}$")
 _LOCAL_HREF = re.compile(r'href="([a-z0-9][a-z0-9\-]{0,40})\.html"')
 OVERLAY_JS = WEB_DIR / "overlay" / "sutradhar.js"
+SKINS = {"news-en": "news", "story": "story", "recipe-en": "recipe", "article-hi": "hindi", "article-mr": "marathi",
+         "forum-en": "forum", "reference-en": "wiki"}
 
 
 class JsonFormatter(logging.Formatter):
@@ -138,7 +141,9 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
     def demo_page(name: str) -> str:
         """A sample site as a visitor sees it: links between our samples stay on /site, unknown
         sample links go nowhere, and the Sutradhar overlay script is added at the end of the body."""
-        html = tagged[name].replace('href="sample.css"', 'href="/samples/sample.css"')
+        skin = SKINS.get(name.split("-")[0] if name.startswith("story-") else name, "")
+        html = tagged[name].replace('href="sample.css"', 'href="/samples/sample.css"><link rel="stylesheet" href="/samples/skins.css"', 1)
+        html = html.replace("<body", f'<body data-site="{skin}"', 1) if skin else html
         html = _LOCAL_HREF.sub(lambda m: f'href="/site/{m.group(1)}"' if m.group(1) in samples else 'href="#"', html)
         tag = (f'<script src="/overlay/sutradhar.js?v={overlay_v}" data-mode="demo" '
                f'data-sample="{name}" defer></script>')
@@ -450,6 +455,20 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             await cache.put(akey if model.startswith("gemini") else ckey, audio, ctype)
         return Response(audio, media_type=ctype, headers={"X-Sutradhar-Model": model, "X-Sutradhar-Cache": "miss"})
 
+    @app.get("/")
+    async def root(sample: str | None = None):
+        """The judges' link lands on a sample site with the orb on it. Old ?sample= links still work."""
+        name = sample if sample in tagged else "news-en"
+        return RedirectResponse(f"/site/{name}", status_code=302)
+
+    @app.get("/about")
+    async def about():
+        return FileResponse(WEB_DIR / "about.html", media_type="text/html")
+
+    @app.get("/read")
+    async def read_page():
+        return FileResponse(WEB_DIR / "read.html", media_type="text/html")
+
     @app.get("/site/{name}")
     async def site(name: str):
         if name not in tagged:
@@ -460,11 +479,27 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
     async def site_root():
         return RedirectResponse("/site/news-en", status_code=302)
 
+    app.add_middleware(TextGZip)
     if SAMPLES_DIR.is_dir():
         app.mount("/samples", StaticFiles(directory=SAMPLES_DIR), name="samples")
     if WEB_DIR.is_dir() and any(WEB_DIR.iterdir()):
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
     return app
+
+
+class TextGZip:
+    """Compress pages, scripts, styles and JSON (the overlay script shrinks about 4x). Audio is already
+    compressed (MP3), so /api/tts passes through untouched and costs no CPU."""
+
+    def __init__(self, app):
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=1024, compresslevel=6)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not scope.get("path", "").startswith("/api/tts"):
+            await self.gzip(scope, receive, send)
+        else:
+            await self.app(scope, receive, send)
 
 
 NOT_FOUND_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">

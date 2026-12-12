@@ -113,6 +113,22 @@ LINE = """() => {
 }"""
 
 
+SITES = ["news-en", "story-1", "story-2", "story-3", "recipe-en", "article-hi", "article-mr", "forum-en", "reference-en"]
+
+
+def sites_fit(browser, view: str) -> None:
+    """Every sample site fits the screen (no sideways scroll) and the orb is the top thing where it sits."""
+    ctx, page = new_page(browser, view)
+    for name in SITES:
+        page.goto(BASE + f"/site/{name}", wait_until="networkidle")
+        r = page.evaluate("""() => { const sw = document.documentElement.scrollWidth, vw = innerWidth;
+            const host = document.querySelector('sutradhar-overlay'); const btn = host.shadowRoot.querySelector('.orb-btn');
+            const b = btn.getBoundingClientRect(); const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+            return { sw, vw, onTop: hit === host }; }""")
+        check(f"O-fit/{view}/{name}", r["sw"] <= r["vw"] + 1 and r["onTop"], f"page width {r['sw']} vs screen {r['vw']}; orb on top: {r['onTop']}")
+    ctx.close()
+
+
 def core_flow(browser, view: str) -> None:
     ctx, page = new_page(browser, view)
     page.goto(BASE + "/site/news-en", wait_until="networkidle")
@@ -377,6 +393,7 @@ def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
         for view in VIEWS:
+            sites_fit(browser, view)
             core_flow(browser, view)
             turning_flow(browser, view)
             cook_flow(browser, view, "ok")
