@@ -113,3 +113,10 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   Housekeeping to propose after submission (nothing deleted yet): keep video/clips and video/audio out of git (regenerable);
   remove the probe workflow once Gemini is funded; delete branches night/product and submission-pack after merge; on his
   Mac ~/Library/Caches/ms-playwright and the repo .venv are fine to keep for re-renders, remove after the video is final.
+- 13 Dec 04:50 IST (Claude): PRs #1 and #2 merged by Mohanish (73a751d, 1f5dd3e) and deployed (test, 132 orb checks,
+  8 extension checks, deploy all green). Live smoke now states "GEMINI: UNAVAILABLE" and checks basic mode, which must be
+  right on every page (a smart/basic mix still fails). Found and fixed: the meta filter had changed the news byline, so the
+  landing page's first part lost its stored Gemini clip; bylines are now kept word-for-word (only forum meta is dropped).
+  Open for the 3 PM chat: (1) finds-led video direction and re-render (golden examples + Design finds in the tracker);
+  (2) re-capture video scenes after the merged features (guide sheet, lock screen, breathing count); (3) YouTube upload
+  (Unlisted) and submission/CHECKLIST.md walkthrough; (4) real-phone walkthrough on the S23; (5) housekeeping list above.
