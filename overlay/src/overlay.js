@@ -2475,19 +2475,19 @@ function mountStrip() {
   stripHost = document.createElement("sutradhar-strip");
   const root = stripHost.attachShadow({ mode: "open" });
   adoptStyles(root, SD_CSS);
-  const current = SAMPLE.startsWith("story-") ? "story-1" : SAMPLE;
+  const current = MODE === "reader" ? "read" : (SAMPLE.startsWith("story-") ? "story-1" : SAMPLE);
   const links = SITES.map(([id, label]) => h("a", { href: `/site/${id}`, "aria-current": id === current ? "page" : null, lang: /[^\x00-\x7F]/.test(label) ? (id.endsWith("-hi") ? "hi" : "mr") : null }, label));
   const select = h("select", { class: "field", "aria-label": "Choose a sample site", onchange: (e) => location.assign(e.target.value) },
-    ...SITES.map(([id, label]) => h("option", { value: id === "read" ? "/read" : `/site/${id}`, selected: id === current || null }, label)),
-    h("option", { value: "/read" }, "Your own link or text"), h("option", { value: "/about" }, "About Sutradhar"),
+    ...SITES.map(([id, label]) => h("option", { value: `/site/${id}`, selected: id === current || null }, label)),
+    h("option", { value: "/read", selected: current === "read" || null }, "Your own link or text"), h("option", { value: "/about" }, "About Sutradhar"),
     h("option", { value: "/help" }, "Help us build it"));
   const lookSwitch = h("div", { class: "look-switch", role: "group", "aria-label": "Look of the orb" },
     h("button", { type: "button", "data-look": "minimal", "aria-pressed": "true", onclick: () => setLook("minimal") }, "Minimal"),
     h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"));
   const strip = h("nav", { class: "strip glass strong", "aria-label": "Sutradhar demo" },
     h("a", { class: "brand", href: "/about", html: BEAD() }, h("span", null, "Sutradhar")),
-    h("span", { class: "where" }, "A sample site. Tap the orb to hear it."),
-    h("div", { class: "sites" }, ...links, h("a", { href: "/read" }, "Your link"), h("a", { href: "/about" }, "About"),
+    h("span", { class: "where" }, MODE === "reader" ? "Read your own link or text, or pick a sample site." : "A sample site. Tap the orb to hear it."),
+    h("div", { class: "sites" }, ...links, h("a", { href: "/read", "aria-current": current === "read" ? "page" : null }, "Your link"), h("a", { href: "/about" }, "About"),
       h("a", { href: "/help" }, "Help us build it")),
     select, lookSwitch);
   stripEl = strip;
@@ -2515,7 +2515,7 @@ async function mount() {
   S.keepLocked = prefs.keepLocked !== false; S.seenMoreHint = !!prefs.seenMoreHint;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
-  if (MODE === "demo") mountStrip();
+  if (MODE === "demo" || MODE === "reader") mountStrip();
   document.documentElement.append(hostEl);
   bind();
   const cont = session.get(KEY_CONTINUE);

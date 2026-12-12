@@ -961,6 +961,33 @@ def instant_summary_flow(browser) -> None:
     ctx.close()
 
 
+def read_page_flow(browser) -> None:
+    """O-read: /read has the same demo strip navigation, local-only draft persistence, Clear button, and reads pasted text."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/read", wait_until="networkidle")
+    has_strip = page.evaluate("""() => {
+        const host = document.querySelector('sutradhar-strip');
+        if (!host || !host.shadowRoot) return false;
+        const r = host.shadowRoot;
+        return !!r.querySelector('a[href="/site/news-en"]') && !!r.querySelector('a[href="/help"]') && !!r.querySelector('a[href="/read"][aria-current="page"]');
+    }""")
+    has_note = "Kept on this device only. Our server reads it and keeps nothing." in (page.text_content("body") or "")
+    draft = "A private paragraph saved only on this device so Sutradhar can read it aloud when I return."
+    page.fill("#text", draft)
+    page.reload(wait_until="networkidle")
+    kept = page.input_value("#text") == draft
+    page.click("#clear-text")
+    cleared_now = page.input_value("#text") == ""
+    page.reload(wait_until="networkidle")
+    cleared_after = page.input_value("#text") == "" and page.evaluate("() => localStorage.getItem('sutradhar:v1:draft')") is None
+    page.fill("#text", draft)
+    page.click("#f-text button[type='submit']")
+    asked = wait_state(page, "s.phase === 'asking'")
+    check("O-read", has_strip and has_note and kept and cleared_now and cleared_after and asked,
+          f"strip={has_strip}, note={has_note}, draft_kept={kept}, cleared={cleared_now and cleared_after}, asked={asked}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -979,6 +1006,7 @@ def main() -> int:
         run("guide-sheet", guide_sheet_flow, browser)
         run("speed", speed_per_mode_flow, browser)
         run("summary-instant", instant_summary_flow, browser)
+        run("read", read_page_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

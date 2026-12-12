@@ -5,7 +5,29 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const MAX_TEXT = 60000;
+  const DRAFT_KEY = "sutradhar:v1:draft";
   let request = null;
+
+  function syncDraftUi() {
+    const val = $("text").value;
+    $("text-count").textContent = `${val.length.toLocaleString()} / ${MAX_TEXT.toLocaleString()}`;
+    const clr = $("clear-text");
+    if (clr) clr.disabled = !val.length;
+  }
+  function saveDraft(val) {
+    try {
+      const clipped = (val || "").slice(0, MAX_TEXT);
+      if (clipped) localStorage.setItem(DRAFT_KEY, clipped);
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch (_) { /* private mode or storage full: draft stays in the textarea */ }
+  }
+  function loadDraft() {
+    try {
+      const saved = localStorage.getItem(DRAFT_KEY);
+      if (saved) $("text").value = saved.slice(0, MAX_TEXT);
+    } catch (_) { /* private mode */ }
+    syncDraftUi();
+  }
 
   function showError(id, text) { const el = $(id); el.textContent = text || ""; el.hidden = !text; }
 
@@ -69,8 +91,19 @@
     start({ source: "url", url });
   });
   $("text").addEventListener("input", () => {
-    $("text-count").textContent = `${$("text").value.length.toLocaleString()} / ${MAX_TEXT.toLocaleString()}`;
+    saveDraft($("text").value);
+    syncDraftUi();
   });
+  if ($("clear-text")) {
+    $("clear-text").addEventListener("click", () => {
+      $("text").value = "";
+      saveDraft("");
+      showError("text-error", "");
+      syncDraftUi();
+      $("text").focus();
+    });
+  }
+  loadDraft();
   $("f-text").addEventListener("submit", (e) => {
     e.preventDefault();
     const text = $("text").value.trim();
