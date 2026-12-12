@@ -50,6 +50,13 @@ If a gate fails, fix the cause (name it: source, pathway, sink), never loosen a 
 ## Work list, in priority order (P1 first; do not start P2 until every P1 is pushed green)
 
 ### P1: trust and control (must ship)
+0. "Help us build it" page. New page /help (linked from the demo strip, /about and the end of every reading): what
+   Sutradhar is for, what is built vs next (from docs/FACTS.md), and a short form: "What should Sutradhar do next?" (up to
+   1,500 characters, optional name, no email asked). POST /api/suggest validates, rate-limits per IP (reuse the limiter),
+   caps 200 a day, and stores each suggestion as one JSON object in the configured cache bucket under suggestions/YYYY-MM-DD/
+   (if no bucket is configured, write it as one structured log line with event "suggestion"). Never shows other people's
+   suggestions. Thank-you state, error state (what happened, why, what next), offline state. Backend tests for valid, too
+   long, empty, rate limit and cap. Allowed files for this item: backend/app/main.py, backend/tests/, web/help.html.
 1. One voice at a time. Story pages (story-1) and Hindi pages start with two overlapping voices. Make one Speaker own all
    output: before anything starts, stop every other source (audio element pause and reset, speechSynthesis.cancel()); every
    async result carries a generation number and is dropped if stale. Check O-onevoice: instrument play() and speak() in the
@@ -112,9 +119,12 @@ If a gate fails, fix the cause (name it: source, pathway, sink), never loosen a 
     bylines except the author, reads headlines first). Defaults unchanged.
 Not tonight (write them as roadmap lines in docs/FEATURE_MAP.md): soft sounds under stories, a teaching mode.
 
-## If Mohanish gives you a block that says KEY STORED OK
-Set `GEMINI_SECRET=<value from the block>` in deploy/gcp.env and `SUTRADHAR_BACKEND=apikey` in deploy/service.env, in a
-separate commit titled "Switch the server to the Gemini key" on your branch. Never print or ask for the key itself.
+## Already done by Claude (do not redo)
+The server was switched to the Gemini key at 01:55 IST (deploy/gcp.env, deploy/service.env). Never touch deploy/.
+
+## Change safety (every item)
+Each change adds or updates its row in docs/BREAKING_POINTS.md (what it touches, what could break, the check that proves it
+did not). A feature that cannot be proven safe tonight ships switched off behind a setting, default unchanged.
 
 ## When you finish or stop
 1. Update docs/HANDOVER.md section 8 with one entry: what changed, gates passed, what is left, learnings (at most 3).

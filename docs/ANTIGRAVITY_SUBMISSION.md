@@ -2,9 +2,8 @@
 
 ## Update, 13 Dec 2026 02:00 IST (overrides anything below that disagrees)
 - Run tonight, alone: Mohanish is asleep and Claude may be out of usage. Finish by 08:30 IST.
-- Work in a separate git worktree so the product agent (docs/ag/NIGHT_PRODUCT.md, branch night/product) is never disturbed:
-  from the main clone run `git fetch origin && git worktree add ../Code-submission -b submission-pack origin/main`, then work
-  only in ../Code-submission.
+- Work only in ~/Projects/Sutradhar/Code-submission (a git worktree already on branch submission-pack), so the product agent
+  (docs/ag/NIGHT_PRODUCT.md, branch night/product, in ~/Projects/Sutradhar/Code) is never disturbed.
 - Rule 6 replaced: these installs are pre-approved (anything else: skip that item and list it in your report): a venv with
   `pip install playwright` and `python -m playwright install chromium`; ffmpeg with `brew install ffmpeg`; Noto Sans and Noto
   Sans Devanagari from Google Fonts into video/fonts/ (OFL licence; record it in submission/ASSETS.md).
@@ -24,6 +23,27 @@
   app over any app, iPhone, desktop). The brief gets a short "How people will use it" section with the same picture in words.
 - Video: make the draft tonight with the current live site. Scenes that depend on product fixes being merged (lock screen,
   guide sheet, breathing count) are captured again after Mohanish merges night/product; keep `capture --force` per scene.
+- Hackathon requirements (Hack2skill email, 11 Dec): (1) prototype brief and build journey: what it does and how it
+  developed as we built and tested it; (2) three links reviewers must be able to open: working prototype, public GitHub repo,
+  1-2 minute demo video; (3) the final deck uploaded as a PDF. Make submission/CHECKLIST.md mapping each requirement to our
+  file or link. The video goes on YouTube as Unlisted (Mohanish uploads it in the morning; give him the title, description
+  and the exact steps).
+- Above and beyond, with obsessive detail: the deck and the video must look like a funded product launch, not a student
+  project, and still show exactly what the judges asked for.
+- Video becomes a polished demo with a marketing feel (still 1:30 to 2:00): open on a real moment (Shanta squinting at a news
+  page at night; Rahul with flour on his hands; Priya on a crowded train), Sutradhar speaks to them, the product solves it on
+  screen, short spoken lines, smooth transitions, captions, a calm original music bed made by script (no copyrighted music;
+  ffmpeg or a synthesised pad; keep it 20 dB under the voice) or no music. Use the people's moments as on-screen text and
+  narration, not actors. End card: the live link, the GitHub link, "Built with Google Gemini", and "Questions or ideas? Tell
+  us what to build next: <live link>/help". Scenes and lines in this file are the base; improve the flow, keep every claim
+  true.
+- Deck adds (the judges will look for these): who it is for (target audience with the size of each group, sourced, with
+  the source on the slide footnote; if no source, say "estimate" and show the arithmetic); why they would use it instead of
+  Chrome Listen, Speechify or a screen reader (one honest comparison); how it makes money, marked "Plan, to be tested":
+  free core (web link and extension, browser and stored voices), Plus for individuals (the storyteller voice everywhere,
+  saved routines and bookmarks across devices, offline voices later), and Sites: publishers and government or education
+  portals embed the orb as an accessibility and engagement layer, priced per site; cost per page from FACTS.md. Keep the
+  deck at 8 to 10 main slides plus the 2 Q&A appendix slides.
 - When done, write the reply below and also commit it as submission/MORNING_REPORT.md.
 
 You are building the hackathon submission pack for Sutradhar (Hack2skill "Build with Google Gemini"; submit by 9 PM IST,
