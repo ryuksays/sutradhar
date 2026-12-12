@@ -90,3 +90,12 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   sign-in boxes); private now means a sign-in page (password box and little text). (3) A blind text replace renamed an old
   helper into a second definition that silently overrode the new one; after scripted edits, check for duplicate definitions.
 
+- 13 Dec 04:45 IST (Claude): Gemini key stored and wired, but every call returns 402 (AI Studio prepay empty; no spend by his
+  call); see docs/FACTS.md. Done on main: forum meta filter, /help + /api/suggest, branded plain pages, per-address limits on
+  the real client address, unsized uploads refused, PR gate (.github/workflows/pr-check.yml), docs/PRODUCT_REVIEW.md.
+  Antigravity: night/product (items 0-16) = PR #1, submission-pack = PR #2; both green on pr-check (132/132 orb, 8/8
+  extension). Merge was blocked for Claude by auto mode: Mohanish merges #1 then #2 in the GitHub app. Tracker:
+  round-20261213-sutradhar-night, 3 learnings, project "stealth" updated.
+  Housekeeping to propose after submission (nothing deleted yet): keep video/clips and video/audio out of git (regenerable);
+  remove the probe workflow once Gemini is funded; delete branches night/product and submission-pack after merge; on his
+  Mac ~/Library/Caches/ms-playwright and the repo .venv are fine to keep for re-renders, remove after the video is final.
