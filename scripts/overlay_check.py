@@ -641,6 +641,86 @@ def one_voice_flow(browser) -> None:
         ctx.close()
 
 
+def lock_and_outside_tap_flow(browser) -> None:
+    """O-lock: Media Session handlers, outside tap stops following (never pauses), lock setting on/off, browser lock toast."""
+    ctx, page = new_page(browser, "phone")
+    ctx.add_init_script("""(() => {
+        window.__sdMediaHandlers = [];
+        if ('mediaSession' in navigator) {
+            const orig = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+            navigator.mediaSession.setActionHandler = function(a, fn) {
+                if (fn) window.__sdMediaHandlers.push(a);
+                return orig(a, fn);
+            };
+        }
+    })();""")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    handlers = set(page.evaluate("() => window.__sdMediaHandlers"))
+    need = {"play", "pause", "previoustrack", "nexttrack", "stop"}
+    check("O-lock/media-session", need <= handlers, f"registered handlers: {sorted(handlers)}")
+
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    page.wait_for_timeout(400)
+
+    # Tap outside the pill on the article: keeps playing, stops following, shows Back to the line
+    page.mouse.click(50, 220)
+    page.wait_for_timeout(200)
+    st = page.evaluate(STATE)
+    back_vis = page.locator("sutradhar-overlay .back-chip").is_visible()
+    tap(page, page.locator("sutradhar-overlay .back-chip"))
+    page.wait_for_timeout(150)
+    st2 = page.evaluate(STATE)
+    check("O-lock/outside-tap", st["playing"] and not st["follow"] and back_vis and st2["follow"],
+          f"playing={st['playing']}, follow after tap={st['follow']}, chip={back_vis}, after chip={st2['follow']}")
+
+    # Simulated screen lock (visibilitychange -> hidden) with setting ON (default): keeps playing
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(200)
+    kept_playing = page.evaluate(STATE)["playing"]
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+
+    # Toggle "Keep reading when the screen locks" OFF in the menu -> hidden now pauses
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Keep reading when the screen locks"))
+    page.keyboard.press("Escape")
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(200)
+    paused_when_off = not page.evaluate(STATE)["playing"]
+    check("O-lock/visibility", kept_playing and paused_when_off,
+          f"kept playing when ON={kept_playing}, paused when OFF={paused_when_off}")
+    ctx.close()
+
+    # Device voice + lock shows the one-time notice
+    ctx, page = new_page(browser, "phone")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    page.route("**/api/tts", lambda r: r.fulfill(status=503, content_type="application/json",
+               body=json.dumps({"error": {"code": "TTS_UNAVAILABLE", "message": "Voice down.", "retryable": True}})))
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing && s.voice === 'browser'")
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(200)
+    toast = page.evaluate(STATE)["toast"] or ""
+    check("O-lock/browser-toast", "phone's own voice stops when the screen locks" in toast, f"toast: {toast[:90]}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -653,6 +733,7 @@ def main() -> int:
             run(f"guide/{view}", guided_flow, browser, view)
             run(f"problems/{view}", problem_flows, browser, view)
         run("onevoice", one_voice_flow, browser)
+        run("lock", lock_and_outside_tap_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

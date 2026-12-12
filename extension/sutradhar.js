@@ -242,7 +242,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", speed: 0, auto: true, dim: true, follow: true, offFollow: false,
+  voice: "ai", voiceLabel: "", speed: 0, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -468,9 +468,13 @@ function nextRect() {
   return r && (r.width || r.height) ? r : null;
 }
 
+function stopFollowing() {
+  if (S.phase !== "reading" || !S.playing) return;
+  if (S.follow) { S.follow = false; S.offFollow = true; render(); }
+}
 function userScrolled() {
   if (S.phase !== "reading" || !S.playing || Date.now() - lastScrollAt < 700) return;
-  if (S.follow) { S.follow = false; S.offFollow = true; render(); }
+  stopFollowing();
 }
 
 // ===================================================================== audio (one Speaker owns all vocal output)
@@ -1617,9 +1621,21 @@ function announce(text) { live.textContent = ""; setTimeout(() => { live.textCon
 function updateMedia() {
   if (!("mediaSession" in navigator)) return;
   try {
-    if (!S.plan || S.phase !== "reading") { navigator.mediaSession.playbackState = "none"; return; }
-    navigator.mediaSession.metadata = new MediaMetadata({ title: S.plan.result.topic || S.plan.result.title || "Sutradhar", artist: "Sutradhar", album: LANG_NAME[S.plan.lang] || "" });
-    navigator.mediaSession.playbackState = S.playing ? "playing" : "paused";
+    if (!S.plan || (S.phase !== "reading" && S.phase !== "cook")) {
+      navigator.mediaSession.playbackState = "none";
+      return;
+    }
+    const title = S.plan.result.topic || S.plan.result.title || "Sutradhar";
+    navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "Sutradhar", album: LANG_NAME[S.plan.lang] || "" });
+    const active = S.phase === "cook" ? !!(S.cook && !S.cook.paused) : S.playing;
+    navigator.mediaSession.playbackState = active ? "playing" : "paused";
+    if (navigator.mediaSession.setPositionState && audio.duration && isFinite(audio.duration) && audio.duration > 0) {
+      navigator.mediaSession.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.playbackRate || 1,
+        position: Math.min(audio.duration, Math.max(0, audio.currentTime || 0)),
+      });
+    }
   } catch (_) { /* optional */ }
 }
 
@@ -1825,7 +1841,7 @@ function panelKey() {
   if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? S.summary.summary.length : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${S.speed}|${S.dim}|${S.auto}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
+  if (p === "menu") return `menu|${S.speed}|${S.dim}|${S.auto}|${S.keepLocked}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
   if (p === "cook") {
     const c = S.cook;
@@ -1914,6 +1930,7 @@ const PANELS = {
       item("Look", S.look === "liquid" ? "Liquid glass" : "Minimal glass", () => setLook(S.look === "liquid" ? "minimal" : "liquid")),
       item("Speed", `${SPEEDS[S.speed]}×`, () => { S.speed = (S.speed + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[S.speed]; if (S.voice === "browser" && S.playing) playBlock(S.idx); savePrefs(); render(); }),
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
+      item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; savePrefs(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
       hasRecognition() && S.phase === "reading" ? item("Hands-free commands", S.listening ? "On" : "Off", () => { if (S.listening) { stopListening(); render(); } else startListening(); }) : null,
       h("hr"),
@@ -2085,7 +2102,7 @@ async function savePosition() {
   await store.set(KEY_POS, all);
 }
 async function savePrefs() {
-  await store.set(KEY_PREFS, { dim: S.dim, speed: S.speed, auto: S.auto, mic: S.mic, look: S.look, seenHint: !S.hint || S.firstRunDone });
+  await store.set(KEY_PREFS, { dim: S.dim, speed: S.speed, auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked, seenHint: !S.hint || S.firstRunDone });
 }
 
 // ===================================================================== events
@@ -2126,8 +2143,9 @@ function bind() {
   moreBtn.addEventListener("click", () => { S.panel = S.panel === "menu" ? (S.phase === "cook" ? "cook" : null) : "menu"; S.panelKey = ""; render(); if (S.panel === "menu") focusFirst(); });
 
   audio.addEventListener("timeupdate", onTime);
-  audio.addEventListener("play", () => { updateThread(); render(); });
-  audio.addEventListener("pause", updateThread);
+  audio.addEventListener("loadedmetadata", updateMedia);
+  audio.addEventListener("play", () => { updateThread(); updateMedia(); render(); });
+  audio.addEventListener("pause", () => { updateThread(); updateMedia(); });
   audio.addEventListener("ended", () => { updateThread(); if (audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && S.playing) advance(); });
   audio.addEventListener("error", () => {
     if (!audio.getAttribute("src") || audio.dataset.kind !== "block" || audio.dataset.idx !== String(S.idx) || !S.playing) return;
@@ -2156,7 +2174,30 @@ function bind() {
       e.preventDefault(); jump(S.idx + (e.key === "ArrowRight" ? 1 : -1));
     }
   }, true);
-  window.addEventListener("pointerdown", () => { S.kbd = false; unlockAudio(); }, { capture: true, passive: true });
+  window.addEventListener("pointerdown", (e) => {
+    S.kbd = false;
+    unlockAudio();
+    const path = e.composedPath ? e.composedPath() : [];
+    const inside = path.includes(hostEl) || (stripHost && path.includes(stripHost));
+    // Tapping outside the pill never pauses playback; it only stops the page from scrolling along.
+    if (!inside && S.panel !== "menu" && S.phase === "reading" && S.playing) stopFollowing();
+  }, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      if (!S.keepLocked) {
+        if (S.phase === "reading" && S.playing) pause();
+        else if (S.phase === "cook" && S.cook && !S.cook.paused) cookCommand("wait");
+      } else {
+        if (actx && actx.state === "suspended") actx.resume().catch(() => {});
+        if (S.voice === "browser" && S.phase === "reading" && S.playing && !S.toldLockVoice) {
+          S.toldLockVoice = true;
+          notify("info", "Your phone's own voice stops when the screen locks. The storyteller voice keeps going.");
+        }
+      }
+    } else if (S.keepLocked && actx && actx.state === "suspended") {
+      actx.resume().catch(() => {});
+    }
+  });
   window.addEventListener("resize", () => render(), { passive: true });
   window.addEventListener("online", () => { if (S.problem && S.problem.kind === "offline") notify("ok", "You're back online. Tap the orb to try again."); });
   window.addEventListener("pagehide", () => { stopSound(); undim(); clearMarks(); });
@@ -2165,8 +2206,11 @@ function bind() {
 
   if ("mediaSession" in navigator) {
     const set = (a, fn) => { try { navigator.mediaSession.setActionHandler(a, fn); } catch (_) { /* unsupported */ } };
-    set("play", play); set("pause", pause);
-    set("previoustrack", () => jump(S.idx - 1)); set("nexttrack", () => jump(S.idx + 1));
+    set("play", () => (S.phase === "cook" ? cookCommand("go") : play()));
+    set("pause", () => (S.phase === "cook" ? cookCommand("wait") : pause()));
+    set("previoustrack", () => (S.phase === "cook" ? cookCommand("back") : jump(S.idx - 1)));
+    set("nexttrack", () => (S.phase === "cook" ? cookCommand("next") : jump(S.idx + 1)));
+    set("stop", stopAll);
   }
   if (hasBrowserVoice()) speechSynthesis.onvoiceschanged = () => {};
 }
@@ -2208,6 +2252,7 @@ async function mount() {
   const prefs = (await store.get(KEY_PREFS)) || {};
   S.dim = prefs.dim !== false; S.speed = Number.isInteger(prefs.speed) && prefs.speed >= 0 && prefs.speed < SPEEDS.length ? prefs.speed : 0;
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = prefs.look === "liquid" ? "liquid" : "minimal";
+  S.keepLocked = prefs.keepLocked !== false;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
   if (MODE === "demo") mountStrip();
