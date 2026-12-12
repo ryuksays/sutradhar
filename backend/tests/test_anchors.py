@@ -1,5 +1,6 @@
 """Anchors: every passage the narrator reads names the element on the page it came from,
 so the overlay can light up the real text instead of a copy."""
+import pathlib
 import re
 
 from conftest import GOLD, FakeGemini
@@ -104,3 +105,12 @@ def test_site_skins_keep_the_anchors(make_client):
     html = client.get("/site/news-en").text
     assert 'data-site="news"' in html and "/samples/skins.css" in html
     assert 'data-site="story"' in client.get("/site/story-2").text
+
+
+def test_guide_cues_match_the_overlay_words():
+    """Every cue the server may cache is a word the overlay really says (no stale entries)."""
+    from app.main import GUIDE_CUES
+    src = (pathlib.Path(__file__).resolve().parents[2] / "overlay" / "src" / "overlay.js").read_text(encoding="utf-8")
+    words = [c for c in GUIDE_CUES if not c.isdigit()]
+    missing = [c for c in words if f'"{c}"' not in src]
+    assert not missing, missing

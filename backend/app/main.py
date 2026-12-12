@@ -91,6 +91,14 @@ class FocusRequest(BaseModel):
     ask: str = Field(min_length=1, max_length=200)
 
 
+# Fixed spoken cues of the guided mode (overlay K_TEXT). Keep in step with overlay/src/overlay.js; a test checks it.
+GUIDE_CUES = frozenset(
+    [str(n) for n in range(1, 101)]
+    + ["Get ready.", "Down", "Up", "Hold", "Last one.", "Breathe in", "Breathe out", "Switch sides.", "Slower.", "Faster.",
+       "तैयार हो जाइए।", "नीचे", "ऊपर", "रुकिए", "आख़िरी बार।", "साँस अंदर", "साँस बाहर", "अब दूसरी तरफ़।", "धीरे।", "तेज़।",
+       "तयार व्हा.", "खाली", "वर", "थांबा", "शेवटचा.", "श्वास आत", "श्वास बाहेर", "आता दुसरी बाजू.", "हळू.", "जलद."])
+
+
 class TtsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=1, max_length=3_000)
@@ -413,10 +421,13 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             raise rate_limited()
         origin = public_text.get(_hash(text))
         public = origin is not None
+        # The guide's fixed cues ("Down", "Breathe in", rep numbers) are cached too: they repeat for everyone and carry
+        # nothing private. Any other text that is not from a public page is never cached (pasted words stay private).
+        cacheable = public or text in GUIDE_CUES
         place = "audio/sample/v1" if origin == b"sample" else "audio/mem/v1"
         akey = f"{place}/{hashlib.sha256(f'{settings.tts_models[0]}|{voice}|{settings.tts_style}|{text}'.encode()).hexdigest()}.mp3"
         ckey = akey.replace("/v1/", "/v1/chirp-", 1).replace("audio/sample/", "audio/mem/", 1)
-        if public:
+        if cacheable:
             for key, label in ((akey, "gemini"), (ckey, "chirp3-hd")):
                 hit = await cache.get(key)
                 if hit:
@@ -452,7 +463,7 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
                 log.error(json.dumps({"event": "tts_chirp_failed", "rid": request.state.rid, "reason": str(exc)[:200]}))
         if not audio:
             raise tts_unavailable()
-        if public and ctype == "audio/mpeg":
+        if cacheable and ctype == "audio/mpeg":
             await cache.put(akey if model.startswith("gemini") else ckey, audio, ctype)
         return Response(audio, media_type=ctype, headers={"X-Sutradhar-Model": model, "X-Sutradhar-Cache": "miss"})
 
