@@ -249,7 +249,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, countAloud: true,
+  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, countAloud: true, sleepSound: "off", sleepSoundVol: 0.4,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -984,7 +984,7 @@ function stopAll() {
   S.gen++;
   clearMoreHint();
   clearTimeout(summarySpeakTimer);
-  stopSound(); dropClips(); clearMarks(); undim(); stopListening(); stopCookTimer(); keepAwake(false);
+  stopSound(); SleepSound.stop(); dropClips(); clearMarks(); undim(); stopListening(); stopCookTimer(); keepAwake(false);
   S.phase = "rest"; S.panel = null; S.plan = null; S.full = null; S.focus = null; S.cook = null; S.playing = false;
   S.ended = false; S.toast = null; S.summary = null; S.offFollow = false;
   render();
@@ -1324,6 +1324,123 @@ function tone(kind) {
   }
 }
 
+const SLEEP_SOUNDS = [["off", "Off"], ["rain", "Rain"], ["waves", "Waves"], ["bowl", "Singing bowl"]];
+const SleepSound = (() => {
+  let active = "off";
+  let master = null;
+  let nodes = [];
+  let bowlTimer = null;
+  let curVol = 0.4;
+
+  function makeNoiseBuffer(ctx, secs, brown) {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * secs));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      if (brown) { last = (last + 0.02 * w) / 1.02; data[i] = last * 3.2; }
+      else { last = 0.72 * last + 0.28 * w; data[i] = last * 0.9; }
+    }
+    return buf;
+  }
+
+  function strikeBowl(ctx, dest) {
+    const t0 = ctx.currentTime;
+    for (const [freq, gain] of [[216, 0.55], [216 * 2.756, 0.22], [216 * 5.404, 0.08]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(gain, t0 + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 6.4);
+      o.connect(g).connect(dest);
+      o.start(t0);
+      o.stop(t0 + 6.5);
+    }
+  }
+
+  function stop() {
+    active = "off";
+    clearInterval(bowlTimer); bowlTimer = null;
+    for (const n of nodes) {
+      try { if (typeof n.stop === "function") n.stop(); } catch (_) { /* already stopped */ }
+      try { n.disconnect(); } catch (_) { /* already disconnected */ }
+    }
+    nodes = [];
+    if (master) { try { master.disconnect(); } catch (_) { /* fine */ } master = null; }
+  }
+
+  function start(kind, volume) {
+    stop();
+    curVol = Math.min(1, Math.max(0.1, Number(volume) || 0.4));
+    if (!kind || kind === "off") return;
+    const ctx = toneCtx();
+    if (!ctx) return;
+    active = kind;
+    master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, ctx.currentTime);
+    master.gain.linearRampToValueAtTime(curVol * 0.24, ctx.currentTime + 0.6);
+    master.connect(ctx.destination);
+    if (kind === "rain") {
+      const src = ctx.createBufferSource();
+      src.buffer = makeNoiseBuffer(ctx, 2.5, false);
+      src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 920; bp.Q.value = 0.55;
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600;
+      src.connect(bp).connect(lp).connect(master);
+      src.start();
+      nodes.push(src, bp, lp);
+    } else if (kind === "waves") {
+      const src = ctx.createBufferSource();
+      src.buffer = makeNoiseBuffer(ctx, 3.0, true);
+      src.loop = true;
+      const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 440;
+      const swell = ctx.createGain(); swell.gain.value = 0.6;
+      const lfo = ctx.createOscillator(); lfo.type = "sine"; lfo.frequency.value = 0.11;
+      const depth = ctx.createGain(); depth.gain.value = 0.38;
+      lfo.connect(depth).connect(swell.gain);
+      src.connect(lp).connect(swell).connect(master);
+      src.start(); lfo.start();
+      nodes.push(src, lp, swell, lfo, depth);
+    } else if (kind === "bowl") {
+      strikeBowl(ctx, master);
+      bowlTimer = setInterval(() => {
+        if (active !== "bowl" || !master || !S.cook || S.cook.paused) return;
+        strikeBowl(ctx, master);
+      }, 7800);
+    }
+  }
+
+  function setVolume(volume, fadeScale) {
+    curVol = Math.min(1, Math.max(0.1, Number(volume) || 0.4));
+    const scale = fadeScale != null ? Math.min(1, Math.max(0, fadeScale)) : 1;
+    if (master) {
+      const ctx = toneCtx();
+      if (ctx) master.gain.setTargetAtTime(Math.max(0.0001, curVol * 0.24 * scale), ctx.currentTime, 0.15);
+    }
+  }
+
+  return { start, stop, setVolume, get active() { return active; } };
+})();
+
+function setSleepSound(kind) {
+  const c = S.cook;
+  S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === kind) ? kind : "off";
+  if (c) c.sound = S.sleepSound;
+  savePrefs();
+  if (c && c.kind === "sleep" && !c.paused) SleepSound.start(S.sleepSound, S.sleepSoundVol);
+  else if (S.sleepSound === "off") SleepSound.stop();
+  render();
+}
+function stepSleepSoundVol(dir) {
+  S.sleepSoundVol = Math.round(Math.min(1, Math.max(0.2, S.sleepSoundVol + dir * 0.2)) * 10) / 10;
+  if (S.cook) S.cook.soundVol = S.sleepSoundVol;
+  savePrefs();
+  SleepSound.setVolume(S.sleepSoundVol, 1);
+  render();
+}
+
 // --- short spoken cues (counts, "down", "breathe in"): fetched once, played through the single Speaker
 const cues = new Map();
 function cue(text, volumeMult) {
@@ -1459,11 +1576,16 @@ function startCook() {
                  anchors: (st.anchors && st.anchors.length ? st.anchors : [st.anchor || ""]) });
   }
   S.cook = { kind, i: 0, items, paused: false, speaking: false, timer: null, status: "", run: null, skip: false,
-             volume: 1, pace: { scale: 1, gap: 1, quiet: DEFAULT_QUIET[kind] || 20 }, sayEvery: S.countAloud, sleepEnd: 0 };
+             volume: 1, pace: { scale: 1, gap: 1, quiet: DEFAULT_QUIET[kind] || 20 }, sayEvery: S.countAloud, sleepEnd: 0,
+             sound: kind === "sleep" ? S.sleepSound : "off", soundVol: S.sleepSoundVol };
   S.phase = "cook"; S.panel = "cook"; S.panelKey = "";
   toneCtx();                                     // created inside the tap, so it may play
   keepAwake(kind !== "sleep");                   // a sleep wind-down lets the screen sleep
-  if (kind === "sleep") { S.cook.sleepEnd = Date.now() + 15 * 60000; startSleepWatch(); }
+  if (kind === "sleep") {
+    S.cook.sleepEnd = Date.now() + 15 * 60000;
+    startSleepWatch();
+    if (S.sleepSound !== "off") SleepSound.start(S.sleepSound, S.sleepSoundVol);
+  }
   render();
   if (!CALM.has(kind) && (S.mic || hasRecognition())) startListening();
   cookSpeak();
@@ -1709,8 +1831,13 @@ function startSleepWatch() {
     const c = S.cook;
     if (!c || c.kind !== "sleep" || !c.sleepEnd) { clearInterval(sleepWatch); return; }
     const left = c.sleepEnd - Date.now();
-    if (left <= 30000 && left > 0) { c.volume = Math.max(0.05, left / 30000 * 0.6); audio.volume = c.volume; }
-    if (left <= 0) { clearInterval(sleepWatch); exitCook(true); }
+    if (left <= 30000 && left > 0) {
+      const f = left / 30000;
+      c.volume = Math.max(0.05, f * 0.6);
+      audio.volume = c.volume;
+      SleepSound.setVolume(c.soundVol || S.sleepSoundVol, f);
+    }
+    if (left <= 0) { clearInterval(sleepWatch); SleepSound.stop(); exitCook(true); }
     renderGuideLive();
   }, 1000);
 }
@@ -1780,8 +1907,8 @@ function cookCommand(cmd) {
     if (c.i + 1 < c.items.length) { c.i += 1; S.gen++; cookSpeak(); } else { c.status = t.last; speakLine(t.last, S.plan.lang, "say"); }
   } else if (cmd === "back") { stop(); c.skip = true; if (c.i > 0) c.i -= 1; S.gen++; cookSpeak(); }
   else if (cmd === "repeat") { stop(); c.skip = true; S.gen++; cookSpeak(); }
-  else if (cmd === "wait") { stopSound(); c.paused = true; c.speaking = false; c.status = t.waiting; }
-  else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; if (!c.run) cookSpeak(); } }
+  else if (cmd === "wait") { stopSound(); SleepSound.stop(); c.paused = true; c.speaking = false; c.status = t.waiting; }
+  else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; if (c.kind === "sleep" && c.sound && c.sound !== "off") SleepSound.start(c.sound, c.soundVol); if (!c.run) cookSpeak(); } }
   else if (cmd === "slower") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", c.run && c.run.type === "quiet" ? 1 : 1); cue(t.slower); }
   else if (cmd === "faster") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", -1); cue(t.faster); }
   else if (cmd === "time") {
@@ -1802,7 +1929,7 @@ function cookCommand(cmd) {
   render();
 }
 function exitCook(sleepy) {
-  stopListening(); stopSound(); stopCookTimer(); keepAwake(false); clearMarks(); setBreath(null, 0);
+  stopListening(); stopSound(); SleepSound.stop(); stopCookTimer(); keepAwake(false); clearMarks(); setBreath(null, 0);
   clearInterval(sleepWatch);
   if (S.cook) S.cook.skip = true;
   S.gen++;
@@ -2173,7 +2300,7 @@ function panelKey() {
     if (!c) return "cook";
     const r = c.run || {};
     return `cook|${c.kind}|${c.i}|${c.speaking}|${c.paused}|${c.status}|${!!c.timer}|${c.timer ? c.timer.done : ""}|${S.listening}|${S.heard}`
-      + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}|${c.saved ? 1 : 0}`;
+      + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}|${c.saved ? 1 : 0}|${c.sound || "off"}|${c.soundVol || 0}`;
   }
   return p;
 }
@@ -2357,6 +2484,18 @@ const PANELS = {
       h("span", { class: "pace-val", "aria-live": "polite" }, value),
       h("button", { class: "ib small", type: "button", "aria-label": `${u.more}: ${label}`, onclick: () => adjustPace(c, what, 1) }, "+"),
       note ? h("span", { class: "note" }, note) : null);
+    const sleepSoundPanel = () => c.kind !== "sleep" ? null : h("div", { class: "sleep-sound" },
+      h("div", { class: "row", role: "group", "aria-label": "Sleep sound" },
+        h("span", { class: "pace-label" }, "Sound"),
+        ...SLEEP_SOUNDS.map(([id, lbl]) => h("button", {
+          class: "chip-btn", type: "button", "aria-pressed": String((c.sound || "off") === id),
+          onclick: () => setSleepSound(id),
+        }, lbl))),
+      c.sound && c.sound !== "off" ? h("div", { class: "pace-row" },
+        h("span", { class: "pace-label" }, "Sound volume"),
+        h("button", { class: "ib small", type: "button", "aria-label": "Quieter sleep sound", disabled: (c.soundVol || S.sleepSoundVol) <= 0.2 || null, onclick: () => stepSleepSoundVol(-1) }, "−"),
+        h("span", { class: "pace-val", "aria-live": "polite" }, `${Math.round((c.soundVol || S.sleepSoundVol) * 100)}%`),
+        h("button", { class: "ib small", type: "button", "aria-label": "Louder sleep sound", disabled: (c.soundVol || S.sleepSoundVol) >= 1 || null, onclick: () => stepSleepSoundVol(1) }, "+")) : null);
     const sleepBtn = () => c.kind !== "sleep" ? null : h("button", { class: "btn quiet", type: "button", onclick: cycleSleepTimer }, h("span", { class: "g-sleep" },
       u.sleep(c.sleepEnd ? Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000)) : 0)));
     const waitGo = h("button", { class: "btn primary", type: "button", onclick: () => cookCommand(c.paused ? "go" : "wait") }, c.paused ? u.go : u.wait);
@@ -2414,6 +2553,7 @@ const PANELS = {
       c.kind === "workout" && !it.ing && (!r.type || (r.type !== "reps" && r.type !== "hold")) && !(it.plan && (it.plan.reps || it.plan.sets))
         ? h("p", { class: "note" }, u.suggestedWorkout) : null,
       widget,
+      sleepSoundPanel(),
       ...controls,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet small-btn", type: "button", onclick: saveCurrentRoutine }, c.saved ? u.savedRoutine : u.saveRoutine),
@@ -2505,6 +2645,7 @@ async function savePrefs() {
   await store.set(KEY_PREFS, {
     dim: S.dim, speedVal: SPEEDS[S.speed], guideSpeeds: S.guideSpeeds,
     auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked, countAloud: S.countAloud,
+    sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol,
     seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint,
   });
 }
@@ -2605,7 +2746,7 @@ function bind() {
   });
   window.addEventListener("resize", () => render(), { passive: true });
   window.addEventListener("online", () => { if (S.problem && S.problem.kind === "offline") notify("ok", "You're back online. Tap the orb to try again."); });
-  window.addEventListener("pagehide", () => { stopSound(); undim(); clearMarks(); });
+  window.addEventListener("pagehide", () => { stopSound(); SleepSound.stop(); undim(); clearMarks(); });
   // clicking outside the overlay closes an open menu
   document.addEventListener("click", (e) => { if (S.panel === "menu" && !e.composedPath().includes(hostEl)) { S.panel = S.phase === "cook" ? "cook" : null; render(); } });
 
@@ -2668,6 +2809,8 @@ async function mount() {
   }
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = prefs.look === "liquid" ? "liquid" : "minimal";
   S.keepLocked = prefs.keepLocked !== false; S.countAloud = prefs.countAloud !== false; S.seenMoreHint = !!prefs.seenMoreHint;
+  S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === prefs.sleepSound) ? prefs.sleepSound : "off";
+  S.sleepSoundVol = Number.isFinite(Number(prefs.sleepSoundVol)) ? Math.min(1, Math.max(0.2, Number(prefs.sleepSoundVol))) : 0.4;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
   await loadRoutines();
@@ -2688,7 +2831,7 @@ window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(),
                    voiceLabel: S.voiceLabel, rate: currentRate(), speedMode: activeSpeedMode(),
                    blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
-                                     scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd } : null }) };
+                                     scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd, sleepSound: S.cook.sound, sleepSoundVol: S.cook.soundVol } : null }) };
 // In the extension the host decides when to mount (not on hidden sites, not twice on our own demo sites).
 if (HOST && HOST.gate) HOST.gate(() => { mount(); HOST.trigger = () => { if (S.phase === "rest") onOrb(); }; });
 else mount();

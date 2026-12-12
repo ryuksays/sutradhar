@@ -1062,6 +1062,33 @@ def breathing_teacher_flow(browser) -> None:
     ctx.close()
 
 
+def sleep_sounds_flow(browser) -> None:
+    """O-sleep-sound: Sleep mode exposes Off/Rain/Waves/Singing bowl (Web Audio), volume stepper, cleans up on exit."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'sleep'")
+    g0 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Rain"))
+    g1 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Waves"))
+    g2 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Singing bowl"))
+    g3 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Louder sleep sound']"))
+    g4 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Off"))
+    g5 = page.evaluate(STATE)["guide"]
+    errs = [e for e in page._sd_errors if "favicon" not in e]  # type: ignore[attr-defined]
+    check("O-sleep-sound",
+          g0["sleepSound"] == "off" and g1["sleepSound"] == "rain" and g2["sleepSound"] == "waves"
+          and g3["sleepSound"] == "bowl" and g4["sleepSoundVol"] > g3["sleepSoundVol"] and g5["sleepSound"] == "off" and not errs,
+          f"off->rain->waves->bowl vol {g3['sleepSoundVol']}->{g4['sleepSoundVol']} ->off, errs={errs[:2]}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1083,6 +1110,7 @@ def main() -> int:
         run("read", read_page_flow, browser)
         run("workout-guide", workout_routines_flow, browser)
         run("breathing-teacher", breathing_teacher_flow, browser)
+        run("sleep-sound", sleep_sounds_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

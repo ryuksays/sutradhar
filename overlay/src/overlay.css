@@ -305,6 +305,8 @@ svg { display: block; flex: none; }
   white-space: nowrap;
 }
 .chip-btn:hover { background: var(--sd-glass-control-hover); }
+.chip-btn[aria-pressed="true"] { background: var(--sd-glass-control-press); border-color: var(--sd-glass-accent); font-weight: var(--sd-font-weight-medium); }
+.sleep-sound { margin-top: var(--sd-space-2); }
 .field {
   all: unset;
   flex: 1 1 160px;
