@@ -28,6 +28,7 @@ svg { display: block; flex: none; }
 
 /* ---------- glass ---------- */
 .glass {
+  position: relative;
   background: var(--sd-glass-surface);
   -webkit-backdrop-filter: blur(var(--sd-glass-blur)) saturate(var(--sd-glass-saturate));
   backdrop-filter: blur(var(--sd-glass-blur)) saturate(var(--sd-glass-saturate));
@@ -35,6 +36,39 @@ svg { display: block; flex: none; }
   box-shadow: var(--sd-glass-shadow), inset 0 1px 0 var(--sd-glass-rim-highlight);
 }
 .glass.strong { background: var(--sd-glass-surface-strong); }
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(140deg, var(--sd-glass-sheen) 0%, transparent 36%, transparent 72%, var(--sd-glass-sheen) 150%);
+}
+.glass { transition: background-color var(--move) var(--sd-easing-standard), color var(--move) var(--sd-easing-standard), border-color var(--move) var(--sd-easing-standard); }
+
+/* ---------- Liquid glass (menu → Look): clearer glass; in Chrome the page bends at its edges.
+   The tint follows the page beneath (data-tone), so text keeps its contrast. ---------- */
+[data-look="liquid"] .bar.glass {
+  box-shadow: var(--sd-glass-shadow), inset 0 1px 0 var(--sd-glass-rim-highlight), inset 0 -1px 0 var(--sd-glass-rim), inset 0 0 0 1px var(--sd-glass-rim);
+}
+@supports (backdrop-filter: url(#a) blur(1px)) {
+  [data-look="liquid"] .bar.glass {
+    -webkit-backdrop-filter: url(#sutradhar-lens) blur(var(--sd-glass-blur)) saturate(var(--sd-glass-saturate));
+    backdrop-filter: url(#sutradhar-lens) blur(var(--sd-glass-blur)) saturate(var(--sd-glass-saturate));
+  }
+  [data-look="liquid"] .bar[data-shape="pill"].glass {
+    -webkit-backdrop-filter: url(#sutradhar-lens-wide) blur(var(--sd-glass-blur)) saturate(var(--sd-glass-saturate));
+    backdrop-filter: url(#sutradhar-lens-wide) blur(var(--sd-glass-blur)) saturate(var(--sd-glass-saturate));
+  }
+}
+.lens-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.look-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--sd-radius-full); background: var(--sd-glass-field-raised); flex: none; }
+.look-switch button {
+  all: unset; cursor: pointer; padding: 4px 10px; border-radius: var(--sd-radius-full);
+  font-size: var(--sd-font-size-label); color: var(--sd-glass-text-secondary); white-space: nowrap;
+}
+.look-switch button[aria-pressed="true"] { background: var(--sd-glass-control-press); color: var(--sd-glass-text-primary); }
+.look-switch button:focus-visible { outline: 2px solid var(--sd-glass-focus); outline-offset: 1px; }
 
 /* ---------- dock: one column at the chosen edge; the bar sits at the bottom ---------- */
 .dock {
@@ -430,5 +464,6 @@ svg { display: block; flex: none; }
   cursor: pointer;
 }
 .strip select.field option { color: var(--sd-glass-menu-text); background: var(--sd-glass-menu-surface); }
-@media (max-width: 760px) { .strip .sites { display: none; } .strip .where { display: none; } }
+@media (max-width: 760px) { .strip .sites { display: none; } .strip .where { display: none; } .strip .look-switch button { padding: 4px 8px; } }
+@media (max-width: 360px) { .strip .brand span { display: none; } }
 @media (min-width: 761px) { .strip select.field { display: none; } }

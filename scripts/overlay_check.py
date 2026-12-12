@@ -365,6 +365,42 @@ def keyboard_and_motion(browser) -> None:
     ctx.close()
 
 
+def liquid(browser) -> None:
+    """Liquid glass: switches from the strip, follows the page's tone, keeps the layout and cover lines."""
+    for view in VIEWS:
+        ctx, page = new_page(browser, view)
+        page.goto(BASE + "/site/news-en", wait_until="networkidle")
+        page.locator("sutradhar-strip .look-switch button", has_text="Liquid").click()
+        look = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.dock').dataset.look")
+        check(f"O-liquid/{view}/switch", look == "liquid", f"look after tapping Liquid: {look}")
+        page.reload(wait_until="networkidle")
+        kept = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.dock').dataset.look")
+        check(f"O-liquid/{view}/remembered", kept == "liquid", f"look after reload: {kept}")
+        orb(page).click()
+        wait_state(page, "s.phase === 'asking'")
+        page.wait_for_timeout(400)
+        shot(page, f"{view}-19-liquid-asking")
+        card_btn(page, "Read it").click()
+        wait_state(page, "s.phase === 'reading' && s.playing")
+        page.wait_for_timeout(1500)
+        shot(page, f"{view}-20-liquid-reading")
+        hits, samples = 0, 0
+        for _ in range(10):
+            line, g = page.evaluate(LINE), page.evaluate(GEOM)
+            if line and g["bar"]:
+                samples += 1
+                hits += rects_overlap(line, g["bar"]) or bool(g["toast"] and rects_overlap(line, g["toast"]))
+            page.wait_for_timeout(300)
+        check(f"O-liquid/{view}/cover", samples > 0 and hits == 0, f"lit line under the pill {hits} of {samples}")
+        # a dark page under the glass flips the tint
+        page.evaluate("() => { const s = new CSSStyleSheet(); s.replaceSync('html,body{background:#101214!important;color:#ddd!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; window.scrollBy(0, 1); }")
+        page.wait_for_timeout(600)
+        tone = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.dock').dataset.tone")
+        shot(page, f"{view}-21-liquid-dark-page")
+        check(f"O-liquid/{view}/tone", tone == "dark", f"tint on a dark page: {tone}")
+        ctx.close()
+
+
 def backdrops(browser) -> None:
     """The glass over five very different pages (visual record; contrast itself is checked at build)."""
     ctx, page = new_page(browser, "desktop")
@@ -400,6 +436,7 @@ def main() -> int:
             cook_flow(browser, view, "blocked")
             problem_flows(browser, view)
         keyboard_and_motion(browser)
+        liquid(browser)
         backdrops(browser)
         browser.close()
     failed = [r for r in RESULTS if not r["ok"]]

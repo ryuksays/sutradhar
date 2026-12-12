@@ -84,6 +84,18 @@ def check_contrast(t: dict, colors: dict[str, str]) -> list[str]:
             got = ratio(over(fg, behind), behind)
             if got < need:
                 fails.append(f"glass {fg_name} on {bg_name} over a {page_name}: {got:.2f} < {need}")
+    for theme, spec in t["contrast_checks"].get("themes", {}).items():
+        if theme.startswith("$"):
+            continue
+        roles = dict(glass)
+        roles.update({k: resolve(v, colors) for k, v in t["alias"][theme].items() if not k.startswith("$")})
+        for page_v in spec["over"]:
+            page = rgba(resolve(page_v, colors))
+            for fg_name, bg_name, need in spec["pairs"]:
+                behind = over(rgba(roles[bg_name]), page)
+                got = ratio(over(rgba(roles[fg_name]), behind), behind)
+                if got < need:
+                    fails.append(f"{theme} {fg_name} on {bg_name} over {page_v}: {got:.2f} < {need}")
     for fg_v, bg_v, need in t["contrast_checks"]["pairs"]:
         fg, bg = rgba(resolve(fg_v, colors)), rgba(resolve(bg_v, colors))
         got = ratio(over(fg, bg), bg)
@@ -110,8 +122,12 @@ def build(check_only: bool) -> int:
     host = (css_vars("glass-", t["alias"]["glass"], colors) + css_vars("page-", t["alias"]["page"], colors)
             + css_vars("", t["component"], colors) + scales)
     hc = css_vars("glass-", t["alias"]["glass-contrast"], colors)
-    overlay_vars = (":host {\n  " + "\n  ".join(host) + "\n}\n"
-                    "@media (prefers-contrast: more), (forced-colors: active) {\n  :host {\n    "
+    looks = ""
+    for theme, tone in (("liquid-light", "light"), ("liquid-dark", "dark")):
+        looks += (f'[data-look="liquid"][data-tone="{tone}"] {{\n  '
+                  + "\n  ".join(css_vars("glass-", t["alias"][theme], colors)) + "\n}\n")
+    overlay_vars = (":host {\n  " + "\n  ".join(host) + "\n}\n" + looks +
+                    "@media (prefers-contrast: more), (forced-colors: active) {\n  :host, [data-look] {\n    "
                     + "\n    ".join(hc) + "\n  }\n}\n")
     overlay_css = overlay_vars + (SRC / "overlay.css").read_text(encoding="utf-8")
 

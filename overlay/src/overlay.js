@@ -232,7 +232,7 @@ const S = {
   voice: "ai", voiceLabel: "", speed: 0, auto: true, dim: true, follow: true, offFollow: false,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, mic: false, listening: false, heard: "",
-  side: "right", yFrac: 0, dragging: false,
+  side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
   cook: null, gen: 0, live: "", kbd: false,
 };
 
@@ -241,6 +241,7 @@ const hostEl = document.createElement("sutradhar-overlay");
 hostEl.setAttribute("aria-live", "off");
 const shadow = hostEl.attachShadow({ mode: "open" });
 let stripHost = null;
+let stripEl = null;
 function adoptStyles(root, cssText) {
   try {
     const sheet = new CSSStyleSheet();
@@ -295,6 +296,71 @@ const controls = h("div", { class: "controls" }, prevBtn, playBtn, nextBtn, more
 const bar = h("div", { class: "bar glass", "data-shape": "orb", "data-phase": "rest" }, orbBtn, captionEl, controls);
 dock.append(hintEl, cardEl, toastEl, backChip, bar);
 shadow.append(live, dock);
+
+// Liquid glass lens: a displacement map that bends the page at the glass edges (Chrome only;
+// other browsers ignore it and show plain clear glass). Two shapes: the round orb and the wide pill.
+function lensMap(bandX, bandY) {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' preserveAspectRatio='none'><defs>`
+    + `<linearGradient id='x' x1='0' x2='1'><stop offset='0' stop-color='#ff0000'/><stop offset='${bandX}' stop-color='#800000'/><stop offset='${1 - bandX}' stop-color='#800000'/><stop offset='1' stop-color='#000000'/></linearGradient>`
+    + `<linearGradient id='y' x1='0' x2='0' y1='0' y2='1'><stop offset='0' stop-color='#00ff00'/><stop offset='${bandY}' stop-color='#008000'/><stop offset='${1 - bandY}' stop-color='#008000'/><stop offset='1' stop-color='#000000'/></linearGradient>`
+    + `</defs><rect width='100' height='100' fill='url(#x)'/><rect width='100' height='100' fill='url(#y)' style='mix-blend-mode:screen'/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+function lensFilter(id, map, scale) {
+  const NS = "http://www.w3.org/2000/svg";
+  const f = document.createElementNS(NS, "filter");
+  for (const [k, v] of Object.entries({ id, x: "0", y: "0", width: "1", height: "1", primitiveUnits: "objectBoundingBox", "color-interpolation-filters": "sRGB" })) f.setAttribute(k, v);
+  const img = document.createElementNS(NS, "feImage");
+  for (const [k, v] of Object.entries({ href: map, x: "0", y: "0", width: "1", height: "1", preserveAspectRatio: "none", result: "map" })) img.setAttribute(k, v);
+  const disp = document.createElementNS(NS, "feDisplacementMap");
+  for (const [k, v] of Object.entries({ in: "SourceGraphic", in2: "map", scale: String(scale), xChannelSelector: "R", yChannelSelector: "G" })) disp.setAttribute(k, v);
+  f.append(img, disp);
+  return f;
+}
+const lensSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+lensSvg.setAttribute("class", "lens-defs");
+lensSvg.setAttribute("aria-hidden", "true");
+lensSvg.append(lensFilter("sutradhar-lens", lensMap(0.26, 0.26), 0.14), lensFilter("sutradhar-lens-wide", lensMap(0.07, 0.3), 0.07));
+shadow.append(lensSvg);
+
+/** Is the page right behind a point light or dark? Reads the nearest solid background colour. */
+function toneAt(x, y) {
+  let els = [];
+  try { els = document.elementsFromPoint(x, y); } catch (_) { els = []; }
+  for (const el of els) {
+    if (el === hostEl || el === stripHost) continue;
+    let n = el, guard = 0;
+    while (n && n.nodeType === 1 && guard++ < 40) {
+      const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(n).backgroundColor || "");
+      if (m) {
+        const [r, g, b, a = 1] = m[1].split(",").map((v) => parseFloat(v));
+        if (a > 0.5) return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.5 ? "light" : "dark";
+      }
+      n = n.parentElement;
+    }
+    break;
+  }
+  return matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+let toneQueued = false;
+function updateTone() {
+  if (S.look !== "liquid" || toneQueued) return;
+  toneQueued = true;
+  requestAnimationFrame(() => {
+    toneQueued = false;
+    const r = bar.getBoundingClientRect();
+    const t = r.width ? toneAt(r.left + r.width / 2, r.top + r.height / 2) : "light";
+    const st = stripHost ? toneAt(window.innerWidth / 2, 22) : S.stripTone;
+    if (t !== S.tone || st !== S.stripTone) { S.tone = t; S.stripTone = st; render(); }
+  });
+}
+function setLook(look) {
+  S.look = look === "liquid" ? "liquid" : "minimal";
+  savePrefs();
+  render();
+  updateTone();
+  announce(S.look === "liquid" ? "Liquid glass" : "Minimal glass");
+}
 const threadPath = () => orbBtn.querySelector(".thread");
 
 // ===================================================================== page marks (in the page itself, namespaced)
@@ -1062,6 +1128,13 @@ function render() {
   const reading = S.phase === "reading" || S.phase === "turning" || S.phase === "cook";
   dock.dataset.side = S.side;
   dock.dataset.reading = String(reading);
+  dock.dataset.look = S.look;
+  dock.dataset.tone = S.tone;
+  if (stripEl) {
+    stripEl.dataset.look = S.look;
+    stripEl.dataset.tone = S.stripTone;
+    for (const b of stripEl.querySelectorAll(".look-switch button")) b.setAttribute("aria-pressed", String(b.dataset.look === S.look));
+  }
   dock.classList.toggle("dragging", S.dragging);
   dock.style.setProperty("--dock-bottom", `${dockBottom()}px`);
 
@@ -1075,7 +1148,7 @@ function render() {
     S.phase === "understanding" ? "Sutradhar is understanding the page"
       : reading ? "Sutradhar. Drag to move" : "Sutradhar: read this page aloud (Alt+Shift+S)");
   orbBtn.setAttribute("aria-expanded", String(!!S.panel));
-  orbBtn.title = reading ? "" : "Sutradhar: read this page aloud";
+  orbBtn.title = reading ? "" : "Sutradhar: read this page aloud. Press and hold (or right-click) for options";
 
   captionEl.hidden = !reading;
   controls.hidden = !reading;
@@ -1255,6 +1328,8 @@ const PANELS = {
       S.focus || S.stopAt != null ? item("Read the whole page", null, () => { S.panel = null; readEverything(); }) : null,
       S.plan && S.phase === "reading" ? item("Summary", null, () => { pause(); showSummary(); }) : null,
       S.plan && S.phase === "reading" ? item("One part", null, () => { pause(); S.phase = "asking"; S.panel = "onepart"; S.panelKey = ""; render(); focusFirst(); }) : null,
+      S.phase === "rest" ? item("Read this page", null, () => { S.panel = null; understand(); }) : null,
+      item("Look", S.look === "liquid" ? "Liquid glass" : "Minimal glass", () => setLook(S.look === "liquid" ? "minimal" : "liquid")),
       item("Speed", `${SPEEDS[S.speed]}×`, () => { S.speed = (S.speed + 1) % SPEEDS.length; audio.playbackRate = SPEEDS[S.speed]; if (S.voice === "browser" && S.playing) playBlock(S.idx); savePrefs(); render(); }),
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
@@ -1262,7 +1337,7 @@ const PANELS = {
       h("hr"),
       HOST && HOST.hide ? item("Hide on this site", null, () => { stopAll(); HOST.hide("site"); }) : null,
       HOST && HOST.hide ? item("Hide for an hour", null, () => { stopAll(); HOST.hide("hour"); }) : null,
-      item("Stop reading", null, stopAll),
+      S.phase !== "rest" ? item("Stop reading", null, stopAll) : null,
     ];
     return [h("div", { class: "menu", role: "menu" }, ...items.filter(Boolean))];
   },
@@ -1339,14 +1414,24 @@ function setThread(a) {
 
 // ===================================================================== moving the orb: drag, dock to an edge, remember per site
 let drag = null;
+let pressTimer = null;
 function onPointerDown(e) {
   if (e.button !== 0) return;
   drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, moved: false, b0: dockBottom() };
+  clearTimeout(pressTimer);
+  if (S.phase === "rest") pressTimer = setTimeout(() => { if (drag && !drag.moved) { drag = null; suppressClick = true; openMenu(); setTimeout(() => { suppressClick = false; }, 400); } }, 550);
+}
+function openMenu() {
+  S.hint = false;
+  S.panel = S.panel === "menu" ? null : "menu"; S.panelKey = "";
+  render();
+  if (S.panel === "menu") focusFirst();
 }
 function onPointerMove(e) {
   if (!drag || e.pointerId !== drag.id) return;
   const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
   if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+  clearTimeout(pressTimer);
   if (!drag.moved) { drag.moved = true; S.dragging = true; try { orbBtn.setPointerCapture(e.pointerId); } catch (_) { /* fine */ } }
   const vh = window.innerHeight, edge = 16;
   const max = Math.max(edge, vh - (bar.offsetHeight || 56) - edge - (stripHost ? 52 : 8));
@@ -1356,10 +1441,11 @@ function onPointerMove(e) {
   render();
 }
 function onPointerUp(e) {
+  clearTimeout(pressTimer);
   if (!drag || e.pointerId !== drag.id) return;
   const moved = drag.moved;
   drag = null;
-  if (moved) { S.dragging = false; savePosition(); render(); e.preventDefault(); suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
+  if (moved) { S.dragging = false; savePosition(); render(); updateTone(); e.preventDefault(); suppressClick = true; setTimeout(() => { suppressClick = false; }, 0); }
 }
 let suppressClick = false;
 
@@ -1371,7 +1457,7 @@ async function savePosition() {
   await store.set(KEY_POS, all);
 }
 async function savePrefs() {
-  await store.set(KEY_PREFS, { dim: S.dim, speed: S.speed, auto: S.auto, mic: S.mic, seenHint: !S.hint || S.firstRunDone });
+  await store.set(KEY_PREFS, { dim: S.dim, speed: S.speed, auto: S.auto, mic: S.mic, look: S.look, seenHint: !S.hint || S.firstRunDone });
 }
 
 // ===================================================================== events
@@ -1390,6 +1476,9 @@ function onOrb() {
 
 function bind() {
   orbBtn.addEventListener("click", onOrb);
+  orbBtn.addEventListener("contextmenu", (e) => { if (S.phase === "rest") { e.preventDefault(); openMenu(); } });
+  let toneTimer = null;
+  window.addEventListener("scroll", () => { if (S.look !== "liquid") return; clearTimeout(toneTimer); toneTimer = setTimeout(updateTone, 120); }, { passive: true });
   orbBtn.addEventListener("pointerdown", onPointerDown);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerup", onPointerUp);
@@ -1467,11 +1556,15 @@ function mountStrip() {
   const select = h("select", { class: "field", "aria-label": "Choose a sample site", onchange: (e) => location.assign(e.target.value) },
     ...SITES.map(([id, label]) => h("option", { value: id === "read" ? "/read" : `/site/${id}`, selected: id === current || null }, label)),
     h("option", { value: "/read" }, "Your own link or text"), h("option", { value: "/about" }, "About Sutradhar"));
+  const lookSwitch = h("div", { class: "look-switch", role: "group", "aria-label": "Look of the orb" },
+    h("button", { type: "button", "data-look": "minimal", "aria-pressed": "true", onclick: () => setLook("minimal") }, "Minimal"),
+    h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"));
   const strip = h("nav", { class: "strip glass strong", "aria-label": "Sutradhar demo" },
-    h("a", { class: "brand", href: "/about", html: BEAD() }, "Sutradhar"),
+    h("a", { class: "brand", href: "/about", html: BEAD() }, h("span", null, "Sutradhar")),
     h("span", { class: "where" }, "A sample site. Tap the orb to hear it."),
     h("div", { class: "sites" }, ...links, h("a", { href: "/read" }, "Your link"), h("a", { href: "/about" }, "About")),
-    select);
+    select, lookSwitch);
+  stripEl = strip;
   root.append(strip);
   document.documentElement.append(stripHost);
   try { document.body.style.setProperty("padding-top", "44px"); } catch (_) { /* fine */ }
@@ -1482,7 +1575,7 @@ async function mount() {
   if (!document.body) { document.addEventListener("DOMContentLoaded", mount, { once: true }); return; }
   const prefs = (await store.get(KEY_PREFS)) || {};
   S.dim = prefs.dim !== false; S.speed = Number.isInteger(prefs.speed) && prefs.speed >= 0 && prefs.speed < SPEEDS.length ? prefs.speed : 0;
-  S.auto = prefs.auto !== false; S.mic = !!prefs.mic;
+  S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = prefs.look === "liquid" ? "liquid" : "minimal";
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
   if (MODE === "demo") mountStrip();
@@ -1492,6 +1585,7 @@ async function mount() {
   session.del(KEY_CONTINUE);
   S.hint = !prefs.seenHint && !(cont && Date.now() - cont.at < 90000) && MODE !== "reader";
   render();
+  updateTone();
   if (cont && Date.now() - cont.at < 90000) { understand({ auto: true }); return; }
   if (MODE === "reader" && window.SutradharReader && window.SutradharReader.autostart) understand();
 }
