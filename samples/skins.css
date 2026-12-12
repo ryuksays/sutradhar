@@ -117,6 +117,69 @@ body[data-site="wiki"] .edit { font-size: 13px; }
 body[data-site="wiki"] .refs { font-size: 14px; }
 body[data-site="wiki"] .byline { font-size: 13px; color: #54595d; }
 
+/* ---------- FitAtHome (workout) ---------- */
+body[data-site="workout"] { background: #0f1115; color: #e9ecf1; font: 17px/1.7 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body[data-site="workout"] a { color: #7cdcff; }
+body[data-site="workout"] .cookie { background: #000; color: #cfd6e0; text-align: center; font-size: 13px; }
+body[data-site="workout"] .site-header { background: #0f1115; border-bottom: 1px solid #262b33; }
+body[data-site="workout"] .site-header strong { font: 900 24px/1 system-ui, sans-serif; color: #c6ff3d; letter-spacing: -0.02em; text-transform: uppercase; }
+body[data-site="workout"] .site-header nav a { color: #e9ecf1; text-decoration: none; font-weight: 600; }
+body[data-site="workout"] article h1 { font: 900 2.4rem/1.1 system-ui, sans-serif; letter-spacing: -0.02em; }
+body[data-site="workout"] .byline { color: #9aa4b2; }
+body[data-site="workout"] .byline::after {
+  content: ""; display: block; height: 240px; margin: 16px 0; border-radius: 14px;
+  background:
+    linear-gradient(90deg, transparent 18%, #c6ff3d 18% 19%, transparent 19% 81%, #c6ff3d 81% 82%, transparent 82%) 0 70% / 100% 8px no-repeat,
+    radial-gradient(circle at 50% 38%, #f2c9a0 0 7%, transparent 7.5%),
+    linear-gradient(180deg, transparent 45%, #2b3240 45% 50%, transparent 50%),
+    linear-gradient(160deg, #1b2230, #11151c 60%, #0b0e13);
+}
+body[data-site="workout"] h2 { color: #c6ff3d; text-transform: uppercase; letter-spacing: 0.06em; font-size: 1.05rem; }
+body[data-site="workout"] main ol li, body[data-site="workout"] main ul li { margin: 8px 0; }
+body[data-site="workout"] .ad { background: #1a1f27; border: 1px solid #2d3440; color: #9aa4b2; text-align: center; }
+body[data-site="workout"] .comment, body[data-site="workout"] .sidebar { color: #b8c0cc; }
+body[data-site="workout"] .site-footer { border-top: 1px solid #262b33; color: #8a94a3; }
+
+/* ---------- Calm Corner (breathing) ---------- */
+body[data-site="breathing"] { background: #eef4f2; color: #233; font: 18px/1.8 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body[data-site="breathing"] .cookie { background: #234; color: #e6f2f0; text-align: center; font-size: 13px; }
+body[data-site="breathing"] .site-header { border: 0; justify-content: space-between; }
+body[data-site="breathing"] .site-header strong { font: 500 26px/1 Georgia, serif; color: #2f6f68; }
+body[data-site="breathing"] .site-header nav a { color: #2f6f68; text-decoration: none; }
+body[data-site="breathing"] article h1 { font: 400 2.5rem/1.15 Georgia, serif; color: #1f4f4a; }
+body[data-site="breathing"] .byline { color: #5b7b77; }
+body[data-site="breathing"] .byline::after {
+  content: ""; display: block; height: 220px; margin: 16px 0; border-radius: 24px;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,255,255,.85) 0 14%, rgba(255,255,255,.35) 15% 26%, rgba(255,255,255,.12) 27% 40%, transparent 41%),
+    linear-gradient(160deg, #a8d5cc, #7fb8b0 55%, #5e9c97);
+}
+body[data-site="breathing"] h2 { font: 400 1.5rem Georgia, serif; color: #2f6f68; }
+body[data-site="breathing"] main ol { background: #fff; border-radius: 18px; padding: 16px 16px 16px 40px; }
+body[data-site="breathing"] .ad { background: #fff; border: 1px solid #cfe3df; border-radius: 14px; text-align: center; color: #5b7b77; }
+
+/* ---------- सुकून (Hindi sleep) ---------- */
+body[data-site="sleep"] { background: #14162b; color: #d9dcf2; font: 19px/1.9 "Noto Serif Devanagari", "Noto Sans Devanagari", "Mangal", "Nirmala UI", serif; }
+body[data-site="sleep"] a { color: #b9b4ff; }
+body[data-site="sleep"] .cookie { background: #0c0d1a; color: #b8bce0; text-align: center; font-size: 14px; }
+body[data-site="sleep"] .site-header { background: #14162b; border-bottom: 1px solid #2a2d4d; }
+body[data-site="sleep"] .site-header strong { font: 700 28px/1 "Noto Serif Devanagari", serif; color: #e8d9a8; }
+body[data-site="sleep"] .site-header nav a { color: #b8bce0; text-decoration: none; }
+body[data-site="sleep"] article h1 { font-size: 2.2rem; line-height: 1.35; color: #f1ecd8; }
+body[data-site="sleep"] .byline { color: #9a9fca; }
+body[data-site="sleep"] .byline::after {
+  content: ""; display: block; height: 220px; margin: 16px 0; border-radius: 16px;
+  background:
+    radial-gradient(circle at 72% 30%, #f6e7b0 0 6%, transparent 6.5%),
+    radial-gradient(circle at 75% 28%, #14162b 0 6%, transparent 6.5%),
+    radial-gradient(1px 1px at 20% 30%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 40% 18%, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 55% 45%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 88% 60%, #fff 50%, transparent 51%),
+    linear-gradient(180deg, #1d2145, #2b2f5c 70%, #3a3566);
+}
+body[data-site="sleep"] h2 { color: #e8d9a8; }
+body[data-site="sleep"] .ad { background: #1d2040; border: 1px solid #2f3360; color: #9a9fca; text-align: center; }
+body[data-site="sleep"] .comment, body[data-site="sleep"] .sidebar { color: #a9addb; }
+
 /* every site: the honest "this is a sample" note stays visible */
 body[data-site] .sample-note { font: 13px/1.5 system-ui, sans-serif; }
 

@@ -69,3 +69,10 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
 **Next (old R2 text kept for history):** root `/` lands on `/site/news-en` and `/?sample=x` redirects to `/site/x`; real-looking styles for the 9 sample sites (content unchanged); one more detail pass on the screenshots; then R3 (`/read` page for your own link or text; About page), R4 (extension on the same overlay; AI judges), the voice QA with the key, E (deck, brief, video), F (tracker, learnings, housekeeping).
 
 **How to run locally:** `python3 scripts/dev_server.py 8765` then open `http://127.0.0.1:8765/site/news-en`; checks: `python3 scripts/overlay_check.py http://127.0.0.1:8765`.
+- 12 Dec 07:58 IST — Guided mode (R3a) done: one sequencer for cook, workout, breathing, meditation, sleep, steps. Workout rep pacer
+  (down–hold–up from the page, else a labelled default; slower/faster and gap between reps, remembered per exercise; sets, rest,
+  "last one" cue), breathing (orb and circle breathe; rounds), held stretches with sides, quiet pauses, sleep (softer, slower voice,
+  15-min sleep timer with fade, quiet screen, no wake lock). Echo guard now ignores the narrator's own short lines. Samples:
+  workout-en, breathing-en, sleep-hi. Checks: backend all pass; overlay 100/100 (adds O-guide workout/pace/breath/sleep, O-fit on 3 new sites).
+- Budget: weekly usage 78% at 07:52 Sat; refreshes Sun 15:00 IST. Plan re-cut to fit (see the next entry).
+

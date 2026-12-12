@@ -41,7 +41,8 @@ _SAMPLE_NAME = re.compile(r"^[a-z0-9][a-z0-9\-]{0,40}$")
 _LOCAL_HREF = re.compile(r'href="([a-z0-9][a-z0-9\-]{0,40})\.html"')
 OVERLAY_JS = WEB_DIR / "overlay" / "sutradhar.js"
 SKINS = {"news-en": "news", "story": "story", "recipe-en": "recipe", "article-hi": "hindi", "article-mr": "marathi",
-         "forum-en": "forum", "reference-en": "wiki"}
+         "forum-en": "forum", "reference-en": "wiki", "workout-en": "workout", "breathing-en": "breathing",
+         "sleep-hi": "sleep"}
 
 
 class JsonFormatter(logging.Formatter):

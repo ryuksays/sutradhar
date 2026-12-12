@@ -467,3 +467,42 @@ svg { display: block; flex: none; }
 @media (max-width: 760px) { .strip .sites { display: none; } .strip .where { display: none; } .strip .look-switch button { padding: 4px 8px; } }
 @media (max-width: 360px) { .strip .brand span { display: none; } }
 @media (min-width: 761px) { .strip select.field { display: none; } }
+
+/* ---------- guided mode: workout, breathing, meditation, sleep ---------- */
+.g-panel { margin-top: var(--sd-space-3); padding: var(--sd-space-3); border-radius: var(--sd-radius-md); border: 1px solid var(--sd-glass-rim); }
+.g-counter { display: flex; align-items: baseline; gap: var(--sd-space-2); }
+.g-count { font-size: 56px; line-height: 1; font-weight: var(--sd-font-weight-strong); font-variant-numeric: tabular-nums; }
+.g-of { font-size: var(--sd-font-size-title); color: var(--sd-glass-text-secondary); }
+.g-big { font-size: var(--sd-font-size-display); font-weight: var(--sd-font-weight-strong); font-variant-numeric: tabular-nums; }
+.g-panel .label { margin: var(--sd-space-2) 0 0; }
+.g-panel .lead { margin-top: var(--sd-space-1); }
+.g-panel .track { height: 4px; border-radius: 2px; background: var(--sd-glass-divider); margin-top: var(--sd-space-2); overflow: hidden; }
+.g-panel .fill { height: 100%; width: 0; background: var(--sd-glass-accent); transition: width 250ms linear; }
+.pace-row { display: flex; align-items: center; gap: var(--sd-space-2); margin-top: var(--sd-space-3); flex-wrap: wrap; }
+.pace-label { font-size: var(--sd-font-size-supporting); color: var(--sd-glass-text-secondary); }
+.pace-val { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; font-weight: var(--sd-font-weight-medium); }
+.ib.small { width: 36px; height: 36px; border: 1px solid var(--sd-glass-rim); font-size: 20px; line-height: 1; }
+.g-panel.breath { display: grid; justify-items: center; text-align: center; }
+.breath-circle {
+  --breath-dur: 4s;
+  width: 150px; height: 150px; border-radius: var(--sd-radius-full);
+  display: grid; place-content: center; gap: 2px;
+  border: 2px solid var(--sd-glass-accent);
+  background: radial-gradient(circle, var(--sd-glass-glow) 0%, var(--sd-glass-glow-none) 70%);
+  transform: scale(0.62);
+  transition: transform var(--breath-dur) cubic-bezier(0.45, 0, 0.55, 1);
+}
+.breath-circle[data-phase="in"], .breath-circle[data-phase="hold"] { transform: scale(1); }
+.breath-circle[data-phase="out"], .breath-circle[data-phase="hold2"] { transform: scale(0.62); }
+.breath-circle .g-phase { font-weight: var(--sd-font-weight-strong); font-size: var(--sd-font-size-body); }
+.breath-circle .g-left { font-size: var(--sd-font-size-display); font-weight: var(--sd-font-weight-strong); font-variant-numeric: tabular-nums; }
+.bar[data-breath]:not([data-breath=""]) {
+  transform: scale(var(--breath-scale, 1));
+  transition: transform var(--breath-dur, 4s) cubic-bezier(0.45, 0, 0.55, 1), width var(--move) var(--sd-easing-standard);
+}
+.veil { position: fixed; inset: 0; background: var(--sd-glass-surface-solid); opacity: 0.55; pointer-events: none; animation: fadein var(--settle) var(--sd-easing-standard); }
+@keyframes fadein { from { opacity: 0; } to { opacity: 0.55; } }
+@media (max-width: 560px) {
+  .breath-circle { width: 120px; height: 120px; }
+  .g-count { font-size: 48px; }
+}

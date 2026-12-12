@@ -97,6 +97,7 @@ const session = {
 const WORDS = {
   en: {
     read: "Read it", summary: "Summary", onepart: "One part", cook: "Cook along", notnow: "Not now",
+    guide: { cook: "Cook along", workout: "Work out with me", breathing: "Breathe with me", meditation: "Guide me", sleep: "Wind down with me", steps: "Step by step" },
     min: (n) => `About ${n} min`, skip: (n) => `Skipping ${n} bits like menus, ads and comments.`,
     part: (i, n) => `Part ${i} of ${n}`, step: (i, n) => `Step ${i} of ${n}`, ingredients: "Ingredients",
     finished: "Finished", end: "That's the end of this page.", turning: "Turning to the next page…",
@@ -104,6 +105,7 @@ const WORDS = {
   },
   hi: {
     read: "पढ़िए", summary: "सारांश", onepart: "एक हिस्सा", cook: "साथ में पकाएँ", notnow: "अभी नहीं",
+    guide: { cook: "साथ में पकाएँ", workout: "साथ में व्यायाम", breathing: "साथ में साँस लें", meditation: "मार्गदर्शन करें", sleep: "सोने की तैयारी", steps: "एक-एक स्टेप" },
     min: (n) => `लगभग ${n} मिनट`, skip: (n) => `मेनू, विज्ञापन और टिप्पणियों जैसे ${n} हिस्से छोड़ रहा हूँ।`,
     part: (i, n) => `भाग ${i} / ${n}`, step: (i, n) => `स्टेप ${i} / ${n}`, ingredients: "सामग्री",
     finished: "पूरा हुआ", end: "यह पन्ना पूरा हुआ।", turning: "अगला पन्ना खोल रहा हूँ…",
@@ -111,6 +113,7 @@ const WORDS = {
   },
   mr: {
     read: "वाचा", summary: "सारांश", onepart: "एक भाग", cook: "सोबत स्वयंपाक", notnow: "आत्ता नको",
+    guide: { cook: "सोबत स्वयंपाक", workout: "सोबत व्यायाम", breathing: "सोबत श्वास घ्या", meditation: "मार्गदर्शन करा", sleep: "झोपेची तयारी", steps: "एकेक पायरी" },
     min: (n) => `सुमारे ${n} मिनिटे`, skip: (n) => `मेनू, जाहिराती आणि प्रतिक्रिया असे ${n} भाग वगळत आहे.`,
     part: (i, n) => `भाग ${i} / ${n}`, step: (i, n) => `पायरी ${i} / ${n}`, ingredients: "साहित्य",
     finished: "पूर्ण झाले", end: "हे पान पूर्ण झाले.", turning: "पुढचे पान उघडत आहे…",
@@ -294,8 +297,9 @@ const nextBtn = h("button", { class: "ib", type: "button", "aria-label": "Next p
 const moreBtn = h("button", { class: "ib", type: "button", "aria-label": "More options", "aria-haspopup": "true", html: ICON.more });
 const controls = h("div", { class: "controls" }, prevBtn, playBtn, nextBtn, moreBtn);
 const bar = h("div", { class: "bar glass", "data-shape": "orb", "data-phase": "rest" }, orbBtn, captionEl, controls);
+const veil = h("div", { class: "veil", hidden: true, "aria-hidden": "true" });
 dock.append(hintEl, cardEl, toastEl, backChip, bar);
-shadow.append(live, dock);
+shadow.append(live, veil, dock);
 
 // Liquid glass lens: a displacement map that bends the page at the glass edges (Chrome only;
 // other browsers ignore it and show plain clear glass). Two shapes: the round orb and the wide pill.
@@ -707,12 +711,13 @@ async function understand(opts = {}) {
 async function speakLine(text, lang, kind) {
   const g = S.gen;
   stopSound();
+  noteSaid(text);
   try {
     if (S.voice !== "ai") throw new ApiError("BROWSER", "browser voice");
     const c = await apiAudio(text, lang);
     if (g !== S.gen) { URL.revokeObjectURL(c.url); return false; }
     S.voiceLabel = voiceLabel(c.model);
-    audio.src = c.url; audio.dataset.kind = kind; audio.playbackRate = kind === "confirm" ? 1 : SPEEDS[S.speed];
+    audio.src = c.url; audio.dataset.kind = kind; audio.playbackRate = kind === "confirm" ? 1 : SPEEDS[S.speed] * (kind === "calm" ? 0.9 : 1);
     await audio.play();
     return await new Promise((resolve) => {
       const end = () => { audio.removeEventListener("ended", end); resolve(true); };
@@ -847,40 +852,174 @@ function readEverything() {
   startReading(0);
 }
 
-// ===================================================================== cook-along
+// ===================================================================== guided mode (cook-along grown up)
+// One sequencer runs every kind of guidance the engine finds: a recipe (cook), a workout, a breathing
+// practice, a meditation, a sleep wind-down, or plain steps. The page's own words are spoken; timing
+// comes from the page (reps, tempo, rest, breath counts, pauses). Where the page gives none, the
+// defaults are shown as defaults and the person can change them; their choices are remembered.
+// Internally the state keeps its first name, S.cook, and the phase "cook".
 const K_TEXT = {
   en: { need: "Here's what you'll need:", up: (t, c) => `${t} ${t.startsWith("1 ") ? "is" : "are"} up.${c ? ` Check: ${c}.` : ""}`,
         started: (t) => `I've started a ${t} timer.`, last: "That was the last step.", left: (t) => `${t} left.`, none: "No timer is running.",
         added: "Added one more minute.", min: (n) => `${n} minute${n === 1 ? "" : "s"}`, sec: (n) => `${n} second${n === 1 ? "" : "s"}`,
-        ready: "Say “next” when you're ready.", waiting: "Waiting. Say “next” or “repeat” when you're ready.", more: "Say “one more minute” to add time, or “next” to go on." },
+        ready: "Say “next” when you're ready.", waiting: "Waiting. Say “next” or “repeat” when you're ready.", more: "Say “one more minute” to add time, or “next” to go on.",
+        getReady: "Get ready.", down: "Down", upW: "Up", hold: "Hold", rest: (n) => `Rest ${n} seconds.`, set: (i, n) => `Set ${i} of ${n}.`,
+        lastOne: "Last one.", wellDone: (s) => `Well done. ${s > 1 ? `That's all ${s} sets.` : "That's the set."}`, in: "Breathe in", out: "Breathe out",
+        rounds: (n) => `That's ${n} rounds. Let your breathing return to normal.`, sides: "Switch sides.", calmEnd: "That's the end. Take your time before you get up.",
+        sleepEnd: "Rest now. Sleep well.", slower: "Slower.", faster: "Faster.", quiet: "Quiet", repOf: (n, m) => `Rep ${n} of ${m}`,
+        setOf: (i, n) => `Set ${i} of ${n}`, round: (i, n) => `Round ${i} of ${n}`, restLabel: "Rest", nextRep: "Next rep" },
   hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का टाइमर लगा दिया है।`,
         last: "यह आख़िरी स्टेप था।", left: (t) => `${t} बाकी हैं।`, none: "कोई टाइमर नहीं चल रहा।", added: "एक मिनट और जोड़ दिया।",
-        min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "तैयार हों तो “आगे” कहिए।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।" },
+        min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "तैयार हों तो “आगे” कहिए।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।",
+        getReady: "तैयार हो जाइए।", down: "नीचे", upW: "ऊपर", hold: "रुकिए", rest: (n) => `${n} सेकंड आराम।`, set: (i, n) => `सेट ${i}, कुल ${n}।`,
+        lastOne: "आख़िरी बार।", wellDone: (s) => `बहुत बढ़िया। ${s > 1 ? `सारे ${s} सेट पूरे हुए।` : "सेट पूरा हुआ।"}`, in: "साँस अंदर", out: "साँस बाहर",
+        rounds: (n) => `${n} चक्र पूरे हुए। अब साँस सामान्य होने दीजिए।`, sides: "अब दूसरी तरफ़।", calmEnd: "अभ्यास पूरा हुआ। आराम से उठिए।",
+        sleepEnd: "अब आराम कीजिए। शुभ रात्रि।", slower: "धीरे।", faster: "तेज़।", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
+        setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `चक्र ${i} / ${n}`, restLabel: "आराम", nextRep: "अगली बार" },
   mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}चा टायमर लावला आहे.`,
         last: "ही शेवटची पायरी होती.", left: (t) => `${t} उरली आहेत.`, none: "कोणताही टायमर चालू नाही.", added: "आणखी एक मिनिट वाढवला.",
-        min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "तयार झालात की “पुढे” म्हणा.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा." },
+        min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "तयार झालात की “पुढे” म्हणा.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा.",
+        getReady: "तयार व्हा.", down: "खाली", upW: "वर", hold: "थांबा", rest: (n) => `${n} सेकंद विश्रांती.`, set: (i, n) => `सेट ${i}, एकूण ${n}.`,
+        lastOne: "शेवटचा.", wellDone: (s) => `छान. ${s > 1 ? `सगळे ${s} सेट पूर्ण झाले.` : "सेट पूर्ण झाला."}`, in: "श्वास आत", out: "श्वास बाहेर",
+        rounds: (n) => `${n} फेरे पूर्ण झाले. आता श्वास सामान्य होऊ द्या.`, sides: "आता दुसरी बाजू.", calmEnd: "सराव पूर्ण झाला. सावकाश उठा.",
+        sleepEnd: "आता विश्रांती घ्या. शुभ रात्री.", slower: "हळू.", faster: "जलद.", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
+        setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `फेरी ${i} / ${n}`, restLabel: "विश्रांती", nextRep: "पुढची वेळ" },
 };
 const kt = () => K_TEXT[S.plan && K_TEXT[S.plan.lang] ? S.plan.lang : "en"];
 function spoken(secs) {
   const m = Math.floor(secs / 60), s = secs % 60, t = kt();
   return [m ? t.min(m) : "", s ? t.sec(s) : ""].filter(Boolean).join(" ") || t.sec(0);
 }
+const KIND_LABEL = { cook: "Cook along", workout: "Workout", breathing: "Breathing", meditation: "Meditation", sleep: "Sleep wind-down", steps: "Step by step" };
+const CALM = new Set(["breathing", "meditation", "sleep"]);
+const KEY_PACE = "sutradhar:v1:pace";
+const DEFAULT_QUIET = { meditation: 20, sleep: 25, breathing: 12 };
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Wait ms of un-paused time. False if the guide was left or replaced meanwhile. Bounded by time. */
+async function holdFor(ms, c, gen, onTick) {
+  let left = Math.max(0, ms);
+  let last = performance.now();
+  while (left > 0) {
+    await sleepMs(Math.min(100, left));
+    if (S.cook !== c || S.gen !== gen || c.skip) return false;
+    const now = performance.now();
+    if (!c.paused) left -= now - last;
+    last = now;
+    if (onTick) onTick(Math.max(0, left));
+  }
+  return S.cook === c && S.gen === gen;
+}
+
+// --- sounds: short tones mark every change, so pace is clear even with the voice off
+let toneCtxRef = null;
+function toneCtx() {
+  try {
+    if (actx) return actx;
+    if (!toneCtxRef) toneCtxRef = new (window.AudioContext || window.webkitAudioContext)();
+    if (toneCtxRef.state === "suspended") toneCtxRef.resume().catch(() => {});
+    return toneCtxRef;
+  } catch (_) { return null; }
+}
+const TONES = { down: [620, 440, 0.24], up: [440, 640, 0.24], hold: [520, 520, 0.12], tick: [880, 880, 0.06],
+                in: [392, 523, 0.55], out: [523, 392, 0.65], rest: [440, 330, 0.4], bell: [528, 528, 2.6] };
+function tone(kind) {
+  const ctx = toneCtx();
+  const spec = TONES[kind];
+  if (!ctx || !spec) return;
+  const vol = (S.cook && S.cook.kind === "sleep" ? 0.06 : 0.14) * (S.cook ? S.cook.volume : 1);
+  const t0 = ctx.currentTime;
+  const parts = kind === "bell" ? [[1, 1], [2.01, 0.35], [3.02, 0.12]] : [[1, 1]];
+  for (const [mult, gain] of parts) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(spec[0] * mult, t0);
+    o.frequency.linearRampToValueAtTime(spec[1] * mult, t0 + Math.min(spec[2], 0.45));
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * gain), t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + spec[2]);
+    o.connect(g).connect(ctx.destination);
+    o.start(t0);
+    o.stop(t0 + spec[2] + 0.05);
+  }
+}
+
+// --- short spoken cues (counts, "down", "breathe in"): fetched once, played only when ready, never waited for
+const cueAudio = new Audio();
+const cues = new Map();
+function cue(text) {
+  if (!S.plan) return;
+  const key = `${S.plan.lang}|${text}`;
+  if (!cues.has(key)) {
+    const entry = { url: "" };
+    cues.set(key, entry);
+    if (S.voice === "ai") apiAudio(text, S.plan.lang).then((c) => { entry.url = c.url; }, () => { entry.failed = true; });
+    return;
+  }
+  const entry = cues.get(key);
+  if (entry.url && S.cook && !S.cook.paused) {
+    noteSaid(text);
+    cueAudio.src = entry.url;
+    cueAudio.volume = S.cook.volume;
+    cueAudio.play().catch(() => {});
+  }
+}
+function prefetchCues(list) { for (const t of list) if (!cues.has(`${S.plan.lang}|${t}`)) cue(t); }
+
+/** Speak a line in the guide's voice: slower and softer for calm kinds, never louder than the guide's volume. */
+async function say(c, text) {
+  if (!text) return true;
+  c.speaking = true; render();
+  audio.volume = c.volume;
+  const ok = await speakLine(text, S.plan.lang, CALM.has(c.kind) ? "calm" : "say");
+  if (S.cook === c) { c.speaking = false; audio.volume = 1; }
+  return ok;
+}
+
+// --- pace memory: per page and step, so the second session starts where you were comfortable
+async function loadPace(c, idx) {
+  const all = (await store.get(KEY_PACE)) || {};
+  const p = all[`${location.host}${location.pathname}#${idx}`] || {};
+  return { scale: Math.min(2.5, Math.max(0.5, Number(p.scale) || 1)), gap: Math.min(6, Math.max(0, Number.isFinite(p.gap) ? p.gap : 1)),
+           quiet: Math.min(120, Math.max(5, Number(p.quiet) || DEFAULT_QUIET[c.kind] || 20)) };
+}
+async function savePace(c) {
+  const all = (await store.get(KEY_PACE)) || {};
+  all[`${location.host}${location.pathname}#${c.i}`] = { scale: c.pace.scale, gap: c.pace.gap, quiet: c.pace.quiet };
+  const keys = Object.keys(all);
+  if (keys.length > 300) delete all[keys[0]];               // bounded
+  await store.set(KEY_PACE, all);
+}
+function adjustPace(c, what, dir) {
+  if (what === "speed") c.pace.scale = Math.round(Math.min(2.5, Math.max(0.5, c.pace.scale * (dir > 0 ? 1.2 : 1 / 1.2))) * 100) / 100;
+  if (what === "gap") c.pace.gap = Math.min(6, Math.max(0, c.pace.gap + dir * 0.5));
+  if (what === "quiet") c.pace.quiet = Math.min(120, Math.max(5, c.pace.quiet + dir * 5));
+  savePace(c);
+  render();
+}
 
 function startCook() {
   const p = S.plan;
   if (!p || !p.cook || !p.cook.steps || !p.cook.steps.length) return;
   stopSound();
+  const kind = p.cook.kind || "cook";
   const items = [];
   if (p.cook.ingredients && p.cook.ingredients.length) {
     items.push({ text: `${kt().need} ${p.cook.ingredients.join(", ")}.`.slice(0, 1400), seconds: 0, check: "", ing: true,
-                 anchor: (p.cook.ingredient_anchors || [])[0] || "" });
+                 plan: {}, anchors: p.cook.ingredient_anchors || [] });
   }
-  for (const st of p.cook.steps) items.push({ text: st.text, seconds: st.seconds || 0, check: st.check || "", anchor: st.anchor || "" });
-  S.cook = { i: 0, items, paused: false, speaking: false, timer: null, status: "" };
+  for (const st of p.cook.steps) {
+    items.push({ text: st.text, seconds: st.seconds || 0, check: st.check || "", plan: st.plan || {},
+                 anchors: (st.anchors && st.anchors.length ? st.anchors : [st.anchor || ""]) });
+  }
+  S.cook = { kind, i: 0, items, paused: false, speaking: false, timer: null, status: "", run: null, skip: false,
+             volume: 1, pace: { scale: 1, gap: 1, quiet: DEFAULT_QUIET[kind] || 20 }, sayEvery: false, sleepEnd: 0 };
   S.phase = "cook"; S.panel = "cook"; S.panelKey = "";
-  keepAwake(true);
+  toneCtx();                                     // created inside the tap, so it may play
+  keepAwake(kind !== "sleep");                   // a sleep wind-down lets the screen sleep
+  if (kind === "sleep") { S.cook.sleepEnd = Date.now() + 15 * 60000; startSleepWatch(); }
   render();
-  if (S.mic || hasRecognition()) startListening();
+  if (!CALM.has(kind) && (S.mic || hasRecognition())) startListening();
   cookSpeak();
 }
 
@@ -888,43 +1027,205 @@ function markCookStep() {
   const c = S.cook;
   if (!c) return;
   const it = c.items[c.i];
-  const els = (it.ing ? (S.plan.cook.ingredient_anchors || []) : [it.anchor]).map(findAnchor).filter(Boolean);
+  const els = (it.anchors || []).map(findAnchor).filter(Boolean);
   clearMarks();
   if (!els.length) return;
   ensurePageStyles();
   const el = els[0];
-  nowEl = el; el.setAttribute(NOW, "");
-  const ranges = els.map((x) => rangeFor(x, it.ing ? norm(x.textContent || "") : it.text));
-  const r = ranges[0];
+  nowEl = el; el.setAttribute(NOW, canHighlight ? "" : "box");
+  const ranges = els.map((x) => rangeFor(x, it.ing || els.length > 1 ? norm(x.textContent || "") : it.text));
   if (canHighlight) CSS.highlights.set("sutradhar-now", new Highlight(...ranges));
-  const rect = r.getBoundingClientRect();
-  if (rect.top < window.innerHeight * 0.12 || rect.bottom > window.innerHeight * 0.55) {
+  const r = ranges[0].getBoundingClientRect();
+  if (r.top < window.innerHeight * 0.12 || r.bottom > window.innerHeight * 0.5) {
     lastScrollAt = Date.now();
-    window.scrollBy({ top: rect.top - window.innerHeight * 0.2, behavior: MOTION_OK() ? "smooth" : "auto" });
+    window.scrollBy({ top: r.top - window.innerHeight * 0.18, behavior: MOTION_OK() ? "smooth" : "auto" });
   }
 }
 
+/** Run the current step: say it, then do what its plan asks; calm kinds move on by themselves. */
 async function cookSpeak() {
   const c = S.cook;
   if (!c) return;
-  const item = c.items[c.i];
-  c.paused = false; c.speaking = true; c.status = "";
+  const gen = S.gen;
+  const it = c.items[c.i];
+  const t = kt();
+  c.paused = false; c.skip = false; c.status = ""; c.run = null;
+  if (c.kind === "sleep") c.volume = Math.max(0.55, 1 - c.i * 0.08);       // the voice softens as you settle
   render(); markCookStep();
-  await speakLine(item.text, S.plan.lang, "say");
-  if (S.cook !== c || c.paused) return;
-  c.speaking = false;
-  if (item.seconds > 0 && !(c.timer && c.timer.step === c.i)) {
-    startCookTimer(item.seconds, item.check, c.i);
-    c.speaking = true; render();
-    await speakLine(kt().started(spoken(item.seconds)), S.plan.lang, "say");
-    if (S.cook !== c) return;
-    c.speaking = false;
+  if (CALM.has(c.kind) && c.i === 0) tone("bell");
+  await say(c, it.text);
+  if (S.cook !== c || S.gen !== gen || c.paused) return;
+  const p = it.plan || {};
+  let done = true;
+  if (c.kind === "workout" && p.reps) done = await runSets(c, gen, it);
+  else if (p.breath) done = await runBreath(c, gen, it);
+  else if (p.hold) done = await runHold(c, gen, it);
+  else if (p.pause) done = await runQuiet(c, gen, p.pause, false);
+  else if (it.seconds > 0 && !CALM.has(c.kind)) {
+    if (!(c.timer && c.timer.step === c.i)) {
+      startCookTimer(it.seconds, it.check, c.i);
+      await say(c, t.started(spoken(it.seconds)));
+    }
+  } else if (CALM.has(c.kind) && !it.ing) done = await runQuiet(c, gen, c.pace.quiet, true);
+  if (S.cook !== c || S.gen !== gen || !done) return;
+  c.run = null;
+  if (CALM.has(c.kind)) {
+    if (c.i + 1 < c.items.length) { c.i += 1; cookSpeak(); return; }
+    await finishCalm(c, gen);
+    return;
   }
-  c.status = c.i + 1 < c.items.length ? kt().ready : kt().last;
+  c.status = c.i + 1 < c.items.length ? t.ready : t.last;
   render();
 }
 
-let cookTick = null;
+async function runSets(c, gen, it) {
+  const p = it.plan, t = kt();
+  c.pace = await loadPace(c, c.i);
+  const tempo = { down: (p.tempo && p.tempo.down) || 2, hold: (p.tempo && p.tempo.hold) || 0, up: (p.tempo && p.tempo.up) || 1 };
+  const sets = p.sets || 1, reps = p.reps, rest = p.rest || 60;
+  c.run = { type: "reps", n: 0, of: reps, set: 1, sets, phase: "ready", left: 0, tempo, tempoDefault: !p.tempo, restDefault: !p.rest };
+  prefetchCues([t.down, t.upW, t.lastOne, ...Array.from({ length: reps }, (_, k) => String(k + 1))]);
+  render();
+  await say(c, t.getReady);
+  for (let k = 3; k >= 1; k--) {
+    c.run.phase = "ready"; c.run.left = k; renderGuideLive(); tone("tick");
+    if (!(await holdFor(1000, c, gen))) return false;
+  }
+  for (let set = 1; set <= sets; set++) {
+    c.run.set = set;
+    for (let n = 1; n <= reps; n++) {
+      c.run.n = n;
+      if (n === reps && reps > 1) { cue(t.lastOne); }
+      const phases = [["down", tempo.down], ["hold", tempo.hold], ["up", tempo.up]].filter(([, s]) => s > 0);
+      for (const [ph, secs] of phases) {
+        c.run.phase = ph;
+        tone(ph === "hold" ? "hold" : ph);
+        if (n === 1 && set === 1 && ph !== "hold") cue(ph === "down" ? t.down : t.upW);
+        if (!(await holdFor(secs * c.pace.scale * 1000, c, gen, (left) => { c.run.left = left / 1000; renderGuideLive(); }))) return false;
+      }
+      cue(String(n));
+      if (n < reps && c.pace.gap > 0) {
+        c.run.phase = "gap";
+        if (!(await holdFor(c.pace.gap * 1000, c, gen, (left) => { c.run.left = left / 1000; renderGuideLive(); }))) return false;
+      }
+    }
+    if (set < sets) {
+      c.run.phase = "rest";
+      tone("rest");
+      await say(c, t.rest(rest));
+      const ok = await holdFor(rest * 1000, c, gen, (left) => {
+        const s = Math.ceil(left / 1000);
+        if (s !== c.run.left && s <= 3 && s > 0) tone("tick");
+        c.run.left = s; renderGuideLive();
+      });
+      if (!ok && !c.skip) return false;
+      c.skip = false;
+      await say(c, t.set(set + 1, sets));
+    }
+  }
+  c.run.phase = "done";
+  tone("bell");
+  await say(c, t.wellDone(sets));
+  return true;
+}
+
+async function runBreath(c, gen, it) {
+  const p = it.plan, t = kt();
+  c.pace = await loadPace(c, c.i);
+  const b = { in: p.breath.in || 4, hold: p.breath.hold || 0, out: p.breath.out || p.breath.in || 4, hold2: p.breath.hold2 || 0 };
+  const cycles = p.cycles || 4;
+  c.run = { type: "breath", phase: "in", left: 0, cycle: 1, cycles, cyclesDefault: !p.cycles, b };
+  prefetchCues([t.in, t.out, t.hold]);
+  render();
+  for (let k = 1; k <= cycles; k++) {
+    c.run.cycle = k;
+    for (const ph of ["in", "hold", "out", "hold2"]) {
+      const secs = b[ph];
+      if (!secs) continue;
+      c.run.phase = ph;
+      const dur = secs * c.pace.scale;
+      setBreath(ph, dur);
+      tone(ph === "in" ? "in" : ph === "out" ? "out" : "hold");
+      if (k === 1 || c.sayEvery) cue(ph === "in" ? t.in : ph === "out" ? t.out : t.hold);
+      if (!(await holdFor(dur * 1000, c, gen, (left) => { c.run.left = left / 1000; renderGuideLive(); }))) { setBreath(null, 0); return false; }
+    }
+  }
+  setBreath(null, 0);
+  await say(c, t.rounds(cycles));
+  return true;
+}
+
+async function runHold(c, gen, it) {
+  const p = it.plan, t = kt();
+  const sides = p.sides || 1;
+  for (let side = 1; side <= sides; side++) {
+    if (side > 1) await say(c, t.sides);
+    c.run = { type: "hold", side, sides, left: p.hold, total: p.hold };
+    render();
+    const ok = await holdFor(p.hold * 1000, c, gen, (left) => {
+      const s = Math.ceil(left / 1000);
+      if (s !== Math.ceil(c.run.left) && s <= 3 && s > 0) tone("tick");
+      c.run.left = left / 1000; renderGuideLive();
+    });
+    if (!ok) return false;
+    tone("bell");
+  }
+  return true;
+}
+
+async function runQuiet(c, gen, seconds, isDefault) {
+  c.run = { type: "quiet", left: seconds, total: seconds, isDefault };
+  render();
+  return holdFor(seconds * 1000, c, gen, (left) => { c.run.left = left / 1000; renderGuideLive(); });
+}
+
+async function finishCalm(c, gen) {
+  const t = kt();
+  c.run = { type: "end" };
+  tone("bell");
+  await say(c, c.kind === "sleep" ? t.sleepEnd : t.calmEnd);
+  if (S.cook !== c || S.gen !== gen) return;
+  c.status = t.last;
+  render();
+}
+
+// the orb (and the circle in the card) breathe with you
+function setBreath(phase, seconds) {
+  const scale = phase === "in" || phase === "hold" ? 1.22 : 1;
+  bar.style.setProperty("--breath-dur", `${MOTION_OK() ? Math.max(0.2, seconds) : 0}s`);
+  bar.dataset.breath = phase || "";
+  bar.style.setProperty("--breath-scale", String(phase ? scale : 1));
+  const circle = cardEl.querySelector(".breath-circle");
+  if (circle) {
+    circle.style.setProperty("--breath-dur", `${MOTION_OK() ? Math.max(0.2, seconds) : 0}s`);
+    circle.dataset.phase = phase || "";
+  }
+}
+
+// sleep: a timer that fades the voice out, and a quiet screen
+let sleepWatch = null;
+function startSleepWatch() {
+  clearInterval(sleepWatch);
+  sleepWatch = setInterval(() => {
+    const c = S.cook;
+    if (!c || c.kind !== "sleep" || !c.sleepEnd) { clearInterval(sleepWatch); return; }
+    const left = c.sleepEnd - Date.now();
+    if (left <= 30000 && left > 0) { c.volume = Math.max(0.05, left / 30000 * 0.6); audio.volume = c.volume; cueAudio.volume = c.volume; }
+    if (left <= 0) { clearInterval(sleepWatch); exitCook(true); }
+    renderGuideLive();
+  }, 1000);
+}
+const SLEEP_STEPS = [15, 30, 45, 0];
+function cycleSleepTimer() {
+  const c = S.cook;
+  if (!c) return;
+  const now = c.sleepEnd ? Math.round((c.sleepEnd - Date.now()) / 60000) : 0;
+  const next = SLEEP_STEPS.find((m) => m > now + 1) ?? 0;
+  c.sleepEnd = next ? Date.now() + next * 60000 : 0;
+  if (next) startSleepWatch();
+  render();
+}
+
 function startCookTimer(seconds, check, step) {
   const c = S.cook;
   c.timer = { end: Date.now() + seconds * 1000, total: seconds, check, step, done: false };
@@ -932,6 +1233,7 @@ function startCookTimer(seconds, check, step) {
   cookTick = setInterval(tickCook, 250);
   tickCook();
 }
+let cookTick = null;
 function stopCookTimer() { clearInterval(cookTick); cookTick = null; }
 function tickCook() {
   const c = S.cook;
@@ -950,13 +1252,13 @@ async function timeUp(t) {
   chime();
   const c = S.cook;
   if (!c) return;
-  c.speaking = true; render();
-  await speakLine(kt().up(spoken(t.total), t.check), S.plan.lang, "say");
-  if (S.cook === c) { c.speaking = false; c.status = kt().more; render(); }
+  await say(c, kt().up(spoken(t.total), t.check));
+  if (S.cook === c) { c.status = kt().more; render(); }
 }
 function chime() {
   try {
-    const ctx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = toneCtx();
+    if (!ctx) return;
     [0, 0.35, 0.7].forEach((at) => {
       const o = ctx.createOscillator(), gn = ctx.createGain();
       o.frequency.value = 880;
@@ -970,31 +1272,44 @@ function chime() {
 function cookCommand(cmd) {
   const c = S.cook;
   if (!c) return;
-  const stop = () => { stopSound(); };
+  const t = kt();
+  const stop = () => { stopSound(); setBreath(null, 0); };
   if (cmd === "next") {
     stop();
-    if (c.i + 1 < c.items.length) { c.i += 1; cookSpeak(); } else { c.status = kt().last; speakLine(kt().last, S.plan.lang, "say"); }
-  } else if (cmd === "back") { stop(); if (c.i > 0) c.i -= 1; cookSpeak(); }
-  else if (cmd === "repeat") { stop(); cookSpeak(); }
-  else if (cmd === "wait") { stop(); c.paused = true; c.speaking = false; c.status = kt().waiting; }
+    if (c.run && c.run.type === "reps" && c.run.phase === "rest") { c.skip = true; return; }   // skip the rest, keep the set
+    c.skip = true;
+    if (c.i + 1 < c.items.length) { c.i += 1; S.gen++; cookSpeak(); } else { c.status = t.last; speakLine(t.last, S.plan.lang, "say"); }
+  } else if (cmd === "back") { stop(); c.skip = true; if (c.i > 0) c.i -= 1; S.gen++; cookSpeak(); }
+  else if (cmd === "repeat") { stop(); c.skip = true; S.gen++; cookSpeak(); }
+  else if (cmd === "wait") { stopSound(); c.paused = true; c.speaking = false; c.status = t.waiting; }
+  else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; if (!c.run) cookSpeak(); } }
+  else if (cmd === "slower") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", c.run && c.run.type === "quiet" ? 1 : 1); cue(t.slower); }
+  else if (cmd === "faster") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", -1); cue(t.faster); }
   else if (cmd === "time") {
-    stop();
-    const left = c.timer && !c.timer.done ? Math.max(0, Math.round((c.timer.end - Date.now()) / 1000)) : 0;
-    speakLine(left ? kt().left(spoken(left)) : kt().none, S.plan.lang, "say");
+    stopSound();
+    const left = c.timer && !c.timer.done ? Math.max(0, Math.round((c.timer.end - Date.now()) / 1000))
+      : c.run && c.run.left ? Math.ceil(c.run.left) : 0;
+    speakLine(left ? t.left(spoken(left)) : t.none, S.plan.lang, "say");
   } else if (cmd === "more") {
-    stop();
-    if (c.timer) {
+    stopSound();
+    if (c.run && (c.run.type === "quiet" || c.run.type === "hold")) { c.run.left += 60; }
+    else if (c.timer) {
       const base = c.timer.done ? Date.now() : c.timer.end;
       c.timer = { ...c.timer, end: base + 60000, total: c.timer.done ? 60 : c.timer.total + 60, done: false };
       clearInterval(cookTick); cookTick = setInterval(tickCook, 250);
     } else startCookTimer(60, "", c.i);
-    speakLine(kt().added, S.plan.lang, "say");
+    speakLine(t.added, S.plan.lang, "say");
   }
   render();
 }
-function exitCook() {
-  stopListening(); stopSound(); stopCookTimer(); keepAwake(false); clearMarks();
-  S.cook = null; S.phase = "asking"; S.panel = "confirm"; S.panelKey = "";
+function exitCook(sleepy) {
+  stopListening(); stopSound(); stopCookTimer(); keepAwake(false); clearMarks(); setBreath(null, 0);
+  clearInterval(sleepWatch);
+  if (S.cook) S.cook.skip = true;
+  S.gen++;
+  S.cook = null;
+  if (sleepy) { S.phase = "rest"; S.panel = null; render(); return; }
+  S.phase = "asking"; S.panel = "confirm"; S.panelKey = "";
   render();
 }
 
@@ -1003,7 +1318,7 @@ async function keepAwake(on) {
   try {
     if (on && "wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); }
     if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
-  } catch (_) { /* the screen may sleep; cooking still works */ }
+  } catch (_) { /* the screen may sleep; the guide still works */ }
 }
 
 // ===================================================================== voice commands (browser speech recognition, matched here by simple word rules)
@@ -1016,11 +1331,27 @@ const COMMANDS = [
   ["summary", /\b(summary|summarise|summarize)\b|सारांश/],
   ["no", /^(no|not now|nahin|nahi|नहीं|नको|नाही)$/],
   ["yes", /^(yes|yeah|read|read it|go ahead|sure|haan|ha|हाँ|हां|हो|वाचा|पढ़ो|पढ़िए)$/],
+  ["slower", /\b(slower|slow down|more slowly)\b|धीरे|हळू/],
+  ["faster", /\b(faster|speed up|quicker)\b|तेज़|तेज|जलद/],
   ["next", /\b(next|done|go on|continue|ready|okay|ok)\b|aage|agla|आगे|अगला|हो गया|पुढे|पुढचं|झालं/],
+  ["go", /\b(go|start|resume|carry on)\b|चलो|शुरू|सुरू/],
 ];
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const hasRecognition = () => !!Rec;
 let rec = null, recRestarts = 0, recWindow = 0;
+// Echo guard, part 2: the mic also hears our own short lines ("Get ready", "रुकिए"). Remember what was said
+// lately and ignore a result that is only an echo of it. Bounded list; one-word results need a fresh, short match.
+const said = [];
+const normSaid = (x) => String(x || "").toLowerCase().replace(/[.!?।,“”"':;]+/g, " ").replace(/\s+/g, " ").trim();
+function noteSaid(text) { said.push({ t: normSaid(text), at: Date.now() }); if (said.length > 12) said.shift(); }
+function isEcho(heard) {
+  const h = normSaid(heard), now = Date.now();
+  if (!h) return false;
+  const one = !h.includes(" ");
+  return said.some((x) => one
+    ? now - x.at < 3000 && x.t.split(" ").length <= 3 && x.t.split(" ").includes(h)
+    : now - x.at < 4000 + x.t.length * 80 && x.t.includes(h));
+}
 function matchCommand(heard) {
   const t = heard.toLowerCase().trim().replace(/[.!?।]+$/, "");
   for (const [cmd, re] of COMMANDS) if (re.test(t)) return cmd;
@@ -1042,7 +1373,7 @@ function startListening() {
     const words = heard.split(/\s+/).length;
     // Echo guard: the microphone also hears the narrator. Only short commands count while it speaks.
     const speaking = !audio.paused || (hasBrowserVoice() && speechSynthesis.speaking);
-    const echo = speaking && words > 4;
+    const echo = (speaking && words > 4) || isEcho(heard);
     if (echo) { render(); return; }
     onVoice(cmd, heard);
   };
@@ -1068,7 +1399,9 @@ function stopListening() {
 }
 function onVoice(cmd, heard) {
   if (S.phase === "cook") {
-    const c2 = cmd === "yes" ? "next" : cmd;
+    const resume = /\b(continue|resume|carry on|ready|ok|okay|yes)\b|चलो|जारी|सुरू/.test(heard.toLowerCase());
+    let c2 = cmd === "yes" ? "next" : cmd;
+    if (S.cook && S.cook.paused && (cmd === "yes" || (cmd === "next" && resume))) c2 = "go";
     if (c2 && c2 !== "no" && c2 !== "summary") cookCommand(c2); else render();
     return;
   }
@@ -1125,7 +1458,8 @@ function dockBottom() {
 
 function render() {
   const w = W();
-  const reading = S.phase === "reading" || S.phase === "turning" || S.phase === "cook";
+  // Calm guides (breathing, meditation, sleep) keep the orb round, so it can breathe with you.
+  const reading = S.phase === "reading" || S.phase === "turning" || (S.phase === "cook" && !(S.cook && CALM.has(S.cook.kind)));
   dock.dataset.side = S.side;
   dock.dataset.reading = String(reading);
   dock.dataset.look = S.look;
@@ -1157,7 +1491,7 @@ function render() {
   if (S.phase === "cook") {
     const waiting = !!(S.cook && S.cook.paused);
     playBtn.innerHTML = waiting ? ICON.play : ICON.pause;
-    playBtn.setAttribute("aria-label", waiting ? "Continue: repeat this step" : "Wait");
+    playBtn.setAttribute("aria-label", waiting ? "Continue" : "Wait");
   } else {
     playBtn.innerHTML = S.playing ? ICON.pause : (S.ended ? ICON.again : ICON.play);
     playBtn.setAttribute("aria-label", S.playing ? "Pause" : (S.ended ? "Read again" : "Play"));
@@ -1196,6 +1530,7 @@ function render() {
   }
 
   backChip.hidden = !(S.offFollow && S.phase === "reading" && S.playing);
+  veil.hidden = !(S.cook && S.cook.kind === "sleep");
   renderPanel();
   updateThread();
 }
@@ -1211,9 +1546,10 @@ function renderCaption() {
   else if (S.phase === "cook" && S.cook) {
     const c = S.cook, it = c.items[c.i];
     const steps = c.items.length - (c.items[0].ing ? 1 : 0);
-    main = it.text;
-    sub = it.ing ? w.ingredients : w.step(c.i + (c.items[0].ing ? 0 : 1), steps);
+    main = guideStatus(c) || it.text;
+    sub = it.ing ? w.ingredients : `${(w.guide && w.guide[c.kind]) || ""} · ${w.step(c.i + (c.items[0].ing ? 0 : 1), steps)}`;
     if (c.timer && !c.timer.done) sub += ` · ${fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)}`;
+    if (c.paused) sub += " · Paused";
   } else if (S.plan) {
     const b = S.plan.blocks[S.idx];
     const s = b && b.sents[Math.max(0, S.sent)];
@@ -1232,6 +1568,65 @@ function renderCaption() {
 }
 
 function fmtTime(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; }
+
+/** The phase word with its seconds, for the card (the rep count and set are shown on their own). */
+function phaseText(c) {
+  const r = c.run, t = kt();
+  if (!r) return "";
+  const left = Math.max(0, Math.ceil(r.left || 0));
+  if (r.phase === "ready") return `${t.getReady} ${left}`;
+  if (r.phase === "rest") return `${t.restLabel} · ${fmtTime(left)}`;
+  if (r.phase === "gap") return t.nextRep;
+  if (r.phase === "done") return t.wellDone(r.sets);
+  const ph = r.phase === "down" ? t.down : r.phase === "up" ? t.upW : r.phase === "hold" ? t.hold : "";
+  return ph ? `${ph} · ${left}` : "";
+}
+
+/** One short line for what the guide is doing right now (pill caption and screen readers). */
+function guideStatus(c) {
+  const r = c.run, t = kt();
+  if (!r) return "";
+  const left = Math.max(0, Math.ceil(r.left || 0));
+  if (r.type === "reps") {
+    if (r.phase === "ready") return `${t.getReady} ${left}`;
+    if (r.phase === "rest") return `${t.restLabel} · ${fmtTime(left)} · ${t.setOf(Math.min(r.set + 1, r.sets), r.sets)}`;
+    if (r.phase === "done") return t.wellDone(r.sets);
+    const ph = r.phase === "down" ? t.down : r.phase === "up" ? t.upW : r.phase === "hold" ? t.hold : "";
+    return `${t.repOf(r.n, r.of)}${ph ? ` · ${ph}` : ""} · ${t.setOf(r.set, r.sets)}`;
+  }
+  if (r.type === "breath") {
+    const ph = r.phase === "in" ? t.in : r.phase === "out" ? t.out : t.hold;
+    return `${ph} · ${left} · ${t.round(r.cycle, r.cycles)}`;
+  }
+  if (r.type === "hold") return `${t.hold} · ${fmtTime(left)}${r.sides > 1 ? ` · ${r.side}/${r.sides}` : ""}`;
+  if (r.type === "quiet") return `${t.quiet} · ${fmtTime(left)}`;
+  return "";
+}
+
+/** Update only the moving numbers in the guide card (no rebuild, so focus stays put). */
+function renderGuideLive() {
+  const c = S.cook;
+  if (!c) return;
+  const r = c.run;
+  const set = (sel, text) => { const el = cardEl.querySelector(sel); if (el && el.textContent !== text) el.textContent = text; };
+  const t = kt();
+  if (r && r.type === "reps") {
+    set(".g-count", `${r.n || 0}`);
+    set(".g-of", `/ ${r.of}`);
+    set(".g-set", t.setOf(r.set, r.sets));
+    set(".g-phase", phaseText(c));
+  } else if (r && r.type === "breath") {
+    set(".g-phase", r.phase === "in" ? t.in : r.phase === "out" ? t.out : t.hold);
+    set(".g-left", String(Math.max(0, Math.ceil(r.left || 0))));
+    set(".g-set", t.round(r.cycle, r.cycles));
+  } else if (r && (r.type === "hold" || r.type === "quiet")) {
+    set(".g-left", fmtTime(Math.max(0, Math.ceil(r.left || 0))));
+    const fill = cardEl.querySelector(".g-fill");
+    if (fill) fill.style.width = `${Math.round((1 - (r.left || 0) / Math.max(1, r.total || 1)) * 100)}%`;
+  }
+  if (c.kind === "sleep") set(".g-sleep", c.sleepEnd ? `Sleep timer: ${Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000))} min` : "Sleep timer: off");
+  renderCaption();
+}
 function renderTimer() {
   const c = S.cook;
   const t = cardEl.querySelector(".timer");
@@ -1251,7 +1646,13 @@ function panelKey() {
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
   if (p === "menu") return `menu|${S.speed}|${S.dim}|${S.auto}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
-  if (p === "cook") { const c = S.cook; return c ? `cook|${c.i}|${c.speaking}|${c.paused}|${c.status}|${!!c.timer}|${c.timer ? c.timer.done : ""}|${S.listening}|${S.heard}` : "cook"; }
+  if (p === "cook") {
+    const c = S.cook;
+    if (!c) return "cook";
+    const r = c.run || {};
+    return `cook|${c.kind}|${c.i}|${c.speaking}|${c.paused}|${c.status}|${!!c.timer}|${c.timer ? c.timer.done : ""}|${S.listening}|${S.heard}`
+      + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}`;
+  }
   return p;
 }
 
@@ -1282,7 +1683,7 @@ const PANELS = {
       h("button", { class: "btn primary", type: "button", lang, onclick: () => startReading(0), html: ICON.play }, w.read),
       h("button", { class: "btn", type: "button", lang, onclick: showSummary }, w.summary),
       h("button", { class: "btn", type: "button", lang, onclick: () => { S.panel = "onepart"; S.panelKey = ""; render(); focusFirst(); } }, w.onepart),
-      p.cook && p.cook.steps && p.cook.steps.length ? h("button", { class: "btn", type: "button", lang, onclick: startCook }, w.cook) : null);
+      p.cook && p.cook.steps && p.cook.steps.length ? h("button", { class: "btn guide-btn", type: "button", lang, "data-kind": p.cook.kind || "cook", onclick: startCook }, (w.guide && w.guide[p.cook.kind || "cook"]) || w.cook) : null);
     const skipped = p.result.skipped ? h("p", { class: "note", lang }, w.skip(p.result.skipped)) : null;
     const gist = smart && p.result.summary && norm(p.result.summary) !== norm(p.result.topic || "") ? h("p", { class: "lead", lang }, p.result.summary) : null;
     const foot = h("div", { class: "row end" },
@@ -1352,30 +1753,77 @@ const PANELS = {
     ];
   },
   cook() {
-    const c = S.cook, w = W();
+    const c = S.cook, w = W(), t = kt();
     if (!c) return [];
     const it = c.items[c.i];
+    const r = c.run || {};
     const lang = S.plan.lang === "other" ? "" : S.plan.lang;
     const steps = c.items.length - (c.items[0].ing ? 1 : 0);
-    const timer = c.timer ? h("div", { class: "timer", "data-done": String(!!c.timer.done) },
-      h("div", { class: "time", "aria-live": "off" }, fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)),
-      h("div", { class: "track" }, h("div", { class: "fill" })),
-      h("p", { class: "note", lang }, c.timer.done ? "Time's up" : c.timer.check ? `Then check: ${c.timer.check}` : "Timer running")) : null;
-    const btn = (label, cmd, extra) => h("button", { class: `btn${extra || ""}`, type: "button", onclick: () => cookCommand(cmd) }, label);
+    const btn = (label, cmd, extra, aria) => h("button", { class: `btn${extra || ""}`, type: "button", "aria-label": aria || null, onclick: () => cookCommand(cmd) }, label);
+    const stepper = (label, value, what, note) => h("div", { class: "pace-row" },
+      h("span", { class: "pace-label" }, label),
+      h("button", { class: "ib small", type: "button", "aria-label": `Less: ${label}`, onclick: () => adjustPace(c, what, -1) }, "−"),
+      h("span", { class: "pace-val", "aria-live": "polite" }, value),
+      h("button", { class: "ib small", type: "button", "aria-label": `More: ${label}`, onclick: () => adjustPace(c, what, 1) }, "+"),
+      note ? h("span", { class: "note" }, note) : null);
+    const sleepBtn = () => c.kind !== "sleep" ? null : h("button", { class: "btn quiet", type: "button", onclick: cycleSleepTimer }, h("span", { class: "g-sleep" },
+      c.sleepEnd ? `Sleep timer: ${Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000))} min` : "Sleep timer: off"));
+    const waitGo = h("button", { class: "btn primary", type: "button", onclick: () => cookCommand(c.paused ? "go" : "wait") }, c.paused ? "Continue" : "Wait");
+    let widget = null, controls = null;
+    if (r.type === "reps") {
+      widget = r.phase === "rest"
+        ? h("div", { class: "g-panel" }, h("p", { class: "label" }, t.restLabel), h("div", { class: "g-big g-phase" }, phaseText(c)),
+            h("div", { class: "row" }, btn("Skip rest", "next"), btn("+1 minute", "more")))
+        : h("div", { class: "g-panel" },
+            h("div", { class: "g-counter" }, h("span", { class: "g-count" }, String(r.n || 0)), h("span", { class: "g-of" }, `/ ${r.of}`)),
+            h("p", { class: "g-set label" }, t.setOf(r.set, r.sets)),
+            h("p", { class: "g-phase lead", "aria-live": "off" }, phaseText(c)),
+            h("p", { class: "note" }, `Tempo ${r.tempo.down}–${r.tempo.hold}–${r.tempo.up} s (down–hold–up)${r.tempoDefault ? ", a default: the page gives none" : ", from the page"}.`));
+      controls = [h("div", { class: "row" }, btn(t.slower.replace(/[.।]$/, ""), "slower"), waitGo, btn(t.faster.replace(/[.।]$/, ""), "faster")),
+                  stepper("Gap between reps", `${c.pace.gap} s`, "gap", "Remembered for this exercise.")];
+    } else if (r.type === "breath") {
+      widget = h("div", { class: "g-panel breath" },
+        h("div", { class: "breath-circle", "data-phase": r.phase || "" }, h("span", { class: "g-phase" }, r.phase === "in" ? t.in : r.phase === "out" ? t.out : t.hold), h("span", { class: "g-left" }, String(Math.ceil(r.left || 0)))),
+        h("p", { class: "g-set label" }, t.round(r.cycle || 1, r.cycles)),
+        h("p", { class: "note" }, `${r.b.in}–${r.b.hold}–${r.b.out}${r.b.hold2 ? `–${r.b.hold2}` : ""} s (in–hold–out)${r.cyclesDefault ? "; 4 rounds is a default" : ""}.`));
+      controls = [h("div", { class: "row" }, btn(t.slower.replace(/[.।]$/, ""), "slower"), waitGo, btn(t.faster.replace(/[.।]$/, ""), "faster")),
+                  h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", "aria-pressed": String(c.sayEvery), onclick: () => { c.sayEvery = !c.sayEvery; render(); } },
+                    c.sayEvery ? "Saying every breath" : "Say every breath"), btn("Skip", "next", " quiet"), sleepBtn())];
+    } else if (r.type === "hold" || r.type === "quiet") {
+      widget = h("div", { class: "g-panel" },
+        h("p", { class: "label" }, r.type === "hold" ? `${t.hold}${r.sides > 1 ? ` · ${r.side}/${r.sides}` : ""}` : t.quiet),
+        h("div", { class: "g-big g-left" }, fmtTime(Math.ceil(r.left || 0))),
+        h("div", { class: "track" }, h("div", { class: "fill g-fill" })));
+      controls = [h("div", { class: "row" }, btn("Back", "back"), waitGo, btn("Next", "next")),
+                  r.type === "quiet" && r.isDefault ? stepper("Quiet between steps", `${c.pace.quiet} s`, "quiet", "A default; remembered.") : null,
+                  sleepBtn() ? h("div", { class: "row" }, sleepBtn()) : null];
+    } else if (c.timer) {
+      widget = h("div", { class: "timer", "data-done": String(!!c.timer.done) },
+        h("div", { class: "time", "aria-live": "off" }, fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)),
+        h("div", { class: "track" }, h("div", { class: "fill" })),
+        h("p", { class: "note", lang }, c.timer.done ? "Time's up" : c.timer.check ? `Then check: ${c.timer.check}` : "Timer running"));
+    }
+    if (!controls) {
+      controls = CALM.has(c.kind)
+        ? [h("div", { class: "row" }, btn("Back", "back"), waitGo, btn("Next", "next")), sleepBtn() ? h("div", { class: "row" }, sleepBtn()) : null]
+        : [h("div", { class: "cook-grid" },
+            btn("Back", "back"), btn("Repeat", "repeat"), btn(c.paused ? "Waiting" : "Wait", "wait"),
+            btn("+1 minute", "more"), btn("Time left", "time"), btn("Next", "next", " primary"))];
+    }
+    const say = c.kind === "workout" ? "next · wait · go · slower · faster · repeat · back · time left"
+      : CALM.has(c.kind) ? "wait · go · slower · faster · next · back" : "next · wait · repeat · back · time left · one more minute";
     return [
       h("div", { class: "card-head" },
-        h("p", { class: "label", lang }, it.ing ? w.ingredients : w.step(c.i + (c.items[0].ing ? 0 : 1), steps)),
-        h("button", { class: "ib", type: "button", "aria-label": "Leave cook-along", html: ICON.close, onclick: exitCook })),
+        h("p", { class: "label", lang }, it.ing ? w.ingredients : `${(w.guide && w.guide[c.kind]) || ""} · ${w.step(c.i + (c.items[0].ing ? 0 : 1), steps)}`),
+        h("button", { class: "ib", type: "button", "aria-label": "Leave the guide", html: ICON.close, onclick: () => exitCook(false) })),
       h("p", { class: "step", lang }, it.text),
-      timer,
-      h("div", { class: "cook-grid" },
-        btn("Back", "back"), btn("Repeat", "repeat"), btn(c.paused ? "Waiting" : "Wait", "wait"),
-        btn("+1 minute", "more"), btn("Time left", "time"), btn("Next", "next", " primary")),
+      widget,
+      ...controls,
       h("div", { class: "row end" },
         hasRecognition() ? h("span", { class: "listening", "data-on": String(S.listening) }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? "Listening" : "Voice off") : h("span", { class: "note" }, "Voice commands need Chrome."),
         hasRecognition() ? micToggle(S.listening ? "Turn voice off" : "Turn voice on") : null),
-      h("p", { class: "hint", lang }, c.speaking ? "Speaking…" : (c.status || kt().ready)),
-      hasRecognition() ? h("p", { class: "hint" }, `Say: next · wait · repeat · back · time left · one more minute${S.heard ? `  (heard: “${S.heard}”)` : ""}`) : null,
+      h("p", { class: "hint", lang }, c.speaking ? "Speaking…" : (c.status || (CALM.has(c.kind) ? "" : kt().ready))),
+      hasRecognition() ? h("p", { class: "hint" }, `Say: ${say}${S.heard ? `  (heard: “${S.heard}”)` : ""}`) : null,
     ];
   },
 };
@@ -1485,7 +1933,7 @@ function bind() {
   window.addEventListener("pointercancel", onPointerUp);
   playBtn.addEventListener("click", () => {
     unlockAudio();
-    if (S.phase === "cook") { cookCommand(S.cook && S.cook.paused ? "repeat" : "wait"); return; }
+    if (S.phase === "cook") { cookCommand(S.cook && S.cook.paused ? "go" : "wait"); return; }
     if (S.ended) { startReading(0); return; }
     S.playing ? pause() : play();
   });
@@ -1545,14 +1993,15 @@ function bind() {
 // ===================================================================== demo strip (sample sites only)
 const SITES = [
   ["news-en", "News"], ["story-1", "Story"], ["recipe-en", "Recipe"], ["article-hi", "हिन्दी"],
-  ["article-mr", "मराठी"], ["forum-en", "Forum"], ["reference-en", "Encyclopedia"],
+  ["article-mr", "मराठी"], ["workout-en", "Workout"], ["breathing-en", "Breathing"], ["sleep-hi", "नींद"],
+  ["forum-en", "Forum"], ["reference-en", "Encyclopedia"],
 ];
 function mountStrip() {
   stripHost = document.createElement("sutradhar-strip");
   const root = stripHost.attachShadow({ mode: "open" });
   adoptStyles(root, SD_CSS);
   const current = SAMPLE.startsWith("story-") ? "story-1" : SAMPLE;
-  const links = SITES.map(([id, label]) => h("a", { href: `/site/${id}`, "aria-current": id === current ? "page" : null, lang: /[^\x00-\x7F]/.test(label) ? (id.endsWith("hi") ? "hi" : "mr") : null }, label));
+  const links = SITES.map(([id, label]) => h("a", { href: `/site/${id}`, "aria-current": id === current ? "page" : null, lang: /[^\x00-\x7F]/.test(label) ? (id.endsWith("-hi") ? "hi" : "mr") : null }, label));
   const select = h("select", { class: "field", "aria-label": "Choose a sample site", onchange: (e) => location.assign(e.target.value) },
     ...SITES.map(([id, label]) => h("option", { value: id === "read" ? "/read" : `/site/${id}`, selected: id === current || null }, label)),
     h("option", { value: "/read" }, "Your own link or text"), h("option", { value: "/about" }, "About Sutradhar"));
@@ -1592,5 +2041,7 @@ async function mount() {
 
 window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(), stop: stopAll,
   _state: () => ({ phase: S.phase, panel: S.panel, idx: S.idx, sent: S.sent, playing: S.playing, ended: S.ended, voice: S.voice,
-                   blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow }) };
+                   blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
+                   guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
+                                     scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd } : null }) };
 mount();

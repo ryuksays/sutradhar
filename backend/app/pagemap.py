@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
+from . import guide
 from .config import PROMPT_VERSION
 from .gemini import FOCUS_SCHEMA, FOCUS_SYSTEM, SUMMARY_SCHEMA, SUMMARY_SYSTEM
 from .segmenter import Link, PageParts, Segment
@@ -51,7 +52,9 @@ _DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*(?:(?:to|-|–)\s*\d+(?:\.\d+)?\s*)?"
                        r"(seconds?|secs?|minutes?|mins?|hours?|hrs?|सेकंड|मिनट|मिनिटे|मिनिटां|मिनिट|तास|घंटे|घंटा)", re.I)
 _UNIT_S = {"sec": 1, "min": 60, "hou": 3600, "hrs": 3600, "hr": 3600, "से": 1, "मि": 60, "ता": 3600, "घं": 3600}
 _CHECK = re.compile(r"((?:until|till|जब तक|पर्यंत)\b[^.;।]*|[^.;।]*\b(?:should|look for|check)\b[^.।]*[.।]?)", re.I)
-_METHOD_HEAD = re.compile(r"method|steps|instructions|directions|procedure|how to make|preparation|विधि|बनाने|कृती|पद्धत", re.I)
+_METHOD_HEAD = re.compile(r"method|steps|instructions|directions|procedure|how to make|how to do|how to practi[cs]e|"
+                          r"the practice|the routine|the exercise|preparation|विधि|बनाने|करने का तरीका|कैसे करें|अभ्यास|"
+                          r"कृती|पद्धत|कसे करावे|सराव", re.I)
 _MATERIAL_HEAD = re.compile(r"ingredients|you will need|what you need|materials|सामग्री|साहित्य", re.I)
 MAX_TIMER_S = 7_200
 
@@ -381,11 +384,15 @@ def assemble(parts: PageParts, sel: Selection, *, mode: str, notice: str | None,
     sections = [{"title": t, "block": block_of[f]} for t, f in sel.sections if f in block_of]
     cook = None
     if sel.steps:
-        cook = {"ingredients": [by_id[m].text for m in sel.materials_ids if m in by_id],
+        # Guided mode (cook-along grown up): the page's steps plus the timing they state in their own
+        # words (reps, tempo, rest, breath counts, pauses). Deterministic; see guide.py.
+        raw = [{"text": by_id[x["id"]].text, "seconds": x["seconds"], "check": x["check"], "anchor": by_id[x["id"]].anchor}
+               for x in sel.steps if x["id"] in by_id]
+        g = guide.build(parts.title or sel.topic, raw, bool(sel.materials_ids), sel.page_kind)
+        cook = {"kind": g["kind"],
+                "ingredients": [by_id[m].text for m in sel.materials_ids if m in by_id],
                 "ingredient_anchors": [by_id[m].anchor for m in sel.materials_ids if m in by_id],
-                "steps": [{"text": by_id[x["id"]].text, "seconds": x["seconds"], "check": x["check"],
-                           "anchor": by_id[x["id"]].anchor}
-                          for x in sel.steps if x["id"] in by_id]}
+                "steps": g["steps"]}
     return {
         "sections": sections,
         "cook": cook,

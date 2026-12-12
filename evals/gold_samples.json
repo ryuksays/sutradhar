@@ -1,154 +1,208 @@
 {
-  "_about": "Expected results for the built-in sample pages. Same format as the real-page evals in chunk D. must_include: phrases that must be read. must_exclude: clutter that must never be read. next: expected next sample (null = no next page).",
-  "news-en": {
-    "language": "en",
-    "must_include": [
-      "Volunteers turn a forgotten stepwell",
-      "For most of the last thirty years",
-      "A garden that asks you to slow down",
-      "That turned out to be enough."
-    ],
-    "must_exclude": [
-      "ADVERTISEMENT",
-      "hunter2",
-      "reader@example.com",
-      "We use cookies",
-      "Rohan P",
-      "Trending now",
-      "Home loans",
-      "Get the morning brief",
-      "Share on X",
-      "sample page made for"
-    ],
-    "next": null
-  },
-  "article-hi": {
-    "language": "hi",
-    "must_include": [
-      "रात में पढ़ने की आदत",
-      "बीस-बीस-बीस का नियम",
-      "सुनना भी पढ़ना है",
-      "नेत्र विशेषज्ञ"
-    ],
-    "must_exclude": [
-      "विज्ञापन",
-      "कुकीज़",
-      "राहुल",
-      "लोकप्रिय लेख",
-      "न्यूज़लेटर",
-      "नमूना पेज"
-    ],
-    "next": null
-  },
-  "article-mr": {
-    "language": "mr",
-    "must_include": [
-      "पावसाळ्यातील सह्याद्री",
-      "पहिला पाऊस पडला",
-      "ढगांच्या आत चालताना",
-      "स्वागत करतो"
-    ],
-    "must_exclude": [
-      "जाहिरात",
-      "कुकीज",
-      "स्नेहा",
-      "राजगडची एक रात्र",
-      "नमुना पान"
-    ],
-    "next": null
-  },
-  "story-1": {
-    "language": "en",
-    "must_include": [
-      "The Lamplighter of Kasba Peth",
-      "Every evening at a quarter to seven",
-      "In thirty-one years, that had never happened."
-    ],
-    "must_exclude": [
-      "Can't wait for the next part",
-      "The Salt Road",
-      "Learn to write fiction"
-    ],
-    "next": "story-2"
-  },
-  "story-2": {
-    "language": "en",
-    "must_include": [
-      "The next evening, Govind left home ten minutes early",
-      "he did not fall asleep the moment he lay down"
-    ],
-    "must_exclude": [
-      "Next part please",
-      "The Salt Road"
-    ],
-    "next": "story-3"
-  },
-  "story-3": {
-    "language": "en",
-    "must_include": [
-      "On the fourth evening",
-      "the eleventh lamp was always the first to be lit",
-      "The End."
-    ],
-    "must_exclude": [
-      "I did not expect to cry",
-      "The Salt Road",
-      "More by this author"
-    ],
-    "next": null
-  },
-  "recipe-en": {
-    "language": "en",
-    "must_include": [
-      "Aaji's Kanda Poha",
-      "Ingredients",
-      "2 cups thick poha (flattened rice)",
-      "Salt and sugar to taste",
-      "Rinse the poha in a sieve",
-      "serve hot"
-    ],
-    "must_exclude": [
-      "ADVERTISEMENT",
-      "Made this today",
-      "Sabudana",
-      "Get weekly recipes",
-      "Jump to recipe",
-      "cookies"
-    ],
-    "next": null
-  },
-  "forum-en": {
-    "language": "en",
-    "must_include": [
-      "How can a working adult learn to read Marathi",
-      "I moved to Pune for work",
-      "Yes, it's realistic",
-      "Listen while you read",
-      "Children's books"
-    ],
-    "must_exclude": [
-      "Hot questions",
-      "sourdough",
-      "Sponsored",
-      "Bookmarking this",
-      "marathilanguage-learning"
-    ],
-    "next": null
-  },
-  "reference-en": {
-    "language": "en",
-    "must_include": [
-      "A stepwell is a well or pond",
-      "The earliest stepwells",
-      "Many stepwells fell out of use"
-    ],
-    "must_exclude": [
-      "[edit]",
-      "Water Architecture of Western India",
-      "What links here",
-      "Categories",
-      "Contents"
-    ],
-    "next": null
-  }
+ "_about": "Expected results for the built-in sample pages. Same format as the real-page evals in chunk D. must_include: phrases that must be read. must_exclude: clutter that must never be read. next: expected next sample (null = no next page).",
+ "news-en": {
+  "language": "en",
+  "must_include": [
+   "Volunteers turn a forgotten stepwell",
+   "For most of the last thirty years",
+   "A garden that asks you to slow down",
+   "That turned out to be enough."
+  ],
+  "must_exclude": [
+   "ADVERTISEMENT",
+   "hunter2",
+   "reader@example.com",
+   "We use cookies",
+   "Rohan P",
+   "Trending now",
+   "Home loans",
+   "Get the morning brief",
+   "Share on X",
+   "sample page made for"
+  ],
+  "next": null
+ },
+ "article-hi": {
+  "language": "hi",
+  "must_include": [
+   "रात में पढ़ने की आदत",
+   "बीस-बीस-बीस का नियम",
+   "सुनना भी पढ़ना है",
+   "नेत्र विशेषज्ञ"
+  ],
+  "must_exclude": [
+   "विज्ञापन",
+   "कुकीज़",
+   "राहुल",
+   "लोकप्रिय लेख",
+   "न्यूज़लेटर",
+   "नमूना पेज"
+  ],
+  "next": null
+ },
+ "article-mr": {
+  "language": "mr",
+  "must_include": [
+   "पावसाळ्यातील सह्याद्री",
+   "पहिला पाऊस पडला",
+   "ढगांच्या आत चालताना",
+   "स्वागत करतो"
+  ],
+  "must_exclude": [
+   "जाहिरात",
+   "कुकीज",
+   "स्नेहा",
+   "राजगडची एक रात्र",
+   "नमुना पान"
+  ],
+  "next": null
+ },
+ "story-1": {
+  "language": "en",
+  "must_include": [
+   "The Lamplighter of Kasba Peth",
+   "Every evening at a quarter to seven",
+   "In thirty-one years, that had never happened."
+  ],
+  "must_exclude": [
+   "Can't wait for the next part",
+   "The Salt Road",
+   "Learn to write fiction"
+  ],
+  "next": "story-2"
+ },
+ "story-2": {
+  "language": "en",
+  "must_include": [
+   "The next evening, Govind left home ten minutes early",
+   "he did not fall asleep the moment he lay down"
+  ],
+  "must_exclude": [
+   "Next part please",
+   "The Salt Road"
+  ],
+  "next": "story-3"
+ },
+ "story-3": {
+  "language": "en",
+  "must_include": [
+   "On the fourth evening",
+   "the eleventh lamp was always the first to be lit",
+   "The End."
+  ],
+  "must_exclude": [
+   "I did not expect to cry",
+   "The Salt Road",
+   "More by this author"
+  ],
+  "next": null
+ },
+ "recipe-en": {
+  "language": "en",
+  "must_include": [
+   "Aaji's Kanda Poha",
+   "Ingredients",
+   "2 cups thick poha (flattened rice)",
+   "Salt and sugar to taste",
+   "Rinse the poha in a sieve",
+   "serve hot"
+  ],
+  "must_exclude": [
+   "ADVERTISEMENT",
+   "Made this today",
+   "Sabudana",
+   "Get weekly recipes",
+   "Jump to recipe",
+   "cookies"
+  ],
+  "next": null
+ },
+ "forum-en": {
+  "language": "en",
+  "must_include": [
+   "How can a working adult learn to read Marathi",
+   "I moved to Pune for work",
+   "Yes, it's realistic",
+   "Listen while you read",
+   "Children's books"
+  ],
+  "must_exclude": [
+   "Hot questions",
+   "sourdough",
+   "Sponsored",
+   "Bookmarking this",
+   "marathilanguage-learning"
+  ],
+  "next": null
+ },
+ "reference-en": {
+  "language": "en",
+  "must_include": [
+   "A stepwell is a well or pond",
+   "The earliest stepwells",
+   "Many stepwells fell out of use"
+  ],
+  "must_exclude": [
+   "[edit]",
+   "Water Architecture of Western India",
+   "What links here",
+   "Categories",
+   "Contents"
+  ],
+  "next": null
+ },
+ "workout-en": {
+  "language": "en",
+  "must_include": [
+   "Bench dips for beginners",
+   "A sturdy chair or bench",
+   "Do 3 sets of 10 reps",
+   "triceps stretch",
+   "Keep your shoulders down"
+  ],
+  "must_exclude": [
+   "Whey protein",
+   "Next workout",
+   "my arms are sore",
+   "Popular workouts",
+   "Get a new workout",
+   "personalise your workouts"
+  ],
+  "next": null
+ },
+ "breathing-en": {
+  "language": "en",
+  "must_include": [
+   "4-7-8 breathing",
+   "Breathe in quietly through your nose for 4 seconds",
+   "Hold your breath for 7 seconds",
+   "Repeat this cycle 4 times",
+   "Why it helps"
+  ],
+  "must_exclude": [
+   "Premium",
+   "box breathing please",
+   "Next practice",
+   "One calm minute",
+   "uses cookies"
+  ],
+  "next": null
+ },
+ "sleep-hi": {
+  "language": "hi",
+  "must_include": [
+   "नींद से पहले 10 मिनट",
+   "बत्ती धीमी कर दें",
+   "इसे ४ बार दोहराएँ",
+   "नींद को अपने आप आने दें"
+  ],
+  "must_exclude": [
+   "विज्ञापन",
+   "तकिया",
+   "अगला लेख",
+   "बहुत अच्छा लेख",
+   "हर हफ़्ते"
+  ],
+  "next": null
+ }
 }

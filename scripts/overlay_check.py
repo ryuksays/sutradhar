@@ -113,7 +113,8 @@ LINE = """() => {
 }"""
 
 
-SITES = ["news-en", "story-1", "story-2", "story-3", "recipe-en", "article-hi", "article-mr", "forum-en", "reference-en"]
+SITES = ["news-en", "story-1", "story-2", "story-3", "recipe-en", "article-hi", "article-mr", "forum-en", "reference-en",
+         "workout-en", "breathing-en", "sleep-hi"]
 
 
 def sites_fit(browser, view: str) -> None:
@@ -302,6 +303,59 @@ def cook_flow(browser, view: str, mic: str) -> None:
     ctx.close()
 
 
+def guided_flow(browser, view: str) -> None:
+    """Workout pacer counts reps, pace is adjustable and remembered; breathing changes phase; sleep shows its veil."""
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    page.locator("sutradhar-overlay .card .guide-btn").click()
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    for _ in range(3):                                    # warm-up, set-up, then the sets step
+        before = page.evaluate(STATE)["guide"]["i"]
+        page.wait_for_timeout(400)
+        card_btn(page, "Next").click()
+        wait_state(page, f"s.guide && s.guide.i === {before + 1}", 5)
+    counted = wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'reps' && s.guide.run.n >= 2", 40)
+    shot(page, f"{view}-20-workout")
+    check(f"O-guide/{view}/workout", counted, "the rep pacer starts and counts (rep 2 reached)")
+    scale0 = page.evaluate(STATE)["guide"]["scale"]
+    card_btn(page, "Slower").click()
+    page.wait_for_timeout(300)
+    g = page.evaluate(STATE)["guide"]
+    stored = page.evaluate("() => localStorage.getItem('sutradhar:v1:pace') || ''")
+    check(f"O-guide/{view}/pace", g["scale"] > scale0 and '"scale"' in stored, f"pace {scale0} -> {g['scale']}, remembered: {bool(stored)}")
+    ctx.close()
+
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    page.locator("sutradhar-overlay .card .guide-btn").click()
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    page.wait_for_timeout(400)
+    card_btn(page, "Next").click()
+    inhale = wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath' && s.guide.run.phase === 'in'", 20)
+    held = wait_state(page, "s.guide && s.guide.run && s.guide.run.phase === 'hold'", 10)
+    orb_breathes = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.bar').dataset.breath || ''")
+    shot(page, f"{view}-21-breathing")
+    check(f"O-guide/{view}/breath", inhale and held and orb_breathes == "hold", f"in -> hold; orb breathes: {orb_breathes or 'no'}")
+    ctx.close()
+
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    page.locator("sutradhar-overlay .card .guide-btn").click()
+    ok = wait_state(page, "s.guide && s.guide.kind === 'sleep' && s.guide.sleepEnd > 0")
+    veil = page.evaluate("() => !document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.veil').hidden")
+    shot(page, f"{view}-22-sleep")
+    check(f"O-guide/{view}/sleep", ok and veil, f"sleep timer set: {ok}; quiet screen: {veil}")
+    errs = [e for e in page._sd_errors if "favicon" not in e]  # type: ignore[attr-defined]
+    check(f"O-guide/{view}/console", not errs, "; ".join(errs[:3]) or "no console errors")
+    ctx.close()
+
+
 def problem_flows(browser, view: str) -> None:
     # offline
     ctx, page = new_page(browser, view)
@@ -434,6 +488,7 @@ def main() -> int:
             turning_flow(browser, view)
             cook_flow(browser, view, "ok")
             cook_flow(browser, view, "blocked")
+            guided_flow(browser, view)
             problem_flows(browser, view)
         keyboard_and_motion(browser)
         liquid(browser)
