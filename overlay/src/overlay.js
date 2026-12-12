@@ -39,6 +39,7 @@ const KEY_PREFS = "sutradhar:v1:prefs";
 const KEY_POS = "sutradhar:v1:pos";
 const KEY_CONTINUE = "sutradhar:v1:continue";
 const KEY_BOOKMARKS = "sutradhar:v1:bookmarks";
+const KEY_ROUTINES = "sutradhar:v1:routines";
 const MOTION_OK = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
 const COARSE = () => matchMedia("(pointer: coarse)").matches;
 
@@ -252,7 +253,7 @@ const S = {
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
-  cook: null, gen: 0, live: "", kbd: false,
+  cook: null, gen: 0, live: "", kbd: false, routines: [],
 };
 
 // ===================================================================== DOM: one host, one shadow root, built once
@@ -1215,7 +1216,9 @@ const K_TEXT = {
           breath: (b, def) => `${b} s (in–hold–out)${def ? "; 4 rounds is a default" : ""}.`,
           listening: "Listening", voiceOff: "Voice off", turnOn: "Turn voice on", turnOff: "Turn voice off", needChrome: "Voice commands need Chrome.",
           speaking: "Speaking…", say: "Say", timesUp: "Time's up", thenCheck: (c) => `Then check: ${c}`, running: "Timer running", leave: "Leave the guide",
-          minimise: "Minimise", openGuide: "Open guide", less: "Less", more: "More", paused: "Paused",
+          minimise: "Minimise", openGuide: "Open guide", saveRoutine: "Save this routine", savedRoutine: "Saved on this device",
+          suggestedWorkout: "Suggested: 3 sets of 10, 30 s rest", suggestedHoldCue: "Suggested cue: breathe steadily and keep your posture relaxed.",
+          nextUp: (s) => `Next: ${s}`, less: "Less", more: "More", paused: "Paused",
           cmds: { workout: "next · wait · go · slower · faster · repeat · back · time left", calm: "wait · go · slower · faster · next · back",
                   other: "next · wait · repeat · back · time left · one more minute" } } },
   hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का टाइमर लगा दिया है।`,
@@ -1234,7 +1237,9 @@ const K_TEXT = {
           breath: (b, def) => `${b} सेकंड (अंदर–रोकें–बाहर)${def ? "; 4 चक्र डिफ़ॉल्ट हैं" : ""}।`,
           listening: "सुन रहा हूँ", voiceOff: "आवाज़ बंद", turnOn: "आवाज़ चालू करें", turnOff: "आवाज़ बंद करें", needChrome: "आवाज़ से निर्देश Chrome में चलते हैं।",
           speaking: "बोल रहा हूँ…", say: "बोलिए", timesUp: "समय पूरा", thenCheck: (c) => `फिर देखिए: ${c}`, running: "टाइमर चल रहा है", leave: "गाइड बंद करें",
-          minimise: "छोटा करें", openGuide: "गाइड खोलें", less: "कम", more: "ज़्यादा", paused: "रुका हुआ",
+          minimise: "छोटा करें", openGuide: "गाइड खोलें", saveRoutine: "रूटीन सहेजें", savedRoutine: "इस डिवाइस पर सहेजा गया",
+          suggestedWorkout: "सुझाव: 3 सेट, हर सेट में 10 बार, 30 सेकंड आराम", suggestedHoldCue: "सुझाव: धीरे-धीरे साँस लें और शरीर सीधा रखें।",
+          nextUp: (s) => `आगे: ${s}`, less: "कम", more: "ज़्यादा", paused: "रुका हुआ",
           cmds: { workout: "आगे · रुकिए · चलो · धीरे · तेज़ · फिर से · पीछे · कितना समय", calm: "रुकिए · चलो · धीरे · तेज़ · आगे · पीछे",
                   other: "आगे · रुकिए · फिर से · पीछे · कितना समय · एक मिनट और" } } },
   mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}चा टायमर लावला आहे.`,
@@ -1253,7 +1258,9 @@ const K_TEXT = {
           breath: (b, def) => `${b} सेकंद (आत–थांबा–बाहेर)${def ? "; 4 फेरे डीफॉल्ट आहेत" : ""}.`,
           listening: "ऐकतो आहे", voiceOff: "आवाज बंद", turnOn: "आवाज सुरू करा", turnOff: "आवाज बंद करा", needChrome: "आवाजाने सूचना Chrome मध्ये चालतात.",
           speaking: "बोलतो आहे…", say: "म्हणा", timesUp: "वेळ पूर्ण", thenCheck: (c) => `मग पहा: ${c}`, running: "टायमर चालू आहे", leave: "मार्गदर्शक बंद करा",
-          minimise: "लहान करा", openGuide: "मार्गदर्शक उघडा", less: "कमी", more: "जास्त", paused: "थांबले",
+          minimise: "लहान करा", openGuide: "मार्गदर्शक उघडा", saveRoutine: "रुटीन जतन करा", savedRoutine: "या उपकरणावर जतन केले",
+          suggestedWorkout: "सुचवलेले: 3 सेट, प्रत्येकी 10 वेळा, 30 सेकंद विश्रांती", suggestedHoldCue: "सुचवलेले: शांत श्वास घ्या आणि शरीर सरळ ठेवा.",
+          nextUp: (s) => `पुढे: ${s}`, less: "कमी", more: "जास्त", paused: "थांबले",
           cmds: { workout: "पुढे · थांबा · सुरू · हळू · जलद · पुन्हा · मागे · किती वेळ", calm: "थांबा · सुरू · हळू · जलद · पुढे · मागे",
                   other: "पुढे · थांबा · पुन्हा · मागे · किती वेळ · आणखी एक मिनिट" } } },
 };
@@ -1318,7 +1325,7 @@ function tone(kind) {
 
 // --- short spoken cues (counts, "down", "breathe in"): fetched once, played through the single Speaker
 const cues = new Map();
-function cue(text) {
+function cue(text, volumeMult) {
   if (!S.plan) return;
   const key = `${S.plan.lang}|${text}`;
   if (!cues.has(key)) {
@@ -1332,7 +1339,8 @@ function cue(text) {
   if (entry.url && S.cook && !S.cook.paused && !Speaker.isSpeakingLine()) {
     noteSaid(text);
     const sp = Speaker.claim("cue");
-    Speaker.playUrl(sp, entry.url, { kind: "cue", volume: S.cook.volume, rate: 1 }).catch(() => {});
+    const vol = Math.min(1, Math.max(0.05, S.cook.volume * (volumeMult != null ? volumeMult : 1)));
+    Speaker.playUrl(sp, entry.url, { kind: "cue", volume: vol, rate: 1 }).catch(() => {});
   }
 }
 function prefetchCues(list) { for (const t of list) if (!cues.has(`${S.plan.lang}|${t}`)) cue(t); }
@@ -1366,6 +1374,73 @@ function adjustPace(c, what, dir) {
   if (what === "quiet") c.pace.quiet = Math.min(120, Math.max(5, c.pace.quiet + dir * 5));
   savePace(c);
   render();
+}
+
+// --- saved routines (localStorage only; startable on any day, even without the original page)
+async function loadRoutines() {
+  const list = await store.get(KEY_ROUTINES);
+  S.routines = Array.isArray(list) ? list.slice(0, 20) : [];
+  return S.routines;
+}
+async function saveCurrentRoutine() {
+  if (!S.cook || !S.plan) return;
+  const list = await loadRoutines();
+  const title = norm(S.plan.result.topic || S.plan.result.title || KIND_LABEL[S.cook.kind] || "Saved routine").slice(0, 90);
+  const entry = {
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+    title,
+    kind: S.cook.kind,
+    lang: S.plan.lang || "en",
+    items: S.cook.items.map((it) => ({
+      text: it.text, seconds: it.seconds || 0, check: it.check || "", plan: it.plan || {}, ing: !!it.ing,
+    })),
+    savedAt: Date.now(),
+  };
+  const next = [entry, ...list.filter((r) => r.title !== title || r.kind !== entry.kind)].slice(0, 20);
+  S.routines = next;
+  if (S.cook) S.cook.saved = true;
+  await store.set(KEY_ROUTINES, next);
+  notify("ok", `Saved “${title}” on this device.`);
+  render();
+}
+async function deleteRoutine(id) {
+  const list = (await loadRoutines()).filter((r) => r.id !== id);
+  S.routines = list;
+  await store.set(KEY_ROUTINES, list);
+  S.panelKey = "";
+  render();
+}
+async function clearAllRoutines() {
+  S.routines = [];
+  await store.set(KEY_ROUTINES, []);
+  S.panelKey = "";
+  render();
+}
+function startSavedRoutine(r) {
+  if (!r || !Array.isArray(r.items) || !r.items.length) return;
+  const ingredients = r.items.filter((x) => x.ing).map((x) => x.text);
+  const steps = r.items.filter((x) => !x.ing).map((x) => ({
+    text: x.text, seconds: x.seconds || 0, check: x.check || "", plan: x.plan || {}, anchors: [],
+  }));
+  if (!steps.length) return;
+  S.gen++;
+  stopSound(); dropClips(); clearMarks(); undim();
+  const result = {
+    language: r.lang || "en", title: r.title, topic: r.title, mode: "saved",
+    blocks: [], sections: [], next: null, confirm_line: "", minutes: 1,
+    cook: { kind: r.kind || "workout", ingredients, ingredient_anchors: [], steps },
+  };
+  S.plan = buildPlan(result);
+  S.req = null; S.privateReading = false; S.toldFallback = false;
+  startCook();
+}
+
+function nextStepHint(c) {
+  if (!c || c.i + 1 >= c.items.length) return "";
+  const raw = norm(c.items[c.i + 1].text || "");
+  if (!raw) return "";
+  const first = splitSentences(raw)[0] || raw;
+  return first.slice(0, 120);
 }
 
 function startCook() {
@@ -1430,6 +1505,7 @@ async function cookSpeak() {
   if (c.kind === "workout" && p.reps) done = await runSets(c, gen, it);
   else if (p.breath) done = await runBreath(c, gen, it);
   else if (p.hold) done = await runHold(c, gen, it);
+  else if (c.kind === "workout" && it.seconds > 0) done = await runHold(c, gen, { ...it, plan: { ...p, hold: it.seconds, sides: p.sides || 1 } });
   else if (p.pause) done = await runQuiet(c, gen, p.pause, false);
   else if (it.seconds > 0 && !CALM.has(c.kind)) {
     if (!(c.timer && c.timer.step === c.i)) {
@@ -1483,9 +1559,14 @@ async function runSets(c, gen, it) {
       c.run.phase = "rest";
       tone("rest");
       await say(c, t.rest(rest));
+      let lastRestCue = 0;
       const ok = await holdFor(rest * 1000, c, gen, (left) => {
         const s = Math.ceil(left / 1000);
-        if (s !== c.run.left && s <= 3 && s > 0) tone("tick");
+        if (s !== lastRestCue && s <= 5 && s > 0) {
+          lastRestCue = s;
+          cue(String(s), 0.7);
+          if (s <= 3) tone("tick");
+        }
         c.run.left = s; renderGuideLive();
       });
       if (!ok && !c.skip) return false;
@@ -1495,7 +1576,8 @@ async function runSets(c, gen, it) {
   }
   c.run.phase = "done";
   tone("bell");
-  await say(c, t.wellDone(sets));
+  const nxt = nextStepHint(c);
+  await say(c, nxt ? `${t.wellDone(sets)} ${t.ui.nextUp(nxt)}` : t.wellDone(sets));
   return true;
 }
 
@@ -1528,18 +1610,41 @@ async function runBreath(c, gen, it) {
 async function runHold(c, gen, it) {
   const p = it.plan, t = kt();
   const sides = p.sides || 1;
+  const dur = p.hold || it.seconds || 30;
+  const pageCue = norm(it.text || "");
+  const hasPageSets = !!(p.sets || p.reps);
+  prefetchCues(["5", "4", "3", "2", "1"]);
   for (let side = 1; side <= sides; side++) {
     if (side > 1) await say(c, t.sides);
-    c.run = { type: "hold", side, sides, left: p.hold, total: p.hold };
+    if (!pageCue) await say(c, t.ui.suggestedHoldCue);
+    c.run = {
+      type: "hold", side, sides, left: dur, total: dur,
+      instruction: pageCue || t.ui.suggestedHoldCue,
+      suggested: c.kind === "workout" && !hasPageSets ? t.ui.suggestedWorkout : "",
+      nextLine: nextStepHint(c),
+    };
     render();
-    const ok = await holdFor(p.hold * 1000, c, gen, (left) => {
+    let lastCount = 0;
+    let halfDone = false;
+    const halfAt = Math.floor(dur / 2);
+    const ok = await holdFor(dur * 1000, c, gen, (left) => {
       const s = Math.ceil(left / 1000);
-      if (s !== Math.ceil(c.run.left) && s <= 3 && s > 0) tone("tick");
+      if (!halfDone && dur >= 14 && s === halfAt && s > 5) {
+        halfDone = true;
+        tone("hold");
+      }
+      if (s !== lastCount && s <= 5 && s > 0) {
+        lastCount = s;
+        cue(String(s), 0.7);
+        if (s <= 3) tone("tick");
+      }
       c.run.left = left / 1000; renderGuideLive();
     });
     if (!ok) return false;
     tone("bell");
   }
+  const nxt = nextStepHint(c);
+  if (nxt) await say(c, t.ui.nextUp(nxt));
   return true;
 }
 
@@ -2035,15 +2140,16 @@ function panelKey() {
   if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? `${S.summary.ai ? 1 : 0}|${S.summary.upgrading ? 1 : 0}|${S.summary.summary.length}|${(S.summary.label || "").length}` : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}`;
+  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}`;
   if (p === "parts") return `parts|${S.gen}|${S.phase}|${S.idx}|${S.cook ? S.cook.i : -1}`;
+  if (p === "routines") return `routines|${S.routines.length}|${S.routines.map((r) => r.id).join(",")}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
   if (p === "cook") {
     const c = S.cook;
     if (!c) return "cook";
     const r = c.run || {};
     return `cook|${c.kind}|${c.i}|${c.speaking}|${c.paused}|${c.status}|${!!c.timer}|${c.timer ? c.timer.done : ""}|${S.listening}|${S.heard}`
-      + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}`;
+      + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}|${c.saved ? 1 : 0}`;
   }
   return p;
 }
@@ -2145,6 +2251,25 @@ const PANELS = {
       h("div", { class: "parts-list" }, ...list),
     ];
   },
+  routines() {
+    const list = S.routines || [];
+    return [
+      h("div", { class: "card-head" }, h("h2", null, "My routines"),
+        h("button", { class: "ib", type: "button", "aria-label": "Close", html: ICON.close, onclick: () => { S.panel = S.phase === "cook" ? "cook" : null; render(); } })),
+      list.length
+        ? h("div", { class: "parts-list" }, ...list.map((r) => h("div", { class: "routine-row" },
+            h("div", { class: "routine-info" },
+              h("span", { class: "routine-title" }, r.title),
+              h("span", { class: "note" }, `${KIND_LABEL[r.kind] || "Guide"} · ${r.items.filter((x) => !x.ing).length} steps`)),
+            h("div", { class: "routine-actions" },
+              h("button", { class: "btn primary small-btn", type: "button", onclick: () => startSavedRoutine(r) }, "Start"),
+              h("button", { class: "btn quiet small-btn", type: "button", "aria-label": `Delete ${r.title}`, onclick: () => deleteRoutine(r.id) }, "Delete")))))
+        : h("p", { class: "note" }, "No saved routines yet. Open any workout, breathing or recipe guide and tap Save this routine."),
+      h("div", { class: "row end" },
+        h("span", { class: "note" }, "Kept on this device only."),
+        list.length ? h("button", { class: "btn quiet small-btn", type: "button", onclick: clearAllRoutines }, "Clear all") : null),
+    ];
+  },
   menu() {
     const item = (label, val, fn) => h("button", { class: "item", type: "button", onclick: fn }, h("span", null, label), val != null ? h("span", { class: "val" }, val) : null);
     const prevUrl = prevPageUrl();
@@ -2175,6 +2300,7 @@ const PANELS = {
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
       S.plan && S.phase === "reading" ? item("Bookmark here", `Part ${S.idx + 1}`, () => { S.panel = null; saveBookmark(); render(); }) : null,
+      item("My routines", S.routines.length ? String(S.routines.length) : null, () => { loadRoutines().then(() => { S.panel = "routines"; S.panelKey = ""; render(); focusFirst(); }); }),
       hasRecognition() && S.phase === "reading" ? item("Hands-free commands", S.listening ? "On" : "Off", () => { if (S.listening) { stopListening(); render(); } else startListening(); }) : null,
       h("hr"),
       HOST && HOST.hide ? item("Hide on this site", null, () => { stopAll(); HOST.hide("site"); }) : null,
@@ -2234,7 +2360,9 @@ const PANELS = {
       widget = h("div", { class: "g-panel" },
         h("p", { class: "label" }, r.type === "hold" ? `${t.hold}${r.sides > 1 ? ` · ${r.side}/${r.sides}` : ""}` : t.quiet),
         h("div", { class: "g-big g-left" }, fmtTime(Math.ceil(r.left || 0))),
-        h("div", { class: "track" }, h("div", { class: "fill g-fill" })));
+        h("div", { class: "track" }, h("div", { class: "fill g-fill" })),
+        r.suggested ? h("p", { class: "note" }, r.suggested) : null,
+        r.nextLine ? h("p", { class: "note", lang }, t.ui.nextUp(r.nextLine)) : null);
       controls = [h("div", { class: "row" }, btn(u.back, "back"), waitGo, btn(u.next, "next")),
                   r.type === "quiet" && r.isDefault ? stepper(u.quietGap, `${c.pace.quiet} s`, "quiet", u.aDefault) : null,
                   sleepBtn() ? h("div", { class: "row" }, sleepBtn()) : null];
@@ -2259,11 +2387,14 @@ const PANELS = {
           h("button", { class: "ib", type: "button", "aria-label": u.minimise, title: u.minimise, html: ICON.minimise, onclick: () => { S.panel = null; render(); } }),
           h("button", { class: "ib", type: "button", "aria-label": u.leave, title: u.leave, html: ICON.close, onclick: () => exitCook(false) }))),
       h("p", { class: "step", lang }, it.text),
+      c.kind === "workout" && !it.ing && (!r.type || (r.type !== "reps" && r.type !== "hold")) && !(it.plan && (it.plan.reps || it.plan.sets))
+        ? h("p", { class: "note" }, u.suggestedWorkout) : null,
       widget,
       ...controls,
       h("div", { class: "row end" },
-        hasRecognition() ? h("span", { class: "listening", "data-on": String(S.listening) }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? u.listening : u.voiceOff) : h("span", { class: "note" }, u.needChrome),
+        h("button", { class: "btn quiet small-btn", type: "button", onclick: saveCurrentRoutine }, c.saved ? u.savedRoutine : u.saveRoutine),
         hasRecognition() ? micToggle(S.listening ? u.turnOff : u.turnOn) : null),
+      hasRecognition() ? h("div", { class: "row end" }, h("span", { class: "listening", "data-on": String(S.listening) }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? u.listening : u.voiceOff)) : h("p", { class: "note" }, u.needChrome),
       h("p", { class: "hint", lang }, c.speaking ? u.speaking : (c.status || (CALM.has(c.kind) ? "" : kt().ready))),
       hasRecognition() ? h("p", { class: "hint" }, `${u.say}: ${say}${S.heard ? `  (heard: “${S.heard}”)` : ""}`) : null,
     ];
@@ -2515,6 +2646,7 @@ async function mount() {
   S.keepLocked = prefs.keepLocked !== false; S.seenMoreHint = !!prefs.seenMoreHint;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
+  await loadRoutines();
   if (MODE === "demo" || MODE === "reader") mountStrip();
   document.documentElement.append(hostEl);
   bind();

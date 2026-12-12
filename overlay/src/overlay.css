@@ -366,6 +366,11 @@ svg { display: block; flex: none; }
 .part-item:focus-visible { outline: 2px solid var(--sd-glass-focus); outline-offset: -2px; }
 .part-num { flex: none; min-width: 24px; font-size: var(--sd-font-size-label); color: var(--sd-glass-text-secondary); font-variant-numeric: tabular-nums; }
 .part-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sd-font-size-supporting); }
+.routine-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sd-space-2); padding: var(--sd-space-2); border-radius: var(--sd-radius-md); border: 1px solid var(--sd-glass-divider); }
+.routine-info { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.routine-title { font-weight: var(--sd-font-weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.routine-actions { display: flex; align-items: center; gap: var(--sd-space-1); flex: none; }
+.small-btn { min-height: 36px; padding-inline: var(--sd-space-3); font-size: var(--sd-font-size-supporting); }
 
 /* toast: a one-line notice, what happened -> what next */
 .toast {

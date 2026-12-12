@@ -988,6 +988,45 @@ def read_page_flow(browser) -> None:
     ctx.close()
 
 
+def workout_routines_flow(browser) -> None:
+    """O-workout-guide: hold step shows Suggested label + next preview, Save this routine, My routines starts it on another page."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    # Step 0 is Materials; Step 1 is 30s warm-up -> runs as guided hold with Suggested label and Next preview
+    tap(page, card_btn(page, "Next"))
+    hold_started = wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'hold'", 15)
+    card_txt = page.locator("sutradhar-overlay .card").text_content() or ""
+    has_suggested = "Suggested: 3 sets of 10, 30 s rest" in card_txt
+    has_next = "Next:" in card_txt
+    tap(page, card_btn(page, "Save this routine"))
+    page.wait_for_timeout(200)
+    saved_ls = page.evaluate("() => localStorage.getItem('sutradhar:v1:routines') || ''")
+
+    # Open a different page (news-en), start the saved routine from My routines without visiting workout-en
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    orb(page).click(button="right")
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="My routines"))
+    wait_state(page, "s.panel === 'routines'")
+    tap(page, page.locator("sutradhar-overlay .card .routine-row button", has_text="Start").first)
+    started_other = wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    # Clear saved routine from My routines
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="My routines"))
+    wait_state(page, "s.panel === 'routines'")
+    tap(page, card_btn(page, "Clear all"))
+    page.wait_for_timeout(150)
+    cleared = page.evaluate("() => JSON.parse(localStorage.getItem('sutradhar:v1:routines') || '[]').length === 0")
+    check("O-workout-guide", hold_started and has_suggested and has_next and "Bench dips" in saved_ls and started_other and cleared,
+          f"hold={hold_started}, suggested={has_suggested}, next={has_next}, started_elsewhere={started_other}, cleared={cleared}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1007,6 +1046,7 @@ def main() -> int:
         run("speed", speed_per_mode_flow, browser)
         run("summary-instant", instant_summary_flow, browser)
         run("read", read_page_flow, browser)
+        run("workout-guide", workout_routines_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
