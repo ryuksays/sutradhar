@@ -1203,6 +1203,48 @@ def clear_look_flow(browser) -> None:
     ctx.close()
 
 
+def presets_flow(browser) -> None:
+    """O-presets: default is Off; Night sets 0.9x + veil + warm highlight; News reads headlines first and skips dates while keeping author."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    s0 = page.evaluate(STATE)
+
+    # Switch Preset -> Night
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Preset"))
+    page.wait_for_timeout(150)
+    sn = page.evaluate(STATE)
+    night_ui = page.evaluate("() => ({ veil: !document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.veil').hidden, warm: document.documentElement.hasAttribute('data-sutradhar-warm') })")
+
+    # Switch Preset -> News
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Preset"))
+    page.wait_for_timeout(150)
+    snews = page.evaluate(STATE)
+    headlines_first = ("Volunteers turn a forgotten stepwell" in snews["firstSpeak"]
+                       and "A garden that asks you to slow down" in snews["firstSpeak"]
+                       and "What comes next" in snews["firstSpeak"])
+    author_kept = "By Asha Kulkarni" in snews["allSpeak"]
+    date_skipped = "11 December 2026" not in snews["allSpeak"]
+
+    # Switch Preset -> Off
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Preset"))
+    page.wait_for_timeout(150)
+    soff = page.evaluate(STATE)
+    off_ui = page.evaluate("() => ({ veil: !document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.veil').hidden, warm: document.documentElement.hasAttribute('data-sutradhar-warm') })")
+
+    check("O-presets",
+          s0["preset"] == "off" and sn["preset"] == "night" and sn["rate"] == 0.9 and night_ui["veil"] and night_ui["warm"]
+          and snews["preset"] == "news" and headlines_first and author_kept and date_skipped
+          and soff["preset"] == "off" and soff["rate"] == 1 and not off_ui["veil"] and not off_ui["warm"],
+          f"def={s0['preset']}, night=(rate={sn['rate']}, {night_ui}), news=(heads={headlines_first}, author={author_kept}, no_date={date_skipped}), off=({soff['rate']}, {off_ui})")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1228,6 +1270,7 @@ def main() -> int:
         run("bookmark", bookmark_resume_flow, browser)
         run("short-turn", short_turn_flow, browser)
         run("clear-look", clear_look_flow, browser)
+        run("presets", presets_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

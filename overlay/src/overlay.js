@@ -249,7 +249,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, countAloud: true, sleepSound: "off", sleepSoundVol: 0.4,
+  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, countAloud: true, sleepSound: "off", sleepSoundVol: 0.4, preset: "off", rawPlan: null,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -711,10 +711,93 @@ function pickVoice(lang) {
 }
 const hasBrowserVoice = () => "speechSynthesis" in window;
 
+const PRESETS = ["off", "night", "news"];
+const PRESET_LABEL = { off: "Off", night: "Night", news: "News" };
+const DATE_FRAG = /^(?:(?:\d{1,2}\s+)?(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2},?\s*\d{0,4}|\d{1,2}\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{4}|(?:published|updated|posted|modified)\b.*|\d+\s*(?:min|minute)s?\s+read|(?:staff\s+reporter|special\s+correspondent|bureau|desk|agencies)|[०-९\d]{1,2}\s+(?:जनवरी|फ़रवरी|फरवरी|मार्च|अप्रैल|मई|जून|जुलाई|अगस्त|सितंबर|अक्टूबर|नवंबर|दिसंबर|जानेवारी|फेब्रुवारी|एप्रिल|मे|जुलै|ऑगस्ट|सप्टेंबर|ऑक्टोबर|नोव्हेंबर|डिसेंबर)\s+[०-९\d]{4})$/i;
+const DATELINE_PREFIX = /^[A-Z][A-Z\s,]{2,28}(?:,\s*[A-Za-z]{3,9}\s+\d{1,2})?\s*(?:—|–|-|:)\s+/;
+
+function cleanNewsText(text) {
+  let t = norm(text || "");
+  if (!t) return "";
+  t = t.replace(DATELINE_PREFIX, "");
+  if (t.length <= 140 && /[·•|,—]/.test(t)) {
+    const frags = t.split(/\s*(?:·|•|\||—|,)\s*/).filter(Boolean);
+    const kept = frags.filter((f) => !DATE_FRAG.test(f.trim().replace(/[.:;]+$/, "")));
+    if (kept.length !== frags.length) t = kept.join(", ");
+  } else if (DATE_FRAG.test(t.replace(/[.:;]+$/, ""))) {
+    return "";
+  }
+  return t.trim();
+}
+
+function buildNewsPlan(basePlan) {
+  if (!basePlan || !basePlan.blocks || !basePlan.blocks.length) return basePlan;
+  const headlines = [];
+  const headlineSeen = new Set();
+  const bodyBlocks = [];
+  for (const b of basePlan.blocks) {
+    const parts = [];
+    for (const p of b.parts || []) {
+      if (p.tag === "h") {
+        const ht = norm(p.text);
+        if (ht && !headlineSeen.has(ht)) { headlineSeen.add(ht); headlines.push({ tag: "h", text: ht, anchor: p.anchor || "" }); }
+        parts.push(p);
+      } else {
+        const cleaned = cleanNewsText(p.text);
+        if (cleaned) parts.push({ ...p, text: cleaned });
+      }
+    }
+    if (parts.length) {
+      const speak = parts.map((p) => p.text).join("\n\n");
+      bodyBlocks.push({ parts, speak });
+    }
+  }
+  const blocks = [];
+  if (headlines.length >= 2) {
+    const headSpeak = headlines.map((x) => (/[.!?।:]$/.test(x.text) ? x.text : `${x.text}.`)).join("\n\n");
+    blocks.push({ parts: headlines, speak: headSpeak });
+  }
+  blocks.push(...bodyBlocks);
+  return buildPlan({ ...basePlan.result, blocks });
+}
+
+function applyPresetToPlan() {
+  if (!S.rawPlan) return;
+  const nextPlan = S.preset === "news" ? buildNewsPlan(S.rawPlan) : S.rawPlan;
+  if (nextPlan !== S.plan) {
+    S.plan = nextPlan;
+    S.idx = Math.min(S.idx, Math.max(0, S.plan.blocks.length - 1));
+    dropClips();
+  }
+}
+
+function readingVolume() { return S.preset === "night" ? 0.72 : 1; }
+function syncWarmMark() {
+  if (S.preset === "night" && S.phase !== "rest") document.documentElement.setAttribute("data-sutradhar-warm", "");
+  else document.documentElement.removeAttribute("data-sutradhar-warm");
+}
+function setPreset(next) {
+  S.preset = PRESETS.includes(next) ? next : "off";
+  savePrefs();
+  if (S.preset === "night" && S.plan) { ensurePageStyles(); dimClutter(); }
+  syncWarmMark();
+  applyPresetToPlan();
+  if (S.phase === "reading" && S.playing) {
+    audio.volume = readingVolume();
+    audio.playbackRate = currentRate("reading");
+    if (S.preset === "news" || S.preset === "off") playBlock(0);
+  }
+  announce(`Preset: ${PRESET_LABEL[S.preset]}`);
+  render();
+}
+
 function activeSpeedMode() { return S.phase === "cook" && S.cook ? S.cook.kind : "reading"; }
 function activeSpeedIdx(mode) {
   const m = mode || activeSpeedMode();
-  if (m === "reading") return Number.isInteger(S.speed) && S.speed >= 0 && S.speed < SPEEDS.length ? S.speed : 2;
+  if (m === "reading") {
+    if (S.preset === "night") return 1;                      // Night preset: 0.9x without overwriting user's saved speed
+    return Number.isInteger(S.speed) && S.speed >= 0 && S.speed < SPEEDS.length ? S.speed : 2;
+  }
   const v = S.guideSpeeds && S.guideSpeeds[m];
   return Number.isInteger(v) && v >= 0 && v < SPEEDS.length ? v : (DEFAULT_GUIDE_SPEEDS[m] ?? 2);
 }
@@ -739,7 +822,7 @@ function stepSpeed(dir, mode) {
 /** Speak one piece with the browser's own voice, through the single Speaker. Resolves true when finished. */
 function browserSpeak(text, lang, onChar, spId) {
   const id = spId != null ? spId : Speaker.claim("browser");
-  return Speaker.speakBrowser(id, text, lang, { onChar, rate: currentRate("reading") });
+  return Speaker.speakBrowser(id, text, lang, { onChar, rate: currentRate("reading"), volume: readingVolume() });
 }
 
 // ===================================================================== reading
@@ -758,7 +841,7 @@ async function playBlock(i) {
     S.voice = "ai";
     S.voiceLabel = voiceLabel(c.model, c.cache) || "Gemini voice";
     render();
-    const res = await Speaker.playUrl(sp, c.url, { kind: "block", idx: i, rate: currentRate("reading") });
+    const res = await Speaker.playUrl(sp, c.url, { kind: "block", idx: i, rate: currentRate("reading"), volume: readingVolume() });
     if (res.stale || g !== S.gen || !Speaker.isCurrent(sp)) return;
     prefetch(i + 1);
     render();
@@ -930,7 +1013,9 @@ async function understand(opts = {}) {
     showProblem("Nothing to read here", "This page seems to be mostly pictures, video or a login form. Try a page with an article or a story.", [{ label: "OK", fn: closeProblem }]);
     return;
   }
-  S.plan = plan; S.req = req; S.idx = 0; S.sent = -1;
+  S.plan = plan; S.rawPlan = plan; S.req = req; S.idx = 0; S.sent = -1;
+  applyPresetToPlan();
+  syncWarmMark();
   await loadPageBookmark();
   if (result.notice) notify("info", result.notice);
   dimClutter();
@@ -1008,7 +1093,8 @@ function stopAll() {
   clearMoreHint();
   clearTimeout(summarySpeakTimer);
   stopSound(); SleepSound.stop(); dropClips(); clearMarks(); undim(); stopListening(); stopCookTimer(); keepAwake(false);
-  S.phase = "rest"; S.panel = null; S.plan = null; S.full = null; S.focus = null; S.cook = null; S.playing = false;
+  S.phase = "rest"; S.panel = null; S.plan = null; S.rawPlan = null; S.full = null; S.focus = null; S.cook = null; S.playing = false;
+  syncWarmMark();
   S.ended = false; S.toast = null; S.summary = null; S.offFollow = false;
   render();
   updateMedia();
@@ -2214,7 +2300,8 @@ function render() {
   }
 
   backChip.hidden = !(S.offFollow && S.phase === "reading" && S.playing);
-  veil.hidden = !(S.cook && S.cook.kind === "sleep");
+  veil.hidden = !((S.cook && S.cook.kind === "sleep") || (S.preset === "night" && S.phase !== "rest"));
+  syncWarmMark();
   renderPanel();
   updateThread();
 }
@@ -2331,7 +2418,7 @@ function panelKey() {
   if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? `${S.summary.ai ? 1 : 0}|${S.summary.upgrading ? 1 : 0}|${S.summary.summary.length}|${(S.summary.label || "").length}` : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}|${S.bookmark ? S.bookmark.idx : -1}`;
+  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.preset}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "parts") return `parts|${S.gen}|${S.phase}|${S.idx}|${S.cook ? S.cook.i : -1}`;
   if (p === "routines") return `routines|${S.routines.length}|${S.routines.map((r) => r.id).join(",")}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
@@ -2493,6 +2580,7 @@ const PANELS = {
       })(),
       S.phase === "reading" ? item("Follow the voice on the page", S.follow ? "On" : "Off", () => { S.follow = !S.follow; S.offFollow = false; if (S.follow) markSentence(true); render(); }) : null,
       item("Look", LOOK_LABEL[S.look] || "Minimal glass", () => setLook(LOOKS[(LOOKS.indexOf(S.look) + 1) % LOOKS.length])),
+      item("Preset", PRESET_LABEL[S.preset] || "Off", () => setPreset(PRESETS[(PRESETS.indexOf(S.preset) + 1) % PRESETS.length])),
       item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; savePrefs(); render(); }),
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
@@ -2691,7 +2779,7 @@ async function savePosition() {
 async function savePrefs() {
   await store.set(KEY_PREFS, {
     dim: S.dim, speedVal: SPEEDS[S.speed], guideSpeeds: S.guideSpeeds,
-    auto: S.auto, mic: S.mic, look: S.look, keepLocked: S.keepLocked, countAloud: S.countAloud,
+    auto: S.auto, mic: S.mic, look: S.look, preset: S.preset, keepLocked: S.keepLocked, countAloud: S.countAloud,
     sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol,
     seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint,
   });
@@ -2793,7 +2881,7 @@ function bind() {
   });
   window.addEventListener("resize", () => render(), { passive: true });
   window.addEventListener("online", () => { if (S.problem && S.problem.kind === "offline") notify("ok", "You're back online. Tap the orb to try again."); });
-  window.addEventListener("pagehide", () => { stopSound(); SleepSound.stop(); undim(); clearMarks(); });
+  window.addEventListener("pagehide", () => { stopSound(); SleepSound.stop(); undim(); clearMarks(); document.documentElement.removeAttribute("data-sutradhar-warm"); });
   // clicking outside the overlay closes an open menu
   document.addEventListener("click", (e) => { if (S.panel === "menu" && !e.composedPath().includes(hostEl)) { S.panel = S.phase === "cook" ? "cook" : null; render(); } });
 
@@ -2856,6 +2944,7 @@ async function mount() {
     }
   }
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = LOOKS.includes(prefs.look) ? prefs.look : "minimal";
+  S.preset = PRESETS.includes(prefs.preset) ? prefs.preset : "off";
   S.keepLocked = prefs.keepLocked !== false; S.countAloud = prefs.countAloud !== false; S.seenMoreHint = !!prefs.seenMoreHint;
   S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === prefs.sleepSound) ? prefs.sleepSound : "off";
   S.sleepSoundVol = Number.isFinite(Number(prefs.sleepSoundVol)) ? Math.min(1, Math.max(0.2, Number(prefs.sleepSoundVol))) : 0.4;
@@ -2877,7 +2966,9 @@ async function mount() {
 
 window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(), stop: stopAll,
   _state: () => ({ phase: S.phase, panel: S.panel, idx: S.idx, sent: S.sent, playing: S.playing, ended: S.ended, voice: S.voice,
-                   voiceLabel: S.voiceLabel, rate: currentRate(), speedMode: activeSpeedMode(),
+                   voiceLabel: S.voiceLabel, rate: currentRate(), speedMode: activeSpeedMode(), preset: S.preset,
+                   firstSpeak: S.plan && S.plan.blocks[0] ? S.plan.blocks[0].speak : "",
+                   allSpeak: S.plan ? S.plan.blocks.map((b) => b.speak).join("\n") : "",
                    blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
                                      scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd, sleepSound: S.cook.sound, sleepSoundVol: S.cook.soundVol } : null }) };

@@ -50,3 +50,7 @@ Status: R1 (12 Dec 2026). "Check" names the automated check in `scripts/overlay_
 - New: private pages (chats, mail, banking, sign-in pages) read only the selection with the device voice and send nothing.
 - Known gap: on sites whose security policy forbids outside audio (media-src), the storyteller voice can't play inside the page,
   so the device voice reads (E-strict shows this). Fix later: play audio from an offscreen extension page.
+
+## Roadmap (not built tonight)
+- Soft sounds under stories: subtle ambient textures (rain, hearth, quiet room) layered gently behind long-form story reading.
+- Teaching mode: interactive check-in questions, step-by-step concept recaps, and gentle pacing for textbooks and study notes.
