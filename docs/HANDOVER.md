@@ -1,6 +1,6 @@
-# Handover: Sutradhar experience rebuild (written 12 Dec 2026, 05:00 IST)
+# Handover: Sutradhar experience rebuild (written 12 Dec 2026, 05:00 IST; progress log in section 8)
 
-Read this first in the new chat. One focus for that chat: **make Sutradhar feel like the product he imagined**, on top of the engine that already works.
+Read this first in any new chat. One focus: **make Sutradhar feel like the product he imagined**, on top of the engine that already works. The playback in section 2 was **locked by Mohanish on 12 Dec, 05:04 IST**. Read section 8 for where the build stands, then `docs/EXPERIENCE_SPEC.md` and `docs/FEATURE_MAP.md`.
 
 ## 1. Why we're rebuilding (his feedback, 12 Dec 04:44)
 "It works, but it feels vibe-coded and amateur."
@@ -51,3 +51,17 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
 - Chunk E: deck (6–8 slides, PDF), brief, video. The draft is in `docs/SUBMISSION.md`; rewrite it around the orb. Video: the orb over real pages, plus the cook-along.
 - Chunk F: Build Tracker round + learnings (incl. this handover's root causes) under StealthReader; housekeeping list.
 - Deadline: submit by 9 PM IST Sunday 13 Dec (cut-off 11:59 PM).
+
+## 8. Progress (newest first; each chunk ends committed and pushed)
+**Locked answers (12 Dec 05:04 IST):** extension orb on every page, quiet (hide per site or for an hour); if time runs short, the core loop on the demo link stays perfect; Sutradhar narrates its own demo video. The Gemini key is needed by 18:00 IST today (Cloud Shell in his phone's browser) so the voice QA runs tonight.
+
+**R1 done (12 Dec, morning):**
+- Engine: every passage carries `anchor` (the page element it came from). Samples are tagged once with `data-sutradhar-id` (`segmenter.tag_blocks`); `/site/<name>` serves the tagged sample with the overlay script; cook steps carry anchors. Our pages allow the microphone (`microphone=(self)`; it was blocked before, so voice commands could never have worked).
+- Design: `docs/design/DESIGN_CONSTITUTION_CORE.md` and `DESIGN_REFERENCE.md` (v2.0, verbatim); `design/tokens.json` is the one token source; `scripts/build_overlay.py` builds `web/overlay/sutradhar.js` (+ `extension/sutradhar.js`, `web/overlay/pages.css`) and fails on any contrast miss.
+- Overlay (`overlay/src/overlay.js`, `overlay.css`): orb → understanding → spoken question with Read · Summary · One part · Cook along → reading on the page (sentence lit with the CSS Highlight API, clutter dimmed, page follows the voice, pauses following when you scroll) → pill with caption and controls → page turns and keeps reading. Cook-along with timers and spoken checks; voice commands in cook, while reading and at the question; every problem state designed. UI words follow the page's language (en, hi, mr) where the narrator speaks to the reader.
+- Checks: `scripts/overlay_check.py` (58 machine checks: tap 0.1 s, first words 1.5 s locally, lit line never under the pill, 6 widths, names, keys, reduced motion, 14 states with screenshots); CI job `overlay` gates every deploy. `scripts/dev_server.py` runs everything locally without any key. 128 backend tests.
+- Docs: `docs/EXPERIENCE_SPEC.md` (personas, journeys, pass lines, states, detail ledger, gap log), `docs/FEATURE_MAP.md` (old feature → new home, change map), breaking points BP23–BP34.
+
+**Next: R2 (reading polish and the switch):** root `/` lands on `/site/news-en` and `/?sample=x` redirects to `/site/x`; real-looking styles for the 9 sample sites (content unchanged); one more detail pass on the screenshots; then R3 (`/read` page for your own link or text; About page), R4 (extension on the same overlay; AI judges), the voice QA with the key, E (deck, brief, video), F (tracker, learnings, housekeeping).
+
+**How to run locally:** `python3 scripts/dev_server.py 8765` then open `http://127.0.0.1:8765/site/news-en`; checks: `python3 scripts/overlay_check.py http://127.0.0.1:8765`.

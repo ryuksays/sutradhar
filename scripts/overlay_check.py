@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""Machine checks for the Sutradhar orb, run before any person (or AI judge) looks at it.
+
+    python3 scripts/dev_server.py 8765 &          # or any running Sutradhar
+    python3 scripts/overlay_check.py http://127.0.0.1:8765 [out_dir]
+
+Walks every state on a desktop and a phone screen in Chrome, saves one screenshot per state, and
+checks the pass lines in docs/EXPERIENCE_SPEC.md that a machine can check:
+  O-tap      the orb answers a tap within 100 ms
+  O-first    first words start within 1.5 s of "Read it" on a sample page (local timing)
+  O-cover    the lit line is never under the orb or pill while it follows the voice
+  O-layout   nothing overlaps or leaves the screen at 320, 360, 390, 768, 1024 and 1440 px
+  O-names    every control has a name a screen reader can say
+  O-keys     Alt+Shift+S starts, Enter answers, Escape closes, keyboard focus lands on the answer
+  O-motion   with reduced motion on, nothing animates
+  O-states   all 14 states render (screenshots in out_dir)
+  O-console  no errors in the console
+Writes out_dir/report.md and report.json; exits 1 if any check fails.
+"""
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765").rstrip("/")
+OUT = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[1] / "out" / "overlay")
+OUT.mkdir(parents=True, exist_ok=True)
+VIEWS = {"desktop": {"width": 1280, "height": 800}, "phone": {"width": 390, "height": 844}}
+RESULTS: list[dict] = []
+SHOTS: list[str] = []
+
+# A stand-in microphone: "ok" listens quietly; "blocked" refuses like a user who said no.
+FAKE_MIC = """
+(() => {
+  const mode = %s;
+  class FakeRec { constructor(){ this.onresult=null; this.onerror=null; this.onend=null; }
+    start(){ if (mode === 'blocked') setTimeout(() => this.onerror && this.onerror({error:'not-allowed'}), 50); }
+    abort(){} stop(){} }
+  window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
+})();
+"""
+STATE = "window.Sutradhar ? window.Sutradhar._state() : null"
+
+
+def check(cid: str, ok: bool, detail: str) -> None:
+    RESULTS.append({"id": cid, "ok": bool(ok), "detail": detail})
+    print(("PASS " if ok else "FAIL ") + cid + "  " + detail)
+
+
+def wait_state(page, expr: str, timeout: float = 15) -> bool:
+    """Poll from outside the page: our pages forbid eval (CSP), which in-page polling would need."""
+    fn = f"() => {{ const s = {STATE}; return !!s && ({expr}); }}"
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            if page.evaluate(fn):
+                return True
+        except Exception:  # noqa: BLE001 - a navigation is in progress; try again
+            pass
+        page.wait_for_timeout(100)
+    return False
+
+
+def shot(page, name: str) -> None:
+    path = OUT / f"{name}.png"
+    page.screenshot(path=str(path))
+    SHOTS.append(path.name)
+
+
+def orb(page):
+    return page.locator("sutradhar-overlay .orb-btn")
+
+
+def card_btn(page, text: str):
+    return page.locator("sutradhar-overlay .card button", has_text=text).first
+
+
+def new_page(browser, view: str, mic: str = "ok", reduce: bool = False, offline: bool = False):
+    vp = VIEWS[view]
+    phone = view == "phone"
+    ctx = browser.new_context(viewport=vp, device_scale_factor=2 if phone else 1, is_mobile=phone, has_touch=phone,
+                              reduced_motion="reduce" if reduce else "no-preference")
+    ctx.add_init_script(FAKE_MIC % json.dumps(mic))
+    page = ctx.new_page()
+    errors: list[str] = []
+    page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))
+    page._sd_errors = errors  # type: ignore[attr-defined]
+    return ctx, page
+
+
+def rects_overlap(a: dict, b: dict) -> bool:
+    return not (a["right"] <= b["left"] or b["right"] <= a["left"] or a["bottom"] <= b["top"] or b["bottom"] <= a["top"])
+
+
+GEOM = """() => {
+  const host = document.querySelector('sutradhar-overlay');
+  const r = host.shadowRoot;
+  const pick = (sel) => { const el = r.querySelector(sel); if (!el || el.hidden) return null;
+    const b = el.getBoundingClientRect(); return b.width && b.height ? {left:b.left, top:b.top, right:b.right, bottom:b.bottom} : null; };
+  return { vw: innerWidth, vh: innerHeight, bar: pick('.bar'), card: pick('.card'), toast: pick('.toast'), hint: pick('.hint-bubble'), back: pick('.back-chip') };
+}"""
+
+LINE = """() => {
+  if (!(window.CSS && CSS.highlights)) return null;
+  const h = CSS.highlights.get('sutradhar-now'); if (!h) return null;
+  for (const range of h) { const b = range.getBoundingClientRect(); return {left:b.left, top:b.top, right:b.right, bottom:b.bottom}; }
+  return null;
+}"""
+
+
+def core_flow(browser, view: str) -> None:
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    time.sleep(0.4)
+    shot(page, f"{view}-01-first-run")
+    hint = page.evaluate(GEOM)["hint"]
+    check(f"O-states/{view}/first-run", hint is not None, "first-run hint shows on a first visit")
+
+    # O-tap: the orb reacts in the same frame as the tap
+    page.route("**/api/map", lambda route: (time.sleep(1.2), route.continue_()))
+    t = page.evaluate("""() => { const host = document.querySelector('sutradhar-overlay');
+        const btn = host.shadowRoot.querySelector('.orb-btn'); const bar = host.shadowRoot.querySelector('.bar');
+        const t0 = performance.now(); btn.click(); return bar.dataset.phase === 'understanding' ? performance.now() - t0 : 9999; }""")
+    check(f"O-tap/{view}", t <= 100, f"orb changed state {t:.1f} ms after the tap (line 100 ms)")
+    time.sleep(0.35)
+    shot(page, f"{view}-02-understanding")
+    page.unroute("**/api/map")
+    ok = wait_state(page, "s.phase === 'asking'")
+    check(f"O-states/{view}/asking", ok, "confirm card after understanding")
+    time.sleep(0.5)
+    shot(page, f"{view}-03-asking")
+
+    # layout at every width, while the card is open
+    for w in (320, 360, 390, 768, 1024, 1440):
+        page.set_viewport_size({"width": w, "height": 800 if w > 500 else 760})
+        time.sleep(0.15)
+        g = page.evaluate(GEOM)
+        boxes = {k: v for k, v in g.items() if isinstance(v, dict)}
+        out = [k for k, v in boxes.items() if v["left"] < -1 or v["right"] > g["vw"] + 1 or v["top"] < -1 or v["bottom"] > g["vh"] + 1]
+        names = list(boxes)
+        clash = [f"{a}+{b}" for i, a in enumerate(names) for b in names[i + 1:] if rects_overlap(boxes[a], boxes[b])]
+        check(f"O-layout/{view}/asking/{w}", not out and not clash, f"off-screen={out} overlaps={clash}")
+    page.set_viewport_size(VIEWS[view])
+    time.sleep(0.2)
+
+    # O-first: from "Read it" to the voice playing
+    page.evaluate("""() => { window.__sdPlay = 0; const a = [...document.querySelectorAll('audio')];
+        HTMLMediaElement.prototype.__sdPlay = HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play = function() { const p = this.__sdPlay(); p.then(() => { if (!window.__sdPlay && this.dataset.kind === 'block') window.__sdPlay = performance.now(); }, () => {}); return p; };
+        window.__sdClick = performance.now(); }""")
+    card_btn(page, "Read it").click()
+    ok = wait_state(page, "s.phase === 'reading' && s.playing")
+    page.wait_for_timeout(1600)
+    ms = page.evaluate("() => window.__sdPlay ? window.__sdPlay - window.__sdClick : -1")
+    check(f"O-first/{view}", 0 <= ms <= 1500, f"first words {ms:.0f} ms after Read it (line 1500 ms, local server)")
+    shot(page, f"{view}-04-reading")
+    check(f"O-states/{view}/reading", ok, "pill, caption and lit line while reading")
+
+    # O-cover: sample the lit line against the pill while it follows the voice
+    hits, samples = 0, 0
+    for _ in range(14):
+        line, g = page.evaluate(LINE), page.evaluate(GEOM)
+        if line and g["bar"]:
+            samples += 1
+            if rects_overlap(line, g["bar"]) or (g["toast"] and rects_overlap(line, g["toast"])):
+                hits += 1
+        page.wait_for_timeout(300)
+    check(f"O-cover/{view}", samples > 0 and hits == 0, f"lit line under the orb {hits} of {samples} samples")
+
+    # paused
+    page.locator("sutradhar-overlay .controls .ib.primary").click()
+    wait_state(page, "!s.playing")
+    time.sleep(0.3)
+    shot(page, f"{view}-05-paused")
+    check(f"O-states/{view}/paused", page.evaluate(STATE)["playing"] is False, "pause holds the place")
+
+    # menu
+    page.locator("sutradhar-overlay .controls button[aria-label='More options']").click()
+    time.sleep(0.3)
+    shot(page, f"{view}-06-menu")
+    page.keyboard.press("Escape")
+
+    # summary
+    page.locator("sutradhar-overlay .controls button[aria-label='More options']").click()
+    page.locator("sutradhar-overlay .menu .item", has_text="Summary").click()
+    ok = wait_state(page, "s.panel === 'summary'")
+    page.wait_for_timeout(600)
+    shot(page, f"{view}-07-summary")
+    check(f"O-summary/{view}", ok, "summary card opens from the menu")
+
+    # one part
+    card_btn(page, "Back").click()
+    card_btn(page, "One part").click()
+    ok = wait_state(page, "s.panel === 'onepart'")
+    time.sleep(0.3)
+    shot(page, f"{view}-08-onepart")
+    check(f"O-onepart/{view}", ok, "one-part card with sections and a field")
+
+    # O-names: every control has a name
+    unnamed = page.evaluate("""() => { const r = document.querySelector('sutradhar-overlay').shadowRoot;
+        return [...r.querySelectorAll('button, input, select, a')].filter(b => !b.hidden && b.offsetParent !== null)
+          .filter(b => !((b.getAttribute('aria-label') || '').trim() || (b.textContent || '').trim()))
+          .map(b => b.className); }""")
+    check(f"O-names/{view}", not unnamed, f"controls without a name: {unnamed}")
+    errs = [e for e in page._sd_errors if "favicon" not in e]  # type: ignore[attr-defined]
+    check(f"O-console/{view}/core", not errs, f"console errors: {errs[:3]}")
+    ctx.close()
+
+
+def turning_flow(browser, view: str) -> None:
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/story-1", wait_until="networkidle")
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    card_btn(page, "Read it").click()
+    wait_state(page, "s.phase === 'reading'")
+    n = page.evaluate(STATE)["blocks"]
+    # hold the next page for a moment so the "turning" state can be seen and recorded
+    page.route("**/site/story-2", lambda route: (time.sleep(2.0), route.continue_()))
+    for _ in range(max(0, n - 1)):
+        page.locator("sutradhar-overlay .controls button[aria-label='Next part']").click()
+        page.wait_for_timeout(150)
+    ok = wait_state(page, "s.phase === 'turning'", timeout=60)
+    if ok:
+        shot(page, f"{view}-09-turning")
+    check(f"O-turning/{view}", ok, "after the last part, the page turns by itself")
+    try:
+        page.wait_for_url("**/site/story-2", timeout=10000)
+        moved = True
+    except Exception:  # noqa: BLE001
+        moved = False
+    cont = moved and wait_state(page, "s.phase === 'reading' && s.playing", timeout=15)
+    if cont:
+        page.wait_for_timeout(800)
+        shot(page, f"{view}-10-next-page-reading")
+    check(f"O-continue/{view}", cont, "page 2 opens and reading continues without asking again")
+    ctx.close()
+    # done (end of the last page, no next link), in a fresh tab so page 2 can't turn on its own meanwhile
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/story-3", wait_until="networkidle")
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    card_btn(page, "Read it").click()
+    wait_state(page, "s.phase === 'reading'")
+    n = page.evaluate(STATE)["blocks"]
+    for _ in range(max(0, n - 1)):
+        page.locator("sutradhar-overlay .controls button[aria-label='Next part']").click()
+        page.wait_for_timeout(150)
+    ok = wait_state(page, "s.ended", timeout=60)
+    page.wait_for_timeout(300)
+    shot(page, f"{view}-11-done")
+    check(f"O-states/{view}/done", ok, "the end of the story says so and offers to read again")
+    ctx.close()
+
+
+def cook_flow(browser, view: str, mic: str) -> None:
+    ctx, page = new_page(browser, view, mic=mic)
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    card_btn(page, "Cook along").click()
+    ok = wait_state(page, "s.phase === 'cook'")
+    page.wait_for_timeout(900)
+    if mic == "blocked":
+        shot(page, f"{view}-14-mic-blocked")
+        toast = page.evaluate(STATE)["toast"] or ""
+        check(f"O-mic/{view}/blocked", "microphone is blocked" in toast, f"toast: {toast[:80]}")
+        ctx.close()
+        return
+    shot(page, f"{view}-12-cook-waiting")
+    check(f"O-cook/{view}", ok, "cook-along opens with the ingredients")
+    page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next").click()
+    try:
+        page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
+        page.wait_for_timeout(1500)
+        shot(page, f"{view}-13-cook-timer")
+        t = page.locator("sutradhar-overlay .card .timer .time").inner_text()
+        check(f"O-cook/{view}/timer", t.startswith("0:2"), f"timer shows {t} (expected 0:2x for a 30 s step)")
+    except Exception as exc:  # noqa: BLE001
+        check(f"O-cook/{view}/timer", False, f"no timer: {exc}")
+    ctx.close()
+
+
+def problem_flows(browser, view: str) -> None:
+    # offline
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    ctx.set_offline(True)
+    orb(page).click()
+    ok = wait_state(page, "s.panel === 'problem'")
+    time.sleep(0.4)
+    shot(page, f"{view}-15-offline")
+    title = page.locator("sutradhar-overlay .card h2").inner_text() if ok else ""
+    check(f"O-states/{view}/offline", "offline" in title.lower(), f"card title: {title}")
+    ctx.close()
+    # unreadable
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    page.route("**/api/map", lambda r: r.fulfill(status=422, content_type="application/json",
+              body=json.dumps({"error": {"code": "PAGE_EMPTY", "message": "There's nothing to read on this page.", "retryable": False}})))
+    orb(page).click()
+    ok = wait_state(page, "s.panel === 'problem'")
+    time.sleep(0.4)
+    shot(page, f"{view}-16-unreadable")
+    title = page.locator("sutradhar-overlay .card h2").inner_text() if ok else ""
+    check(f"O-states/{view}/unreadable", "nothing to read" in title.lower(), f"card title: {title}")
+    ctx.close()
+    # voice fallback
+    ctx, page = new_page(browser, view)
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    page.route("**/api/tts", lambda r: r.fulfill(status=503, content_type="application/json",
+              body=json.dumps({"error": {"code": "TTS_UNAVAILABLE", "message": "The Gemini voice isn't answering right now.", "retryable": True}})))
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    page.wait_for_timeout(600)
+    shot(page, f"{view}-17-voice-fallback")
+    st = page.evaluate(STATE)
+    check(f"O-states/{view}/voice-fallback", st["voice"] == "browser" and "browser's voice" in (st["toast"] or ""),
+          f"voice={st['voice']} toast={str(st['toast'])[:70]}")
+    ctx.close()
+
+
+def keyboard_and_motion(browser) -> None:
+    ctx, page = new_page(browser, "desktop", reduce=True)
+    page.goto(BASE + "/site/article-hi", wait_until="networkidle")
+    page.keyboard.press("Alt+Shift+S")
+    ok = wait_state(page, "s.phase === 'asking'")
+    page.wait_for_timeout(300)
+    focused = page.evaluate("() => { const r = document.querySelector('sutradhar-overlay').shadowRoot; const a = r.activeElement; return a ? (a.textContent || a.getAttribute('aria-label') || '').trim() : ''; }")
+    check("O-keys/focus", ok and focused.startswith("पढ़िए"), f"focus after Alt+Shift+S landed on: {focused!r}")
+    shot(page, "desktop-18-hindi-asking-keyboard")
+    anims = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.getAnimations().filter(a => a.playState === 'running').length")
+    check("O-motion/reduced", anims == 0, f"{anims} animations running with reduced motion on")
+    page.keyboard.press("Enter")
+    ok2 = wait_state(page, "s.phase === 'reading'")
+    check("O-keys/enter", ok2, "Enter on the focused answer starts reading")
+    page.keyboard.press("Alt+Shift+S")
+    ok3 = wait_state(page, "!s.playing")
+    check("O-keys/pause", ok3, "Alt+Shift+S pauses while reading")
+    page.locator("sutradhar-overlay .controls button[aria-label='More options']").click()
+    page.keyboard.press("Escape")
+    ok4 = wait_state(page, "s.panel === null")
+    check("O-keys/escape", ok4, "Escape closes the menu")
+    ctx.close()
+
+
+def backdrops(browser) -> None:
+    """The glass over five very different pages (visual record; contrast itself is checked at build)."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    orb(page).click()
+    wait_state(page, "s.phase === 'asking'")
+    styles = {
+        "white": "html,body{background:#fff!important}",
+        "black": "html,body{background:#000!important;color:#eee!important}",
+        "photo": "html,body{background:radial-gradient(circle at 70% 70%,#f6d365,#fda085 30%,#2b5876 70%,#4e4376)!important}",
+        "busy-ads": "html,body{background:repeating-linear-gradient(45deg,#ff004c 0 18px,#ffe600 18px 36px,#00c2ff 36px 54px)!important}",
+        "code": "html,body{background:#1e1e1e!important;color:#d4d4d4!important;font-family:monospace!important}",
+    }
+    for name, css in styles.items():
+        # our pages forbid inline <style>; a constructed sheet is how the test paints the backdrop
+        page.evaluate("css => { const s = new CSSStyleSheet(); s.replaceSync(css); window.__bd = s; document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; }", css)
+        page.wait_for_timeout(200)
+        page.screenshot(path=str(OUT / f"backdrop-{name}.png"), clip={"x": 820, "y": 300, "width": 460, "height": 500})
+        SHOTS.append(f"backdrop-{name}.png")
+        page.evaluate("() => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== window.__bd); }")
+    check("O-backdrops", True, "5 backdrop screenshots saved for the visual pass")
+    ctx.close()
+
+
+def main() -> int:
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
+        for view in VIEWS:
+            core_flow(browser, view)
+            turning_flow(browser, view)
+            cook_flow(browser, view, "ok")
+            cook_flow(browser, view, "blocked")
+            problem_flows(browser, view)
+        keyboard_and_motion(browser)
+        backdrops(browser)
+        browser.close()
+    failed = [r for r in RESULTS if not r["ok"]]
+    (OUT / "report.json").write_text(json.dumps({"base": BASE, "results": RESULTS, "screenshots": SHOTS}, indent=1), encoding="utf-8")
+    lines = [f"# Overlay machine checks\n\nBase: {BASE}  \nResult: {len(RESULTS) - len(failed)} of {len(RESULTS)} passed\n",
+             "| Check | Result | Detail |", "|---|---|---|"]
+    lines += [f"| {r['id']} | {'PASS' if r['ok'] else 'FAIL'} | {r['detail']} |" for r in RESULTS]
+    (OUT / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"\n{len(RESULTS) - len(failed)} of {len(RESULTS)} checks passed; screenshots in {OUT}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

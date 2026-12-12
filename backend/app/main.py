@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -28,7 +28,7 @@ from .errors import (AppError, bad_input, daily_cap_reached, page_empty, rate_li
                      tts_unavailable)
 from .fetcher import Resolver, fetch_page, system_resolver
 from .gemini import GeminiError, GeminiPort, GenAIGemini, OfflineGemini, call_with_fallback
-from .segmenter import PageParts, segment_html, segment_text
+from .segmenter import PageParts, segment_html, segment_text, tag_blocks
 from .store import Budget, Cache, IpLimiter, MemoryLRU
 
 VERSION = "0.1.0"
@@ -37,6 +37,8 @@ SAMPLES_DIR = ROOT / "samples"
 WEB_DIR = ROOT / "web"
 MAX_BODY_BYTES = 2_200_000
 _SAMPLE_NAME = re.compile(r"^[a-z0-9][a-z0-9\-]{0,40}$")
+_LOCAL_HREF = re.compile(r'href="([a-z0-9][a-z0-9\-]{0,40})\.html"')
+OVERLAY_JS = WEB_DIR / "overlay" / "sutradhar.js"
 
 
 class JsonFormatter(logging.Formatter):
@@ -128,6 +130,20 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
     # Only these may have their audio reused; only sample audio is ever written to storage.
     public_text = MemoryLRU(max_items=20_000, max_bytes=8 * 1024 * 1024)
     samples = list_samples()
+    # Our own sample pages, tagged once: the page served at /site/<name> and the page read by
+    # /api/map for that sample are the same string, so every anchor names an element on screen.
+    tagged = {name: tag_blocks(path.read_text(encoding="utf-8")) for name, path in samples.items()}
+    overlay_v = hashlib.sha256(OVERLAY_JS.read_bytes()).hexdigest()[:10] if OVERLAY_JS.is_file() else "0"
+
+    def demo_page(name: str) -> str:
+        """A sample site as a visitor sees it: links between our samples stay on /site, unknown
+        sample links go nowhere, and the Sutradhar overlay script is added at the end of the body."""
+        html = tagged[name].replace('href="sample.css"', 'href="/samples/sample.css"')
+        html = _LOCAL_HREF.sub(lambda m: f'href="/site/{m.group(1)}"' if m.group(1) in samples else 'href="#"', html)
+        tag = (f'<script src="/overlay/sutradhar.js?v={overlay_v}" data-mode="demo" '
+               f'data-sample="{name}" defer></script>')
+        html = html.replace("</head>", '<link rel="icon" href="/icon.svg" type="image/svg+xml"></head>', 1)
+        return html.replace("</body>", tag + "</body>", 1) if "</body>" in html else html + tag
 
     app = FastAPI(title="Sutradhar", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -148,14 +164,14 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         resp.headers["X-Request-Id"] = rid
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "no-referrer"
-        resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        resp.headers["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
         if request.url.path.startswith("/api/"):
             resp.headers["Cache-Control"] = "no-store"
             log.info(json.dumps({"event": "request", "rid": rid, "path": request.url.path,
                                  "status": resp.status_code, "ms": round((time.perf_counter() - start) * 1000)}))
         else:
             resp.headers["Content-Security-Policy"] = (
-                "default-src 'self'; img-src 'self' data:; media-src 'self' blob: data:; style-src 'self'; "
+                "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; style-src 'self'; "
                 "script-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; "
                 "base-uri 'none'; form-action 'self'")
         return resp
@@ -346,7 +362,7 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             name = (req.sample or "").strip()
             if name not in samples:
                 raise bad_input("That sample page doesn't exist.")
-            html = samples[name].read_text(encoding="utf-8")
+            html = tagged[name]
             url = f"https://{pagemap.SAMPLE_HOST}/samples/{name}.html"
             return segment_html(html, url, max_segments=settings.max_segments, max_links=settings.max_links), url, True
         if req.source == "url":
@@ -434,11 +450,29 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             await cache.put(akey if model.startswith("gemini") else ckey, audio, ctype)
         return Response(audio, media_type=ctype, headers={"X-Sutradhar-Model": model, "X-Sutradhar-Cache": "miss"})
 
+    @app.get("/site/{name}")
+    async def site(name: str):
+        if name not in tagged:
+            return HTMLResponse(NOT_FOUND_PAGE, status_code=404)
+        return HTMLResponse(demo_page(name), headers={"Cache-Control": "no-cache"})
+
+    @app.get("/site")
+    async def site_root():
+        return RedirectResponse("/site/news-en", status_code=302)
+
     if SAMPLES_DIR.is_dir():
         app.mount("/samples", StaticFiles(directory=SAMPLES_DIR), name="samples")
     if WEB_DIR.is_dir() and any(WEB_DIR.iterdir()):
         app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
     return app
+
+
+NOT_FOUND_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found · Sutradhar</title>
+<link rel="stylesheet" href="/overlay/pages.css"></head><body class="plain"><main class="plain-main">
+<h1>That sample page doesn't exist</h1>
+<p>The link may be old or mistyped. <a href="/">Open the Sutradhar demo</a> to choose a sample site.</p>
+</main></body></html>"""
 
 
 def _err(exc: AppError, rid: str) -> JSONResponse:

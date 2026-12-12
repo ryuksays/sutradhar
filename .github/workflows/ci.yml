@@ -37,8 +37,26 @@ jobs:
           set -a; . deploy/gcp.env; set +a
           echo "ready=${READY}" >> "$GITHUB_OUTPUT"
 
+  overlay:
+    # The orb walked through every state in Chrome against a local server; any failed pass line
+    # stops the deploy (scripts/overlay_check.py, docs/EXPERIENCE_SPEC.md).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Overlay machine checks
+        run: |
+          pip install -q -r backend/requirements.txt playwright==1.63.0
+          DEV_CPS=60 python3 scripts/dev_server.py 8765 > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/api/health > /dev/null && break; sleep 1; done
+          python3 scripts/overlay_check.py http://127.0.0.1:8765 out/overlay
+          cat out/overlay/report.md
+
   deploy:
-    needs: test
+    needs: [test, overlay]
     if: needs.test.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20

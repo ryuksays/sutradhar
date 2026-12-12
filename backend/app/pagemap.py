@@ -338,7 +338,7 @@ def build_blocks(segments: list[Segment], max_chars: int) -> list[dict]:
     def flush() -> None:
         if not cur:
             return
-        parts = [{"tag": "h" if s.tag in HEADING_TAGS else "p", "text": s.text} for s in cur]
+        parts = [{"tag": "h" if s.tag in HEADING_TAGS else "p", "text": s.text, "anchor": s.anchor} for s in cur]
         speak = "\n\n".join(s.text + (_stop(s.text) if s.tag in HEADING_TAGS and s.text[-1:] not in ".!?।:" else "")
                             for s in cur)
         blocks.append({"id": f"b{len(blocks) + 1}", "parts": parts, "speak": speak,
@@ -382,7 +382,9 @@ def assemble(parts: PageParts, sel: Selection, *, mode: str, notice: str | None,
     cook = None
     if sel.steps:
         cook = {"ingredients": [by_id[m].text for m in sel.materials_ids if m in by_id],
-                "steps": [{"text": by_id[x["id"]].text, "seconds": x["seconds"], "check": x["check"]}
+                "ingredient_anchors": [by_id[m].anchor for m in sel.materials_ids if m in by_id],
+                "steps": [{"text": by_id[x["id"]].text, "seconds": x["seconds"], "check": x["check"],
+                           "anchor": by_id[x["id"]].anchor}
                           for x in sel.steps if x["id"] in by_id]}
     return {
         "sections": sections,

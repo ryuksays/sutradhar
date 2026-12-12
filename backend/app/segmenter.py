@@ -6,6 +6,10 @@ page itself, so the narrator cannot invent or change content.
 
 Privacy: values of inputs, textareas and selects are never collected, and any form that
 holds a password field is dropped whole.
+
+Anchors: a block element may carry data-sutradhar-id (our sample pages get it from
+tag_blocks(); the extension tags the live page before sending it). Each segment records the
+id of the block it came from, so the overlay can light up the real text on the page.
 """
 from __future__ import annotations
 
@@ -38,6 +42,9 @@ _BRACKET_LINK = re.compile(r"^\[[^\]]{0,24}\]$")  # [edit], [1], [citation neede
 _SENTENCE_END = re.compile(r"(?<=[.!?।॥])\s+")
 MAX_SEGMENT_CHARS = 1_200
 MAX_DEPTH = 400
+ANCHOR_ATTR = "data-sutradhar-id"
+_ANCHOR_OK = re.compile(r"^[A-Za-z0-9_\-]{1,16}$")
+MAX_TAGGED = 20_000  # tag_blocks stops tagging after this many elements (bounded work)
 
 
 @dataclass
@@ -47,6 +54,7 @@ class Segment:
     text: str
     zone: str = ""
     link_ratio: float = 0.0
+    anchor: str = ""
 
 
 @dataclass
@@ -137,7 +145,7 @@ class _Builder:
         if in_link:
             self.link_chars += len(norm(text))
 
-    def flush(self, tag: str, zone: str) -> None:
+    def flush(self, tag: str, zone: str, anchor: str = "") -> None:
         text = norm("".join(self.buf))
         link_chars = self.link_chars
         self.buf, self.link_chars = [], 0
@@ -149,7 +157,8 @@ class _Builder:
                 self.parts.truncated = True
                 return
             self.parts.segments.append(Segment(id=f"s{len(self.parts.segments) + 1}", tag=tag,
-                                               text=piece, zone=zone, link_ratio=round(ratio, 2)))
+                                               text=piece, zone=zone, link_ratio=round(ratio, 2),
+                                               anchor=anchor))
 
     def add_link(self, href: str, text: str, rel: str, zone: str) -> None:
         if len(self.parts.links) >= self.max_links:
@@ -191,14 +200,17 @@ def segment_html(html: str, base_url: str = "", *, max_segments: int = 1_200,
     stack: list[tuple] = [("enter", body, 0)]
     block_stack: list[str] = ["body"]
     zone_stack: list[str] = [""]
+    anchor_stack: list[str] = [""]
     link_depth = 0
     while stack:
         item = stack.pop()
         if item[0] == "exit":
-            _, tag, pushed_block, pushed_zone, was_link = item
+            _, tag, pushed_block, pushed_zone, was_link, pushed_anchor = item
             if pushed_block:
-                b.flush(block_stack[-1], zone_stack[-1])
+                b.flush(block_stack[-1], zone_stack[-1], anchor_stack[-1])
                 block_stack.pop()
+            if pushed_anchor:
+                anchor_stack.pop()
             if was_link:
                 link_depth -= 1
             if pushed_zone:
@@ -224,9 +236,14 @@ def segment_html(html: str, base_url: str = "", *, max_segments: int = 1_200,
         if pushed_zone:
             zone_stack.append(zone)
         is_block = tag in BLOCK_TAGS
+        pushed_anchor = False
         if is_block:
-            b.flush(block_stack[-1], zone_stack[-1])
+            b.flush(block_stack[-1], zone_stack[-1], anchor_stack[-1])
             block_stack.append(tag)
+            anchor = node.attributes.get(ANCHOR_ATTR) or ""
+            if anchor and _ANCHOR_OK.match(anchor):
+                anchor_stack.append(anchor)
+                pushed_anchor = True
         is_link = tag == "a"
         if is_link:
             href = node.attributes.get("href") or ""
@@ -235,12 +252,34 @@ def segment_html(html: str, base_url: str = "", *, max_segments: int = 1_200,
                 if label:
                     b.add_link(href, label, (node.attributes.get("rel") or "").lower(), zone_stack[-1])
             link_depth += 1
-        stack.append(("exit", tag, is_block, pushed_zone, is_link))
+        stack.append(("exit", tag, is_block, pushed_zone, is_link, pushed_anchor))
         children = list(node.iter(include_text=True))
         for child in reversed(children):
             stack.append(("enter", child, depth + 1))
-    b.flush(block_stack[-1] if block_stack else "body", "")
+    b.flush(block_stack[-1] if block_stack else "body", "", anchor_stack[-1] if anchor_stack else "")
     return b.parts
+
+
+def tag_blocks(html: str) -> str:
+    """Give every block element a stable data-sutradhar-id ("b1", "b2", ... in document order).
+
+    Used for our own sample pages: the page the browser shows and the page the server reads are
+    the same tagged string, so each segment's anchor names a real element on screen. Existing
+    ids are kept (idempotent). Bounded: at most MAX_TAGGED elements are tagged."""
+    tree = LexborHTMLParser(html)
+    body = tree.body
+    if body is None:
+        return html
+    n = 0
+    for node in body.traverse():
+        if node.tag not in BLOCK_TAGS or node.tag in ("html", "body"):
+            continue
+        n += 1
+        if n > MAX_TAGGED:
+            break
+        if not _ANCHOR_OK.match(node.attributes.get(ANCHOR_ATTR) or ""):
+            node.attrs[ANCHOR_ATTR] = f"b{n}"
+    return tree.html or html
 
 
 def segment_text(text: str, *, max_segments: int = 1_200) -> PageParts:

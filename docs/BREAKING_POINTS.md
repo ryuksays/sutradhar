@@ -26,3 +26,15 @@ Check this list on every update. Each row: what can break → how we'd notice �
 | BP20 | Browser blocks autoplay (Safari, iOS) | "Tap play to start listening" banner | One extra tap | `web/app.js` `unlockAudio` |
 | BP21 | Browser has no Hindi/Marathi voice for the fallback | fallback uses the closest voice (mr→hi) or says no voice | Fallback voice quality | `web/app.js` `pickVoice` |
 | BP22 | Narrator QA rater model renamed | QA report shows errors | Nothing (QA only) | `evals/voice_qa.json` |
+| BP23 | A site's own CSS reaches the overlay (e.g. `* { … !important }` on custom elements) | ext_check screenshots on real sites | Orb looks wrong | `overlay/src/overlay.css` `:host` rules (host styles are inline `!important`) |
+| BP24 | CSS Custom Highlight API missing (older Safari/Firefox) | `canHighlight` false | The paragraph gets a side bar instead of the sentence wash | `[data-sutradhar-now="box"]` rule in `build_overlay.py` |
+| BP25 | Served sample and read sample differ, so anchors point nowhere | `test_site_page_and_map_agree` | No lit line; reading still works | `main.demo_page`, `segmenter.tag_blocks` |
+| BP26 | A sentence isn't found in its element's text (different spacing, hidden text) | lit whole paragraph instead | Whole paragraph lit | `overlay.js` `textIndex` / `rangeFor` (mirror of segmenter skip rules) |
+| BP27 | Desktop AudioContext suspended after routing audio through it (silent voice) | O-first; audio `playing` never fires | Silence | `unlockAudio` routes only after `resume()` succeeds; phones never route |
+| BP28 | A site's CSP blocks `blob:` audio for the extension | audio `error` event | Browser voice + notice | R4: extension audio path |
+| BP29 | No speech recognition (Firefox, Safari) | `hasRecognition()` false | Mic controls hidden; "Voice commands need Chrome." | `overlay.js` |
+| BP30 | Page grabs Alt+Shift+S | shortcut does nothing | Tap still works | `overlay.js` keydown (capture phase) |
+| BP31 | Built overlay out of date with tokens or sources | `test_built_files_are_current_and_contrast_passes` | n/a (CI fails) | run `python3 scripts/build_overlay.py` |
+| BP32 | A token change breaks contrast | build contrast checks | n/a (build fails) | `design/tokens.json` |
+| BP33 | Chrome or Playwright on the CI runner changes | `overlay` job fails at launch | Nothing (deploy blocked, old revision serves) | `.github/workflows/ci.yml` overlay job; pin `playwright` |
+| BP34 | Our CSP blocks a new feature's inline style or eval | console CSP errors; O-console | Feature silently missing | use constructed stylesheets (adoptedStyleSheets), never inline |
