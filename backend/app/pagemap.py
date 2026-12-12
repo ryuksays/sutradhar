@@ -334,6 +334,29 @@ def _stop(text: str) -> str:
     return "।" if _DEVANAGARI.search(text) else "."
 
 
+# Forum and news meta lines ("Asked 2 days ago · Viewed 1,204 times", "41 votes · by Shalaka") are not content.
+# Only short lines are touched; fragments split on separators; the author ("by X") and "Accepted answer" stay.
+_META_SEP = re.compile(r"\s*(?:·|•|\||—)\s*")
+_META_FRAG = re.compile(
+    r"^(?:(?:asked|answered|edited|modified|posted|updated|active|viewed|commented)\b.*\b(?:ago|today|yesterday|times?)"
+    r"|viewed\s+[\d,.]+\s*k?\s*times?"
+    r"|[\d,.]+\s*k?\s*(?:votes?|views?|likes?|upvotes?|points?|replies|comments?|answers?|shares?)"
+    r"|(?:share|flag|follow|report|reply|save|improve this answer|add a comment)"
+    r"|\d+\s*(?:min|minute)s?\s+read)$", re.I)
+META_MAX_CHARS = 120
+
+
+def speech_text(text: str) -> str:
+    """The words worth saying aloud from one segment: meta fragments removed. Empty means skip the segment."""
+    if len(text) > META_MAX_CHARS:
+        return text
+    frags = [f for f in _META_SEP.split(text.strip()) if f]
+    kept = [f for f in frags if not _META_FRAG.match(f.strip(" .,:;"))]
+    if len(kept) == len(frags):
+        return text
+    return ", ".join(kept)
+
+
 def build_blocks(segments: list[Segment], max_chars: int) -> list[dict]:
     blocks: list[dict] = []
     cur: list[Segment] = []
@@ -342,13 +365,16 @@ def build_blocks(segments: list[Segment], max_chars: int) -> list[dict]:
         if not cur:
             return
         parts = [{"tag": "h" if s.tag in HEADING_TAGS else "p", "text": s.text, "anchor": s.anchor} for s in cur]
-        speak = "\n\n".join(s.text + (_stop(s.text) if s.tag in HEADING_TAGS and s.text[-1:] not in ".!?।:" else "")
-                            for s in cur)
+        spoken = [(s, speech_text(s.text)) for s in cur]
+        speak = "\n\n".join(t + (_stop(t) if s.tag in HEADING_TAGS and t[-1:] not in ".!?।:" else "")
+                            for s, t in spoken)
         blocks.append({"id": f"b{len(blocks) + 1}", "parts": parts, "speak": speak,
                        "chars": len(speak), "ids": [s.id for s in cur]})
         cur.clear()
 
     for s in segments:
+        if not speech_text(s.text).strip():
+            continue  # a meta-only line: not content
         size = sum(len(x.text) + 2 for x in cur)
         starts_section = s.tag in ("h1", "h2", "h3") and cur
         target = FIRST_BLOCK_TARGET if not blocks else BLOCK_TARGET

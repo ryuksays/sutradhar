@@ -142,3 +142,13 @@ def test_confirm_line_has_no_double_punctuation():
     sel = pagemap.heuristic_selection(parts, url)
     res = pagemap.assemble(parts, sel, mode="basic", notice=None, cached=False, max_tts_chars=1500, map_id="t")
     assert "?." not in res["confirm_line"]
+
+
+def test_forum_meta_is_not_read_but_author_is():
+    from app.pagemap import speech_text
+    assert speech_text("Asked 2 days ago · Viewed 1,204 times") == ""
+    assert speech_text("Accepted answer · 41 votes · by Shalaka") == "Accepted answer, by Shalaka"
+    assert speech_text("12 votes · by Arjun K") == "by Arjun K"
+    long = "I asked my teacher 2 days ago and she said it was viewed 3 times. " * 3
+    assert speech_text(long) == long  # prose is never touched
+    assert speech_text("A plain sentence.") == "A plain sentence."
