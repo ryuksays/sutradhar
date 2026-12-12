@@ -65,7 +65,10 @@ async function fetchApi(path, body, timeoutMs, wantAudio) {
   return { url: URL.createObjectURL(blob), model: res.headers.get("X-Sutradhar-Model") || "" };
 }
 
+// Private pages (extension): nothing is ever sent, whatever path asks. Checked at every call.
+const privatePage = () => !!(HOST && HOST.isPrivate && HOST.isPrivate());
 async function api(path, body, timeoutMs) {
+  if (privatePage()) throw new ApiError("PRIVATE", "On private pages nothing is sent.", false);
   if (!HOST) return fetchApi(path, body, timeoutMs, false);
   const r = await HOST.api(path, body, { timeoutMs });
   if (!r || !r.ok) throw new ApiError((r && r.code) || "NETWORK", (r && r.message) || "Couldn't reach Sutradhar.", r ? r.retryable : true);
@@ -73,6 +76,7 @@ async function api(path, body, timeoutMs) {
 }
 
 async function apiAudio(text, lang) {
+  if (privatePage()) throw new ApiError("PRIVATE", "On private pages nothing is sent.", false);
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       if (!HOST) return await fetchApi("/api/tts", { text, lang }, TTS_TIMEOUT_MS, true);
@@ -669,6 +673,30 @@ function jump(i) {
   playBlock(i);
 }
 
+// ===================================================================== private pages: the selection, the device's voice, nothing sent
+function readLocally(g) {
+  const text = (HOST.selection ? HOST.selection() : String(getSelection() || "")).trim();
+  if (g !== S.gen) return;
+  if (text.length < 2) {
+    S.phase = "rest"; render();
+    notify("info", "This is a private page, so I read only what you select, with this device's own voice. Nothing leaves your device. Select some text, then tap me.");
+    return;
+  }
+  if (!hasBrowserVoice()) {
+    S.phase = "rest";
+    showProblem("No voice on this device", "This browser has no voice of its own, and private pages are never sent to our server. Try Chrome or Edge.", [{ label: "OK", fn: closeProblem }]);
+    return;
+  }
+  const lang = /[\u0900-\u097F]/.test(text) ? (/ळ|आहे|नाही|आणि/.test(text) ? "mr" : "hi") : "en";
+  const paras = text.split(/\n+/).map((t) => t.trim()).filter(Boolean).slice(0, 300);
+  const result = { language: lang, blocks: paras.map((t) => ({ speak: t, parts: [{ text: t, anchor: "" }] })), next: null, cook: null,
+                   sections: [], confirm_line: "", minutes: Math.max(1, Math.round(text.split(/\s+/).length / 150)), topic: "Selected text" };
+  S.plan = buildPlan(result); S.full = null; S.req = null; S.idx = 0; S.sent = -1;
+  S.voice = "browser";
+  notify("info", "Private page: reading only your selection, with this device's voice. Nothing is sent.");
+  startReading(0);
+}
+
 // ===================================================================== understanding a page
 function sourceRequest() {
   if (HOST) return HOST.source();
@@ -684,6 +712,7 @@ async function understand(opts = {}) {
   S.phase = "understanding"; S.panel = null; S.hint = false; S.toast = null; S.voice = "ai";
   render();
   announce(W().understanding);
+  if (privatePage()) { readLocally(g); return; }
   let req;
   try { req = await sourceRequest(); } catch (_) { req = null; }
   if (!req) {
@@ -2057,6 +2086,8 @@ window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(),
                    blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
                                      scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd } : null }) };
-mount();
+// In the extension the host decides when to mount (not on hidden sites, not twice on our own demo sites).
+if (HOST && HOST.gate) HOST.gate(() => { mount(); HOST.trigger = () => { if (S.phase === "rest") onOrb(); }; });
+else mount();
 
 })();

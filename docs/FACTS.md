@@ -48,6 +48,14 @@ then reads the page's own words aloud while lighting each line, in English, Hind
    addresses and the cloud metadata server are blocked; every redirect re-checked; size and time bounded). Per-user limits,
    a daily spend cap, circuit breakers and a one-switch offline mode.
 
+10. Chrome extension (built 12 Dec; 8 of 8 extension checks pass): the same orb on every web page, quiet until tapped;
+    hide it on a site or for an hour; the toolbar button shows it again; right-click "Read selection". The page is cleaned on
+    the device before sending (no scripts, media, hidden parts, or forms with passwords). On private pages (WhatsApp Web, mail,
+    banking, sign-in pages) it reads only the text you select, with the device's own voice, and sends nothing. On the few sites
+    that forbid outside audio, the device voice reads instead of the storyteller voice.
+    Install: download the repo (GitHub, Code, Download ZIP), open chrome://extensions, turn on Developer mode, Load unpacked,
+    choose the `extension` folder.
+
 ## How Gemini is used
 - Page map: the server splits a page into numbered parts; Gemini returns only part IDs (what to read, what to skip, sections,
   next page, ingredients and steps with their timings and "check" words). It never rewrites the page: the page's own words
@@ -59,14 +67,12 @@ then reads the page's own words aloud while lighting each line, in English, Hind
 ## Engineering (numbers as of 12 Dec 08:30 IST)
 - FastAPI server on Google Cloud Run (Mumbai, asia-south1); one overlay script used by the demo sites, the reader page and the
   Chrome extension (shadow DOM, works under strict page security policies).
-- Every push: 146 server tests + 100 overlay checks in real Chrome (phone and desktop: layout at 6 widths, every sample site,
+- Every push: 147 server tests + 100 overlay checks + 8 extension checks in real Chrome (phone and desktop: layout at 6 widths, every sample site,
   reading, page turning, cook-along, workout, breathing, sleep, offline, keyboard, reduced motion, both looks), then deploy,
   then live checks and real-page evals; reports are written back to the repo (branch qa-reports).
 - Design tokens in one file (design/tokens.json); the build fails on any contrast miss.
 
-## In progress (Claude, ready by Sun 13 Dec, 3 PM IST) — say "in progress" until FACTS.md moves it up
-- Chrome extension with the same orb on every page (quiet until tapped; hide per site or for an hour). On private sites
-  (WhatsApp Web, mail, banking) it reads only the text you select, with the device's own voice, and sends nothing.
+## In progress (Claude, ready by Sun 13 Dec, 3 PM IST): say "in progress" until FACTS.md moves it up
 - Final Gemini voice choice; smart mode live on the judges' link.
 
 ## Roadmap (not built)

@@ -41,7 +41,7 @@ jobs:
     # The orb walked through every state in Chrome against a local server; any failed pass line
     # stops the deploy (scripts/overlay_check.py, docs/EXPERIENCE_SPEC.md).
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -54,6 +54,11 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/api/health > /dev/null && break; sleep 1; done
           python3 scripts/overlay_check.py http://127.0.0.1:8765 out/overlay
           cat out/overlay/report.md
+      - name: Extension checks
+        run: |
+          python3 -m playwright install --with-deps chromium > /dev/null
+          EXT_CHANNEL=chromium DEV_LOG=/tmp/dev.log python3 scripts/ext_check.py
+          cat out/ext/report.md
 
   deploy:
     needs: [test, overlay]

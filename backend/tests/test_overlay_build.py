@@ -37,3 +37,20 @@ def test_no_hardcoded_colours_in_overlay_css():
     css = re.sub(r'url\("data:image/svg\+xml[^"]*"\)', "", css)
     raw = re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", css)
     assert not raw, raw
+
+
+def test_extension_stays_small_and_private():
+    """The extension asks only for what it needs, talks only to our API, and never builds markup from strings."""
+    import json as _json
+    ext = ROOT / "extension"
+    man = _json.loads((ext / "manifest.json").read_text(encoding="utf-8"))
+    assert man["host_permissions"] == ["https://sutradhar-r4hz5pd4ra-el.a.run.app/*"]
+    assert set(man["permissions"]) <= {"activeTab", "scripting", "contextMenus", "storage"}
+    assert "side_panel" not in man and not (ext / "sidepanel.js").exists()
+    cs = man["content_scripts"][0]
+    assert cs["matches"] == ["http://*/*", "https://*/*"] and cs["js"] == ["host.js", "sutradhar.js"] and not cs["all_frames"]
+    for name in ("host.js", "background.js"):
+        src = (ext / name).read_text(encoding="utf-8")
+        assert "innerHTML" not in src and "eval(" not in src and "new Function" not in src, name
+    bg = (ext / "background.js").read_text(encoding="utf-8")
+    assert 'new Set(["/api/map", "/api/tts", "/api/summary", "/api/focus"])' in bg

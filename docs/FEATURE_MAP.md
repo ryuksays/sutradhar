@@ -29,10 +29,10 @@ Status: R1 (12 Dec 2026). "Check" names the automated check in `scripts/overlay_
 | 21 | Tap-to-start for Safari autoplay (web) | Kept: "Tap play to start listening." | Kept | manual (iPhone) |
 | 22 | Browser voice fallback with the closest Hindi/Marathi voice (web, panel) | Kept, with sentence tracking from the voice's own word boundaries where the browser gives them | Kept | O-voicefallback |
 | 23 | Old links `/?sample=name` (web) | Redirect to `/site/name` | R2 | test |
-| 24 | Toolbar button reads the page (extension) | Toolbar button shows or wakes the orb on that page | R4 | ext_check |
-| 25 | Right-click → Read selection (extension) | Kept: the orb reads just the selection | R4 | ext_check |
-| 26 | Follows the real next-page link in the tab (extension) | Kept: the orb turns the real page and keeps reading | R4 | ext_check |
-| 27 | Page cleaned on the device before sending: no forms with passwords, no scripts, no media (extension) | Kept, same cleaning, plus anchors added first | R4 | ext_check |
+| 24 | Toolbar button reads the page (extension) | Toolbar button shows or wakes the orb on that page | Done 12 Dec | E-hide (toolbar shows it again), E-understand |
+| 25 | Right-click → Read selection (extension) | Kept: the orb reads just the selection | Done 12 Dec | E-private (selection), host.source |
+| 26 | Follows the real next-page link in the tab (extension) | Kept: the orb turns the real page and keeps reading | Done 12 Dec | overlay turnPage + session continue (same as demo, O-continue) |
+| 27 | Page cleaned on the device before sending: no forms with passwords, no scripts, no media (extension) | Kept, same cleaning, plus anchors added first | Done 12 Dec | E-understand (snapshot), host.js DROP list |
 | 28 | Plain-words error for pages it can't read (extension) | "Nothing to read here" card | Kept | O-unreadable |
 
 ## Change map (what each new part depends on)
@@ -43,3 +43,10 @@ Status: R1 (12 Dec 2026). "Check" names the automated check in `scripts/overlay_
 | `overlay/src/overlay.js` | `/api/map` `/api/tts` `/api/summary` `/api/focus`, anchors | demo sites, reader page, extension | the whole experience | `scripts/overlay_check.py` |
 | Anchors (`segmenter.tag_blocks`, `data-sutradhar-id`) | lexbor parser | highlight, clutter dimming, cook marks | highlight falls back to the whole paragraph, or none | `test_anchors.py` |
 | `/site/<name>` | tagged samples, overlay script | the judges' link | the demo | `test_anchors.py`, O-checks |
+
+## R4 (12 Dec): extension rebuilt around the orb
+- The side panel is retired (extension/sidepanel.* deleted; all its rows above are Kept or Moved). The toolbar button shows the orb
+  and starts it; right-click "Read selection" still works; the orb on every http(s) page, quiet until tapped.
+- New: private pages (chats, mail, banking, sign-in pages) read only the selection with the device voice and send nothing.
+- Known gap: on sites whose security policy forbids outside audio (media-src), the storyteller voice can't play inside the page,
+  so the device voice reads (E-strict shows this). Fix later: play audio from an offscreen extension page.

@@ -75,4 +75,11 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   15-min sleep timer with fade, quiet screen, no wake lock). Echo guard now ignores the narrator's own short lines. Samples:
   workout-en, breathing-en, sleep-hi. Checks: backend all pass; overlay 100/100 (adds O-guide workout/pace/breath/sleep, O-fit on 3 new sites).
 - Budget: weekly usage 78% at 07:52 Sat; refreshes Sun 15:00 IST. Plan re-cut to fit (see the next entry).
+- 12 Dec ~09:30 IST — R4 extension done: orb on every http(s) page via content scripts (host.js + the same overlay), quiet until
+  tapped; API through the background worker; live DOM tagged before sending (anchors light real lines); hide per site / for an
+  hour; toolbar shows and starts it (injects on old tabs); right-click Read selection; private pages (chats, mail, banking,
+  sign-in pages) read only the selection with the device voice and send nothing. Side panel retired. scripts/ext_check.py
+  8/8 locally; added to CI (bundled Chromium). Known gap: strict media-src sites use the device voice (BP38).
+- Plan after the 78% budget note: AI-judge panel cut (his choice). Brief, README, deck, video handed to Antigravity
+  (docs/ANTIGRAVITY_SUBMISSION.md, facts in docs/FACTS.md); Claude reviews its branch submission-pack and merges.
 

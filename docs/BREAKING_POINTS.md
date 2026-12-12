@@ -38,3 +38,12 @@ Check this list on every update. Each row: what can break â†’ how we'd notice â†
 | BP32 | A token change breaks contrast | build contrast checks | n/a (build fails) | `design/tokens.json` |
 | BP33 | Chrome or Playwright on the CI runner changes | `overlay` job fails at launch | Nothing (deploy blocked, old revision serves) | `.github/workflows/ci.yml` overlay job; pin `playwright` |
 | BP34 | Our CSP blocks a new feature's inline style or eval | console CSP errors; O-console | Feature silently missing | use constructed stylesheets (adoptedStyleSheets), never inline |
+
+
+## Extension (R4, 12 Dec)
+- BP35 `extension/host.js` BLOCKS must match `backend/app/segmenter.py` BLOCK_TAGS, or lines can't be lit on the page (reading still works). Check: E-lit.
+- BP36 The API address is in `extension/background.js` (BASE) and `manifest.json` host_permissions; change both together. ext_check asserts it.
+- BP37 Private-site list lives in host.js (PRIVATE_HOSTS, PRIVATE_PATHS, sign-in page rule). A missed private site would send its page only after a tap; add sites there. Check: E-private.
+- BP38 Strict page security policies (media-src) block the storyteller audio in the page; the device voice takes over. Check: E-strict.
+- BP39 Content scripts don't reach tabs opened before install; the toolbar button injects host.js + sutradhar.js. Check: E-hide (show()).
+
