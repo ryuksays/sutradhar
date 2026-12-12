@@ -1,0 +1,52 @@
+# Every pull request into main runs the same gates as a deploy (tests, secret scan, orb checks, extension checks)
+# on the merged result, with no Google Cloud access and no deploy. Merge only when this is green.
+name: pr-check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Secret scan
+        run: bash scripts/check_secrets.sh
+      - name: Unit tests
+        working-directory: backend
+        run: |
+          pip install -q -r requirements-dev.txt
+          python -m pytest
+      - name: Built overlay matches its sources
+        run: |
+          pip install -q -r backend/requirements.txt
+          python3 scripts/build_overlay.py
+          git diff --exit-code -- web/overlay extension/sutradhar.js || { echo "Built files are stale: run scripts/build_overlay.py and commit."; exit 1; }
+  overlay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Overlay machine checks
+        run: |
+          pip install -q -r backend/requirements.txt playwright==1.63.0
+          DEV_CPS=60 python3 scripts/dev_server.py 8765 > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8765/api/health > /dev/null && break; sleep 1; done
+          python3 scripts/overlay_check.py http://127.0.0.1:8765 out/overlay
+          cat out/overlay/report.md
+      - name: Extension checks
+        run: |
+          python3 -m playwright install --with-deps chromium > /dev/null
+          EXT_CHANNEL=chromium DEV_LOG=/tmp/dev.log python3 scripts/ext_check.py
+          cat out/ext/report.md
