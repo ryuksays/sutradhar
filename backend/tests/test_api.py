@@ -255,3 +255,18 @@ def test_help_script_is_a_file_not_inline(make_client):
     page = client.get("/help").text
     assert "<script>" not in page and 'src="/help.js"' in page  # our CSP blocks inline scripts
     assert client.get("/help.js").status_code == 200
+
+
+def test_forged_forwarded_for_cannot_dodge_limits(make_client):
+    client, _ = make_client()
+    codes = [client.post("/api/suggest", json={"text": f"idea {i}"},
+                         headers={"x-forwarded-for": f"10.0.0.{i}, 203.0.113.7"}).status_code for i in range(7)]
+    assert 429 in codes  # the forged first entry changes every time; the real (last) one does not
+
+
+def test_post_without_size_is_refused(make_client):
+    client, _ = make_client()
+    def body():
+        yield b'{"text": "hi"}'
+    r = client.post("/api/suggest", content=body(), headers={"content-type": "application/json"})
+    assert r.status_code == 411

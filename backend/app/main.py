@@ -114,8 +114,10 @@ class TtsRequest(BaseModel):
 
 
 def _client_ip(request: Request) -> str:
+    # Cloud Run's front end APPENDS the real client address; anything before it was written by the client and can be
+    # forged to dodge the per-address limits. So the last entry is the one we trust.
     fwd = request.headers.get("x-forwarded-for", "")
-    return (fwd.split(",")[0].strip() if fwd else (request.client.host if request.client else "?"))[:64]
+    return (fwd.split(",")[-1].strip() if fwd else (request.client.host if request.client else "?"))[:64]
 
 
 def _hash(text: str) -> str:
@@ -174,7 +176,10 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         request.state.rid = rid
         start = time.perf_counter()
         declared = request.headers.get("content-length")
-        if declared and (not declared.isdigit() or int(declared) > MAX_BODY_BYTES):
+        if request.method == "POST" and not declared:
+            # No declared size (chunked upload): refuse rather than read an unbounded body.
+            resp = _err(AppError("LENGTH_REQUIRED", 411, "The request had no size, so it was refused. Please try again."), rid)
+        elif declared and (not declared.isdigit() or int(declared) > MAX_BODY_BYTES):
             resp = _err(AppError("TOO_LARGE", 413, "That's too much text to send at once. Please send a shorter page."), rid)
         else:
             try:
