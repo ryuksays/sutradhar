@@ -1,0 +1,78 @@
+# Sutradhar: fact sheet (single source for the brief, README, deck and video)
+
+Rule: claim only what is under "Built and live". Anything else is "In progress" or "Roadmap" and must be labelled so.
+Numbers come only from this file or from report files in the repo (branch `qa-reports`). No invented statistics.
+Updated: 12 Dec 2026, 08:30 IST (Claude). Team: RyuksOne (Mohanish Ingole).
+
+## Links
+- Live (judges' link): https://sutradhar-r4hz5pd4ra-el.a.run.app (opens a sample news site with the orb on it)
+- About and all samples: https://sutradhar-r4hz5pd4ra-el.a.run.app/about
+- Any public link: https://sutradhar-r4hz5pd4ra-el.a.run.app/read?url=<page address>
+- Code: https://github.com/ryuksays/sutradhar (public)
+
+## One line
+Sutradhar is a voice that reads any web page for you, on the page itself: a small glass orb you tap, it asks what you want,
+then reads the page's own words aloud while lighting each line, in English, Hindi and Marathi.
+
+## Who it is for (the three people we designed for)
+- Shanta, 68, low vision: long news pages are tiring; needs big, calm controls and nothing confusing.
+- Rahul, 34, cooking or working out: hands busy, needs steps and timing without touching the phone.
+- Priya, 27, reads Hindi on her commute: wants her language, not a translated English voice.
+
+## Built and live
+1. The orb. A floating glass orb sits on the page. Nothing is sent anywhere until you tap it. Drag it to either edge; its place is
+   remembered per site. Long-press (or right-click) opens a small menu: read this page, look, speed, dim, turn pages, hands-free.
+2. Asks before reading. "This is about X. About N minutes." Choices: Read it, Summary (clearly labelled as Gemini's words),
+   One part (say or type what you want, e.g. "just the ingredients"), a guide button when the page is a how-to, Not now.
+   It also says how many clutter parts it will skip.
+3. Reads on the page itself. The sentence being read is lit on the real page; ads, comments, menus and footers are dimmed and
+   skipped; the page scrolls ahead so the lit line is never under the controls. Lock-screen controls work on phones.
+4. Pages that continue. On multi-page stories it turns to the next page and carries on by itself.
+5. Three languages. English, Hindi and Marathi pages are read in their own language; voice commands work in all three
+   (Chrome): next, wait, repeat, back, summary, and more. The narrator's own voice is ignored by the mic (echo guard).
+6. Guided mode, from the page's own words (the timings are read from the page text; where a page gives none, a default is
+   shown as a default and can be changed):
+   - Cook along: one step at a time; when a step says "3 minutes" a timer starts; when it ends: "3 minutes are up. Check: until
+     the onion turns soft", using the recipe's own words. Screen stays awake.
+   - Workout: a rep pacer from the page's tempo (e.g. down 2 s, hold 1 s, up 1 s), sets and rest, "last one" with the page's
+     form cue. Slower/faster by voice or buttons, and an adjustable gap between reps; your pace is remembered for that exercise.
+   - Breathing: in, hold, out from the page (e.g. 4-7-8); the orb and a circle breathe with you; rounds counted.
+   - Held stretches with "switch sides"; meditation pauses.
+   - Sleep wind-down: slower, softer voice that gets quieter, a 15-minute sleep timer that fades out, a dimmed screen, and the
+     screen is allowed to sleep.
+7. Two looks: Minimal glass and Liquid glass (clear glass with a refracting edge in Chrome; its tint follows the page, light or
+   dark). Every colour pair passes WCAG contrast checks at build time; reduced motion and high-contrast modes are respected.
+8. Never silent. If Gemini is busy, basic mode (fixed rules, no AI) still finds the content. Voice falls back from the Gemini
+   voice to a Google Chirp 3 HD voice to the browser's own voice; each change is said on screen in plain words.
+9. Privacy and safety. Nothing leaves the page until you tap. Text you paste is never cached. Pages are fetched safely (private
+   addresses and the cloud metadata server are blocked; every redirect re-checked; size and time bounded). Per-user limits,
+   a daily spend cap, circuit breakers and a one-switch offline mode.
+
+## How Gemini is used
+- Page map: the server splits a page into numbered parts; Gemini returns only part IDs (what to read, what to skip, sections,
+  next page, ingredients and steps with their timings and "check" words). It never rewrites the page: the page's own words
+  are read, so there is nothing to hallucinate. Every ID and check phrase is verified against the page.
+- Summary and "one part" requests: Gemini's words, labelled as such.
+- Voice: Gemini text-to-speech, a warm male storyteller voice (being chosen on 12 Dec; the key goes in Secret Manager, never in
+  the repo or the browser).
+
+## Engineering (numbers as of 12 Dec 08:30 IST)
+- FastAPI server on Google Cloud Run (Mumbai, asia-south1); one overlay script used by the demo sites, the reader page and the
+  Chrome extension (shadow DOM, works under strict page security policies).
+- Every push: 146 server tests + 100 overlay checks in real Chrome (phone and desktop: layout at 6 widths, every sample site,
+  reading, page turning, cook-along, workout, breathing, sleep, offline, keyboard, reduced motion, both looks), then deploy,
+  then live checks and real-page evals; reports are written back to the repo (branch qa-reports).
+- Design tokens in one file (design/tokens.json); the build fails on any contrast miss.
+
+## In progress (Claude, ready by Sun 13 Dec, 3 PM IST) — say "in progress" until FACTS.md moves it up
+- Chrome extension with the same orb on every page (quiet until tapped; hide per site or for an hour). On private sites
+  (WhatsApp Web, mail, banking) it reads only the text you select, with the device's own voice, and sends nothing.
+- Final Gemini voice choice; smart mode live on the judges' link.
+
+## Roadmap (not built)
+Android app with the orb over any app (WhatsApp and others); Gemini Live for natural back-and-forth; on-device Gemma so pages
+never leave the phone; a different voice per character in stories; reading text in images and PDFs; more Indian languages.
+
+## Words to avoid
+No "revolutionary", "seamless", "cutting-edge", "AI-powered" as filler. No invented user counts or market sizes.
+If a team bio is shown: Mohanish Ingole, 10+ years in paid media. Never call his IIM Ahmedabad course an MBA.
