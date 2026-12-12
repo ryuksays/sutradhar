@@ -1,6 +1,6 @@
-ok   tts article-hi 41616 bytes 0.5s cache=hit
-ok   tts article-hi 49248 bytes 0.7s cache=hit
-FAIL tts article-hi: 503 b'{"error":{"code":"TTS_UNAVAILABLE","message":"The Gemini voice isn\'t answering right now. I\'ll read with your browser\'s own voice instead.","retryable":true,"request_id":"eb59a6940fa0beabdc738d62f8490'
-FAIL tts article-hi: 503 b'{"error":{"code":"TTS_UNAVAILABLE","message":"The Gemini voice isn\'t answering right now. I\'ll read with your browser\'s own voice instead.","retryable":true,"request_id":"bbddd81fd241130208334f6a41285'
-FAIL tts article-hi: 503 b'{"error":{"code":"TTS_UNAVAILABLE","message":"The Gemini voice isn\'t answering right now. I\'ll read with your browser\'s own voice instead.","retryable":true,"request_id":"030015ee30c7b3339fcd278934950'
+FAIL tts article-hi: 503 b'{"error":{"code":"TTS_UNAVAILABLE","message":"The Gemini voice isn\'t answering right now. I\'ll read with your browser\'s own voice instead.","retryable":true,"request_id":"6524b041facef23979860f6055c50'
+ok   tts article-hi 49248 bytes 0.6s cache=hit
+FAIL tts article-hi: 503 b'{"error":{"code":"TTS_UNAVAILABLE","message":"The Gemini voice isn\'t answering right now. I\'ll read with your browser\'s own voice instead.","retryable":true,"request_id":"f62820454db69a4c828f0d994fcf6'
+FAIL tts article-hi: 503 b'{"error":{"code":"TTS_UNAVAILABLE","message":"The Gemini voice isn\'t answering right now. I\'ll read with your browser\'s own voice instead.","retryable":true,"request_id":"051a4ad03b6c716a39cbcc88eb139'
+FAIL tts article-hi: 503 b'{"error":{"code":"TTS_UNAVAILABLE","message":"The Gemini voice isn\'t answering right now. I\'ll read with your browser\'s own voice instead.","retryable":true,"request_id":"b95bdf9a762e4b9033ebac6a1210c'
 WARM stopped early: 3 voice failures in a row (5 clips tried)
