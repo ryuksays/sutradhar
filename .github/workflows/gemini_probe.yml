@@ -39,6 +39,8 @@ jobs:
           done
       - name: Probe Chirp 3 HD (Cloud Text-to-Speech, billed to Cloud credits)
         run: |
+          gcloud services enable texttospeech.googleapis.com --project "$PROJECT_ID" && echo "TTS API enabled" || echo "TTS API enable refused (needs owner)"
+          sleep 20
           T="$(gcloud auth print-access-token)"
           for V in en-IN-Chirp3-HD-Kore hi-IN-Chirp3-HD-Kore mr-IN-Chirp3-HD-Kore; do
             L="${V%%-Chirp3*}"
