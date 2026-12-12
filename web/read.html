@@ -29,9 +29,14 @@
     </form>
     <form id="f-text" class="card-plain" novalidate>
       <label for="text">Or paste text</label>
-      <textarea id="text" name="text" maxlength="60000" aria-describedby="text-count text-error" lang=""></textarea>
+      <textarea id="text" name="text" maxlength="60000" aria-describedby="draft-note text-count text-error" lang=""></textarea>
+      <p id="draft-note" class="note">Kept on this device only. Our server reads it and keeps nothing.</p>
       <p id="text-error" class="error" role="alert" hidden></p>
-      <div class="row-plain"><button class="btn-plain primary" type="submit">Read this text</button><span id="text-count" class="counter">0 / 60,000</span></div>
+      <div class="row-plain">
+        <button class="btn-plain primary" type="submit">Read this text</button>
+        <button id="clear-text" class="btn-plain" type="button">Clear</button>
+        <span id="text-count" class="counter">0 / 60,000</span>
+      </div>
     </form>
     <p class="note">Nothing you send is stored. Pages and text are read in memory for your request and then forgotten.</p>
   </section>

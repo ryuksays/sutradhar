@@ -89,6 +89,20 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   the control's centre after checking what is under it. (2) "Password box on screen = private" was too broad (news pages have
   sign-in boxes); private now means a sign-in page (password box and little text). (3) A blind text replace renamed an old
   helper into a second definition that silently overrode the new one; after scripted edits, check for duplicate definitions.
+- 13 Dec ~03:50 IST — Night product fixes (`night/product`) done: completed all remaining P1 (0 strip `/help` link, 1 single `Speaker`
+  with generation guards, 2 lock-screen playback + Media Session `stop` + outside-tap follow-only, 3 per-part voice order + caption labels,
+  4 labelled `More` menu + `Parts` jump list + one-time hint, 5 compact 40vh/360px guide sheet + Minimise, 6 per-mode 8-step speed stepper
+  with `preservesPitch`, 8 instant `Quick summary (no AI)` with live Gemini upgrade, 9 `/read` demo strip + local draft with Clear),
+  all P2 (10 workout hold guidance + labelled `Suggested` defaults + `Save this routine`/`My routines`, 11 yoga-teacher breathing counts
+  with `Count aloud` on + distinct tones + between-round line, 12 Web Audio sleep sounds Rain/Waves/Singing bowl + timer fade, 13 bookmark
+  & resume per page, 14 `short-1`/`short-2` two-page turn sample, 15 `Clear` look with real bg luminance walk and WCAG AA >= 4.5:1),
+  and P3 (16 `Night` & `News` presets, roadmap lines in `docs/FEATURE_MAP.md`). Items 0 backend/page and 7 were already merged on `main`
+  by Claude and kept untouched. Gates: pytest 155/155, build/contrast pass, overlay 132/132, extension 8/8, secret scan clean. Left: merge
+  `night/product` into `main` (Mohanish); optionally add `short-1`/`short-2` entries to `evals/gold_samples.json` (kept in
+  `backend/tests/test_short_sample.py` per the do-not-edit rule on `evals/gold_samples.json`). Learnings: (1) Render immediately after
+  updating `S.voiceLabel` before awaiting `audio.play()`, otherwise the pill caption briefly shows the previous part's voice name.
+  (2) Playwright sync `page.route` callbacks block the Python loop if they sleep; measure in-page render latency with `performance.now()`.
+  (3) Never use an unbounded `while` loop on async UI state in Playwright checks; bound every loop and verify button enabled state first.
 
 - 13 Dec 04:45 IST (Claude): Gemini key stored and wired, but every call returns 402 (AI Studio prepay empty; no spend by his
   call); see docs/FACTS.md. Done on main: forum meta filter, /help + /api/suggest, branded plain pages, per-address limits on

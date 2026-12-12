@@ -123,8 +123,11 @@ def build(check_only: bool) -> int:
             + css_vars("", t["component"], colors) + scales)
     hc = css_vars("glass-", t["alias"]["glass-contrast"], colors)
     looks = ""
-    for theme, tone in (("liquid-light", "light"), ("liquid-dark", "dark")):
-        looks += (f'[data-look="liquid"][data-tone="{tone}"] {{\n  '
+    for look_name, theme, tone in (
+        ("liquid", "liquid-light", "light"), ("liquid", "liquid-dark", "dark"),
+        ("clear", "clear-light", "light"), ("clear", "clear-dark", "dark"),
+    ):
+        looks += (f'[data-look="{look_name}"][data-tone="{tone}"] {{\n  '
                   + "\n  ".join(css_vars("glass-", t["alias"][theme], colors)) + "\n}\n")
     overlay_vars = (":host {\n  " + "\n  ".join(host) + "\n}\n" + looks +
                     "@media (prefers-contrast: more), (forced-colors: active) {\n  :host, [data-look] {\n    "
@@ -144,6 +147,10 @@ def build(check_only: bool) -> int:
         f"[data-sutradhar-now] {{ scroll-margin-block: 25vh 35vh; }}\n"
         f"[data-sutradhar-now=\"box\"] {{ box-shadow: inset 3px 0 0 {page['thread']} !important; "
         f"background-color: {page['wash']} !important; }}\n"
+        f":root[data-sutradhar-warm] ::highlight(sutradhar-now) {{ background-color: {page['warm-wash']}; "
+        f"text-decoration-color: {page['warm-thread']}; }}\n"
+        f":root[data-sutradhar-warm] [data-sutradhar-now=\"box\"] {{ box-shadow: inset 3px 0 0 {page['warm-thread']} !important; "
+        f"background-color: {page['warm-wash']} !important; }}\n"
         "@media (prefers-reduced-motion: reduce) { [data-sutradhar-dim] { transition: none !important; } }\n"
         "@media (forced-colors: active) { ::highlight(sutradhar-now) { background-color: Highlight; "
         "color: HighlightText; } }\n"

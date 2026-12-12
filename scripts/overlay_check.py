@@ -43,6 +43,67 @@ FAKE_MIC = """
   window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
 })();
 """
+ONEVOICE_PROBE = """
+(() => {
+  const activeMedia = new Set();
+  const elements = new Set();
+  let activeSpeech = 0;
+  let maxActive = 0;
+  let plays = 0;
+  const overlaps = [];
+  const check = (what) => {
+    const n = activeMedia.size + activeSpeech;
+    if (n > maxActive) maxActive = n;
+    if (n > 1) overlaps.push({ what, media: activeMedia.size, speech: activeSpeech, t: Math.round(performance.now()) });
+  };
+  const origPlay = HTMLMediaElement.prototype.play;
+  const origPause = HTMLMediaElement.prototype.pause;
+  const origRemove = Element.prototype.removeAttribute;
+  const hooked = new WeakSet();
+  const hookEl = (el) => {
+    if (hooked.has(el)) return;
+    hooked.add(el);
+    for (const ev of ['pause', 'ended', 'error', 'emptied']) el.addEventListener(ev, () => activeMedia.delete(el));
+  };
+  HTMLMediaElement.prototype.play = function() {
+    hookEl(this);
+    const src = this.getAttribute('src') || this.src || '';
+    if (!src.startsWith('data:audio/wav')) {
+      plays++;
+      elements.add(this);
+      activeMedia.add(this);
+      check('play:' + (this.dataset && this.dataset.kind || 'audio'));
+    }
+    return origPlay.apply(this, arguments);
+  };
+  HTMLMediaElement.prototype.pause = function() {
+    activeMedia.delete(this);
+    return origPause.apply(this, arguments);
+  };
+  Element.prototype.removeAttribute = function(name) {
+    if (name === 'src' && this instanceof HTMLMediaElement) activeMedia.delete(this);
+    return origRemove.apply(this, arguments);
+  };
+  if ('speechSynthesis' in window) {
+    const ss = window.speechSynthesis;
+    const origSpeak = ss.speak.bind(ss);
+    const origCancel = ss.cancel.bind(ss);
+    ss.speak = function(u) {
+      plays++;
+      activeSpeech++;
+      check('speak');
+      const done = () => { activeSpeech = Math.max(0, activeSpeech - 1); };
+      if (u && u.addEventListener) { u.addEventListener('end', done, { once: true }); u.addEventListener('error', done, { once: true }); }
+      return origSpeak(u);
+    };
+    ss.cancel = function() {
+      activeSpeech = 0;
+      return origCancel();
+    };
+  }
+  window.__sdOneVoice = () => ({ maxActive, plays, elements: elements.size, overlaps: overlaps.slice(0, 5) });
+})();
+"""
 STATE = "window.Sutradhar ? window.Sutradhar._state() : null"
 
 
@@ -146,7 +207,7 @@ LINE = """() => {
 }"""
 
 
-SITES = ["news-en", "story-1", "story-2", "story-3", "recipe-en", "article-hi", "article-mr", "forum-en", "reference-en",
+SITES = ["news-en", "short-1", "short-2", "story-1", "story-2", "story-3", "recipe-en", "article-hi", "article-mr", "forum-en", "reference-en",
          "workout-en", "breathing-en", "sleep-hi"]
 
 
@@ -512,6 +573,687 @@ def backdrops(browser) -> None:
     ctx.close()
 
 
+def one_voice_flow(browser) -> None:
+    """O-onevoice: at most one active vocal source through confirm, first part, pause/play, skip, page turn."""
+    for site, read_label, do_turn in (("story-1", "Read it", True), ("article-hi", "पढ़िए", False), ("news-en", "Read it", False)):
+        ctx, page = new_page(browser, "desktop")
+        ctx.add_init_script(ONEVOICE_PROBE)
+        # Check /help link in the demo strip on the first site too
+        page.goto(BASE + f"/site/{site}", wait_until="networkidle")
+        if site == "story-1":
+            has_help = page.evaluate("""() => {
+                const r = document.querySelector('sutradhar-strip').shadowRoot;
+                return !!r.querySelector('a[href="/help"]') && !!r.querySelector('select option[value="/help"]');
+            }""")
+            check("O-strip/help", has_help, "demo strip links to /help in links row and select")
+        # Delay confirm TTS slightly on story-1 and article-hi so tapping Read it races the confirm fetch
+        if site in ("story-1", "article-hi"):
+            hits = [0]
+            def slow_first(route):
+                hits[0] += 1
+                if hits[0] == 1:
+                    time.sleep(0.35)
+                route.continue_()
+            page.route("**/api/tts", slow_first)
+        tap(page, orb(page))
+        wait_state(page, "s.phase === 'asking'")
+        # Tap Read it quickly while confirm line is fetching/playing
+        tap(page, card_btn(page, read_label))
+        wait_state(page, "s.phase === 'reading' && s.playing")
+        page.wait_for_timeout(500)
+        # Pause then play
+        tap(page, page.locator("sutradhar-overlay .controls .ib.primary"))
+        wait_state(page, "!s.playing")
+        page.wait_for_timeout(200)
+        tap(page, page.locator("sutradhar-overlay .controls .ib.primary"))
+        wait_state(page, "s.playing")
+        page.wait_for_timeout(300)
+        # Skip forward (bounded; check idx before tapping so we never tap a disabled button)
+        st = page.evaluate(STATE)
+        n = st["blocks"]
+        for _ in range(2):
+            st = page.evaluate(STATE)
+            if st["phase"] != "reading" or st["idx"] >= n - 1:
+                break
+            tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+            page.wait_for_timeout(150)
+        rep1 = page.evaluate("() => window.__sdOneVoice()")
+        rep2 = {"maxActive": 0, "plays": 0, "elements": 0, "overlaps": []}
+        if do_turn:
+            page.unroute("**/api/tts")
+            for _ in range(max(0, n)):
+                st = page.evaluate(STATE)
+                if st["phase"] != "reading" or st["idx"] >= n - 1:
+                    break
+                tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+                page.wait_for_timeout(150)
+            wait_state(page, "s.phase === 'turning'", timeout=40)
+            page.wait_for_url("**/site/story-2", timeout=15000)
+            wait_state(page, "s.phase === 'reading' && s.playing", timeout=15)
+            page.wait_for_timeout(500)
+            rep2 = page.evaluate("() => window.__sdOneVoice()")
+        max_a = max(rep1["maxActive"], rep2["maxActive"])
+        plays = rep1["plays"] + rep2["plays"]
+        elems = max(rep1["elements"], rep2["elements"])
+        overlaps = rep1["overlaps"] + rep2["overlaps"]
+        check(f"O-onevoice/{site}", max_a <= 1 and plays >= 2 and elems <= 1,
+              f"max active={max_a}, plays={plays}, audio elems={elems}, overlaps={overlaps[:2]}")
+        ctx.close()
+
+
+def lock_and_outside_tap_flow(browser) -> None:
+    """O-lock: Media Session handlers, outside tap stops following (never pauses), lock setting on/off, browser lock toast."""
+    ctx, page = new_page(browser, "phone")
+    ctx.add_init_script("""(() => {
+        window.__sdMediaHandlers = [];
+        if ('mediaSession' in navigator) {
+            const orig = navigator.mediaSession.setActionHandler.bind(navigator.mediaSession);
+            navigator.mediaSession.setActionHandler = function(a, fn) {
+                if (fn) window.__sdMediaHandlers.push(a);
+                return orig(a, fn);
+            };
+        }
+    })();""")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    handlers = set(page.evaluate("() => window.__sdMediaHandlers"))
+    need = {"play", "pause", "previoustrack", "nexttrack", "stop"}
+    check("O-lock/media-session", need <= handlers, f"registered handlers: {sorted(handlers)}")
+
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    page.wait_for_timeout(400)
+
+    # Tap outside the pill on the article: keeps playing, stops following, shows Back to the line
+    page.mouse.click(50, 220)
+    page.wait_for_timeout(200)
+    st = page.evaluate(STATE)
+    back_vis = page.locator("sutradhar-overlay .back-chip").is_visible()
+    tap(page, page.locator("sutradhar-overlay .back-chip"))
+    page.wait_for_timeout(150)
+    st2 = page.evaluate(STATE)
+    check("O-lock/outside-tap", st["playing"] and not st["follow"] and back_vis and st2["follow"],
+          f"playing={st['playing']}, follow after tap={st['follow']}, chip={back_vis}, after chip={st2['follow']}")
+
+    # Simulated screen lock (visibilitychange -> hidden) with setting ON (default): keeps playing
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(200)
+    kept_playing = page.evaluate(STATE)["playing"]
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+
+    # Toggle "Keep reading when the screen locks" OFF in the menu -> hidden now pauses
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Keep reading when the screen locks"))
+    page.keyboard.press("Escape")
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(200)
+    paused_when_off = not page.evaluate(STATE)["playing"]
+    check("O-lock/visibility", kept_playing and paused_when_off,
+          f"kept playing when ON={kept_playing}, paused when OFF={paused_when_off}")
+    ctx.close()
+
+    # Device voice + lock shows the one-time notice. The device voice is stubbed so the check does not depend on which
+    # voices the test machine has (CI Chromium has none, so real speech fails at once with a different toast).
+    ctx, page = new_page(browser, "phone")
+    page.add_init_script("""(() => {
+        const synth = { speaking: false, pending: false, paused: false,
+          getVoices: () => [{ name: 'Test voice', lang: 'en-US', default: true, localService: true, voiceURI: 'test' }],
+          speak(u) { this.speaking = true; setTimeout(() => u.dispatchEvent(new Event('start')), 10); },
+          cancel() { this.speaking = false; }, pause() { this.paused = true; }, resume() { this.paused = false; },
+          addEventListener() {}, removeEventListener() {} };
+        Object.defineProperty(window, 'speechSynthesis', { configurable: true, get: () => synth });
+    })()""")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    page.route("**/api/tts", lambda r: r.fulfill(status=503, content_type="application/json",
+               body=json.dumps({"error": {"code": "TTS_UNAVAILABLE", "message": "Voice down.", "retryable": True}})))
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing && s.voice === 'browser'")
+    page.evaluate("""() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
+    page.wait_for_timeout(200)
+    toast = page.evaluate(STATE)["toast"] or ""
+    check("O-lock/browser-toast", "phone's own voice stops when the screen locks" in toast, f"toast: {toast[:90]}")
+    ctx.close()
+
+
+def voice_order_flow(browser) -> None:
+    """O-voice: per-part voice decision, recovers from one failed part, caption shows voice name in words."""
+    ctx, page = new_page(browser, "desktop")
+    # Fetch a real silent MP3 from our local dev server to serve with controlled headers per part
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    sample_mp3 = page.evaluate("""async () => {
+        const text = 'A calm storyteller reads this sentence slowly so each part lasts several seconds during the voice order check. '.repeat(3);
+        const r = await fetch('/api/tts', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({text, lang: 'en'}) });
+        const buf = new Uint8Array(await r.arrayBuffer());
+        let s = ''; for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
+        return btoa(s);
+    }""")
+    import base64
+    mp3_bytes = base64.b64decode(sample_mp3)
+
+    def route_tts(route):
+        body = json.loads(route.request.post_data or "{}")
+        txt = body.get("text", "")
+        if "Shall I read it" in txt:
+            route.fulfill(status=200, content_type="audio/mpeg", body=mp3_bytes,
+                          headers={"X-Sutradhar-Model": "gemini", "X-Sutradhar-Cache": "hit"})
+        elif "Volunteers turn a forgotten stepwell" in txt:
+            route.fulfill(status=503, content_type="application/json",
+                          body=json.dumps({"error": {"code": "TTS_UNAVAILABLE", "message": "Temporary hiccup.", "retryable": True}}))
+        elif "For most of the last thirty years" in txt:
+            route.fulfill(status=200, content_type="audio/mpeg", body=mp3_bytes,
+                          headers={"X-Sutradhar-Model": "chirp3-hd", "X-Sutradhar-Cache": "miss"})
+        else:
+            route.fulfill(status=200, content_type="audio/mpeg", body=mp3_bytes,
+                          headers={"X-Sutradhar-Model": "gemini-3.8-flash-tts", "X-Sutradhar-Cache": "miss"})
+
+    page.route("**/api/tts", route_tts)
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    page.wait_for_timeout(300)
+    confirm_lbl = page.evaluate(STATE)["voiceLabel"]
+
+    # Part 1 fails -> falls back to Browser voice for part 1
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.voice === 'browser'")
+    cap0 = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption .sub').textContent || ''")
+
+    # Skip to part 2 -> recovers to server voice (Chirp 3 HD) and caption shows Google Chirp voice
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 1 && s.voice === 'ai' && s.voiceLabel === 'Google Chirp voice'")
+    cap1 = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption .sub').textContent || ''")
+
+    # Skip to part 3 -> live Gemini voice in caption
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 2 && s.voice === 'ai' && s.voiceLabel === 'Gemini voice'")
+    cap2 = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption .sub').textContent || ''")
+
+    ok = (confirm_lbl == "Stored Gemini voice"
+          and "Browser voice" in cap0
+          and "Google Chirp voice" in cap1
+          and "Gemini voice" in cap2)
+    check("O-voice/per-part", ok, f"confirm={confirm_lbl!r}, p1={cap0!r}, p2={cap1!r}, p3={cap2!r}")
+    ctx.close()
+
+
+def menu_controls_flow(browser) -> None:
+    """O-menu: More button labelled, first-time More hint once, Parts jump, Read from start, Follow toggle, Next/Prev page."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    page.wait_for_timeout(200)
+    more_lbl = page.locator("sutradhar-overlay .controls button[aria-label='More options']").inner_text().strip()
+    hint_txt = page.locator("sutradhar-overlay .hint-bubble").inner_text() if page.locator("sutradhar-overlay .hint-bubble").is_visible() else ""
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    hint_gone = not page.locator("sutradhar-overlay .hint-bubble").is_visible()
+    menu_text = page.locator("sutradhar-overlay .menu").inner_text()
+    need_items = ["Read from the start", "Parts", "Speed", "Follow the voice on the page", "Look", "Keep reading when the screen locks", "Bookmark here", "Stop reading"]
+    missing = [m for m in need_items if m not in menu_text]
+    check("O-menu/items", more_lbl == "More" and "More" in hint_txt and hint_gone and not missing,
+          f"label={more_lbl!r}, hint={hint_txt!r}, hint_gone={hint_gone}, missing={missing}")
+
+    # Jump to Part 3 via Parts panel, then Read from the start back to Part 1
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Parts"))
+    wait_state(page, "s.panel === 'parts'")
+    tap(page, page.locator("sutradhar-overlay .parts-list .part-item").nth(2))
+    jumped = wait_state(page, "s.idx === 2")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Read from the start"))
+    restarted = wait_state(page, "s.idx === 0")
+    # Toggle Follow the voice on the page Off
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Follow the voice on the page"))
+    follow_off = not page.evaluate(STATE)["follow"]
+    check("O-menu/actions", jumped and restarted and follow_off,
+          f"jumped_to_3={jumped}, restarted={restarted}, follow_off={follow_off}")
+
+    # On story-2, menu has both Next page and Previous page, and More hint does not reappear
+    page.goto(BASE + "/site/story-2", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading'")
+    page.wait_for_timeout(200)
+    hint_again = page.locator("sutradhar-overlay .hint-bubble").is_visible()
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    s2_menu = page.locator("sutradhar-overlay .menu").inner_text()
+    check("O-menu/nav-and-once", (not hint_again) and "Next page" in s2_menu and "Previous page" in s2_menu,
+          f"hint_again={hint_again}, has_next={'Next page' in s2_menu}, has_prev={'Previous page' in s2_menu}")
+    ctx.close()
+
+
+def guide_sheet_flow(browser) -> None:
+    """O-guide-sheet: guide card is <=40% height on phone, <=360px wide on desktop, page scrollable, Minimise keeps pill & reopens."""
+    ctx, page = new_page(browser, "phone")
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Cook along"))
+    wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+    tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
+    page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
+    box = page.evaluate("""() => {
+        const c = document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.card');
+        const r = c.getBoundingClientRect();
+        return { h: r.height, vh: innerHeight, w: r.width };
+    }""")
+    y0 = page.evaluate("() => scrollY")
+    page.evaluate("() => window.scrollBy(0, 140)")
+    y1 = page.evaluate("() => scrollY")
+    # Minimise -> pill keeps step name and timer; tap caption -> reopens
+    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Minimise']"))
+    minimised = wait_state(page, "s.phase === 'cook' && s.panel === null")
+    cap = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.caption').textContent || ''")
+    tap(page, page.locator("sutradhar-overlay .caption"))
+    reopened = wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+    check("O-guide-sheet/phone",
+          box["h"] <= box["vh"] * 0.40 + 2 and y1 != y0 and minimised and (":" in cap) and reopened,
+          f"h={box['h']:.0f}/{box['vh']} ({box['h']/box['vh']*100:.0f}%), scrolled={y1 != y0}, min={minimised}, cap={cap[:60]!r}, reopen={reopened}")
+    ctx.close()
+
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Cook along"))
+    wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+    w = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.card').getBoundingClientRect().width")
+    check("O-guide-sheet/desktop", w <= 362, f"desktop guide card width={w:.0f}px (max 360px)")
+    ctx.close()
+
+
+def speed_per_mode_flow(browser) -> None:
+    """O-speed: stepper 0.75..2 with words, preservesPitch, reading speed never leaks into workout/breathing."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    w0 = page.locator("sutradhar-overlay .menu .speed-words").inner_text()
+    tap(page, page.locator("sutradhar-overlay .menu button[aria-label='Faster speed']"))
+    w1 = page.locator("sutradhar-overlay .menu .speed-words").inner_text()
+    tap(page, page.locator("sutradhar-overlay .menu button[aria-label='Faster speed']"))
+    w2 = page.locator("sutradhar-overlay .menu .speed-words").inner_text()
+    r_read = page.evaluate(STATE)["rate"]
+    check("O-speed/stepper", w0 == "1x, normal" and w1 == "1.15x, a little faster" and w2 == "1.3x, faster" and r_read == 1.3,
+          f"{w0!r} -> {w1!r} -> {w2!r} (rate={r_read})")
+
+    # Workout guide has its own speed (1x, unaffected by reading 1.3x)
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    r_work0 = page.evaluate(STATE)["rate"]
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu button[aria-label='Slower speed']"))
+    r_work1 = page.evaluate(STATE)["rate"]
+
+    # Breathing guide has its own speed (still 1x, unaffected by reading 1.3x or workout 0.9x)
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    r_breath = page.evaluate(STATE)["rate"]
+    check("O-speed/isolated", r_work0 == 1 and r_work1 == 0.9 and r_breath == 1,
+          f"reading=1.3 -> workout={r_work0} -> slowed={r_work1} -> breathing={r_breath}")
+    ctx.close()
+
+
+def instant_summary_flow(browser) -> None:
+    """O-summary/instant: shows Quick summary (no AI) in <300ms even when Gemini fails, and upgrades when Gemini answers."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+
+    # 1. Failing /api/summary -> instant Quick summary appears in <300ms (same frame) and stays after 503
+    page.route("**/api/summary", lambda r: r.fulfill(status=503, content_type="application/json",
+               body=json.dumps({"error": {"code": "SUMMARY_UNAVAILABLE", "message": "No AI", "retryable": True}})))
+    res1 = page.evaluate("""() => {
+        const r = document.querySelector('sutradhar-overlay').shadowRoot;
+        const btn = [...r.querySelectorAll('.card button')].find(b => b.textContent.trim() === 'Summary');
+        const t0 = performance.now();
+        btn.click();
+        const ms = performance.now() - t0;
+        const lbl = (r.querySelector('.card .label') || {}).textContent || '';
+        const txt = (r.querySelector('.card .summary-text') || {}).textContent || '';
+        return { ms, lbl, txt };
+    }""")
+    page.wait_for_timeout(400)
+    still_there = page.evaluate(STATE)["panel"] == "summary"
+    check("O-summary/instant-no-ai", res1["ms"] < 300 and "Quick summary (no AI)" in res1["lbl"] and len(res1["txt"]) > 40 and still_there,
+          f"{res1['ms']:.1f}ms, label={res1['lbl']!r}, len={len(res1['txt'])}, stays_after_503={still_there}")
+
+    # 2. Succeeding /api/summary -> shows Quick summary first, then upgrades to Gemini's summary
+    tap(page, card_btn(page, "Back"))
+    wait_state(page, "s.panel === 'confirm'")
+    page.unroute("**/api/summary")
+    page.route("**/api/summary", lambda r: r.fulfill(status=200, content_type="application/json",
+               body=json.dumps({"summary": "Gemini summarised the stepwell reading garden story.", "language": "en",
+                                "topic": "stepwell", "label": "Summary by Gemini, not the page's own words."})))
+    before_lbl = page.evaluate("""() => {
+        const r = document.querySelector('sutradhar-overlay').shadowRoot;
+        const btn = [...r.querySelectorAll('.card button')].find(b => b.textContent.trim() === 'Summary');
+        btn.click();
+        return (r.querySelector('.card .label') || {}).textContent || '';
+    }""")
+    page.wait_for_timeout(400)
+    after_lbl = page.locator("sutradhar-overlay .card .label").text_content() or ""
+    after_txt = page.locator("sutradhar-overlay .card .summary-text").text_content() or ""
+    check("O-summary/gemini-upgrade", "Quick summary" in before_lbl and "Gemini's summary" in after_lbl and "Gemini summarised" in after_txt,
+          f"before={before_lbl!r} -> after={after_lbl!r}")
+    ctx.close()
+
+
+def read_page_flow(browser) -> None:
+    """O-read: /read has the same demo strip navigation, local-only draft persistence, Clear button, and reads pasted text."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/read", wait_until="networkidle")
+    has_strip = page.evaluate("""() => {
+        const host = document.querySelector('sutradhar-strip');
+        if (!host || !host.shadowRoot) return false;
+        const r = host.shadowRoot;
+        return !!r.querySelector('a[href="/site/news-en"]') && !!r.querySelector('a[href="/help"]') && !!r.querySelector('a[href="/read"][aria-current="page"]');
+    }""")
+    has_note = "Kept on this device only. Our server reads it and keeps nothing." in (page.text_content("body") or "")
+    draft = "A private paragraph saved only on this device so Sutradhar can read it aloud when I return."
+    page.fill("#text", draft)
+    page.reload(wait_until="networkidle")
+    kept = page.input_value("#text") == draft
+    page.click("#clear-text")
+    cleared_now = page.input_value("#text") == ""
+    page.reload(wait_until="networkidle")
+    cleared_after = page.input_value("#text") == "" and page.evaluate("() => localStorage.getItem('sutradhar:v1:draft')") is None
+    page.fill("#text", draft)
+    page.click("#f-text button[type='submit']")
+    asked = wait_state(page, "s.phase === 'asking'")
+    check("O-read", has_strip and has_note and kept and cleared_now and cleared_after and asked,
+          f"strip={has_strip}, note={has_note}, draft_kept={kept}, cleared={cleared_now and cleared_after}, asked={asked}")
+    ctx.close()
+
+
+def workout_routines_flow(browser) -> None:
+    """O-workout-guide: hold step shows Suggested label + next preview, Save this routine, My routines starts it on another page."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    # Step 0 is Materials; Step 1 is 30s warm-up -> runs as guided hold with Suggested label and Next preview
+    tap(page, card_btn(page, "Next"))
+    hold_started = wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'hold'", 15)
+    card_txt = page.locator("sutradhar-overlay .card").text_content() or ""
+    has_suggested = "Suggested: 3 sets of 10, 30 s rest" in card_txt
+    has_next = "Next:" in card_txt
+    tap(page, card_btn(page, "Save this routine"))
+    page.wait_for_timeout(200)
+    saved_ls = page.evaluate("() => localStorage.getItem('sutradhar:v1:routines') || ''")
+
+    # Open a different page (news-en), start the saved routine from My routines without visiting workout-en
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    orb(page).click(button="right")
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="My routines"))
+    wait_state(page, "s.panel === 'routines'")
+    tap(page, page.locator("sutradhar-overlay .card .routine-row button", has_text="Start").first)
+    started_other = wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    # Clear saved routine from My routines
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="My routines"))
+    wait_state(page, "s.panel === 'routines'")
+    tap(page, card_btn(page, "Clear all"))
+    page.wait_for_timeout(150)
+    cleared = page.evaluate("() => JSON.parse(localStorage.getItem('sutradhar:v1:routines') || '[]').length === 0")
+    check("O-workout-guide", hold_started and has_suggested and has_next and "Bench dips" in saved_ls and started_other and cleared,
+          f"hold={hold_started}, suggested={has_suggested}, next={has_next}, started_elsewhere={started_other}, cleared={cleared}")
+    ctx.close()
+
+
+def breathing_teacher_flow(browser) -> None:
+    """O-breathing/teacher: Count aloud is ON by default, cues in/2/3/4/hold/out fetched in same voice, toggle persisted."""
+    ctx, page = new_page(browser, "desktop")
+    spoken_cues: list[str] = []
+
+    def track_tts(route):
+        try:
+            body = json.loads(route.request.post_data or "{}")
+            spoken_cues.append(body.get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+
+    page.route("**/api/tts", track_tts)
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    page.wait_for_timeout(300)
+    tap(page, card_btn(page, "Next"))
+    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath' && s.guide.run.phase === 'in'", 15)
+    count_btn = page.locator("sutradhar-overlay .card button", has_text="Count aloud")
+    on_default = count_btn.get_attribute("aria-pressed") == "true"
+    page.wait_for_timeout(1200)
+    has_cues = all(x in spoken_cues for x in ("Breathe in", "Hold", "Breathe out", "2", "3", "4"))
+    tap(page, count_btn)
+    page.wait_for_timeout(150)
+    off_after = count_btn.get_attribute("aria-pressed") == "false"
+    saved_off = '"countAloud":false' in page.evaluate("() => localStorage.getItem('sutradhar:v1:prefs') || ''")
+    check("O-breathing/teacher", on_default and has_cues and off_after and saved_off,
+          f"default_on={on_default}, cues={has_cues}, toggled_off={off_after}, saved={saved_off}")
+    ctx.close()
+
+
+def sleep_sounds_flow(browser) -> None:
+    """O-sleep-sound: Sleep mode exposes Off/Rain/Waves/Singing bowl (Web Audio), volume stepper, cleans up on exit."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'sleep'")
+    g0 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Rain"))
+    g1 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Waves"))
+    g2 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Singing bowl"))
+    g3 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Louder sleep sound']"))
+    g4 = page.evaluate(STATE)["guide"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Off"))
+    g5 = page.evaluate(STATE)["guide"]
+    errs = [e for e in page._sd_errors if "favicon" not in e]  # type: ignore[attr-defined]
+    check("O-sleep-sound",
+          g0["sleepSound"] == "off" and g1["sleepSound"] == "rain" and g2["sleepSound"] == "waves"
+          and g3["sleepSound"] == "bowl" and g4["sleepSoundVol"] > g3["sleepSoundVol"] and g5["sleepSound"] == "off" and not errs,
+          f"off->rain->waves->bowl vol {g3['sleepSoundVol']}->{g4['sleepSoundVol']} ->off, errs={errs[:2]}")
+    ctx.close()
+
+
+def bookmark_resume_flow(browser) -> None:
+    """O-bookmark: Bookmark here in menu, reload prompts 'Continue from part K?' (Continue / From the start), Clear bookmark."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading'")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 1")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+    wait_state(page, "s.idx === 2")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Bookmark here"))
+    page.wait_for_timeout(150)
+
+    # Return to the same page -> asks "Continue from part 3?"
+    page.reload(wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    card_txt = page.locator("sutradhar-overlay .card").text_content() or ""
+    has_prompt = "Continue from part 3?" in card_txt and "From the start" in card_txt
+    tap(page, card_btn(page, "Continue"))
+    resumed = wait_state(page, "s.phase === 'reading' && s.idx === 2")
+
+    # Clear bookmark from menu -> reload no longer asks
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Clear bookmark"))
+    page.wait_for_timeout(150)
+    page.reload(wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    after_txt = page.locator("sutradhar-overlay .card").text_content() or ""
+    cleared = "Continue from part" not in after_txt
+    check("O-bookmark", has_prompt and resumed and cleared,
+          f"prompt={has_prompt}, resumed_part3={resumed}, cleared={cleared}")
+    ctx.close()
+
+
+def short_turn_flow(browser) -> None:
+    """O-turning/short: short-1 confirms, reads, turns to short-2 automatically, reads to The End."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/short-1", wait_until="networkidle")
+    tap(page, orb(page))
+    asked = wait_state(page, "s.phase === 'asking'")
+    confirm_txt = page.locator("sutradhar-overlay .card h2").text_content() or ""
+    tap(page, card_btn(page, "Read it"))
+    reading1 = wait_state(page, "s.phase === 'reading' && s.playing")
+    turning = wait_state(page, "s.phase === 'turning'", timeout=40)
+    try:
+        page.wait_for_url("**/site/short-2", timeout=15000)
+        moved = True
+    except Exception:
+        moved = False
+    reading2 = moved and wait_state(page, "s.phase === 'reading' && s.playing", timeout=15)
+    ended2 = reading2 and wait_state(page, "s.ended", timeout=40)
+    check("O-turning/short", asked and "Alibag" in confirm_txt and reading1 and turning and moved and reading2 and ended2,
+          f"asked={asked}, reading1={reading1}, turning={turning}, moved={moved}, reading2={reading2}, ended2={ended2}")
+    ctx.close()
+
+
+def clear_look_flow(browser) -> None:
+    """O-clear: Clear look has no tint/blur on orb/pill, picks light/dark tone across ALL sample sites, meets WCAG AA 4.5:1."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, page.locator("sutradhar-strip .look-switch button", has_text="Clear"))
+    page.wait_for_timeout(150)
+    bar_css = page.evaluate("""() => {
+        const r = document.querySelector('sutradhar-overlay').shadowRoot;
+        const bar = r.querySelector('.bar');
+        const cs = getComputedStyle(bar);
+        return { look: r.querySelector('.dock').dataset.look, bg: cs.backgroundColor, bf: cs.backdropFilter };
+    }""")
+    check("O-clear/style", bar_css["look"] == "clear" and bar_css["bg"] == "rgba(0, 0, 0, 0)" and bar_css["bf"] == "none",
+          f"look={bar_css['look']}, bg={bar_css['bg']}, backdropFilter={bar_css['bf']}")
+
+    dark_sites = {"workout-en", "sleep-hi"}
+    wrong_tone = []
+    for name in SITES:
+        page.goto(BASE + f"/site/{name}", wait_until="networkidle")
+        page.wait_for_timeout(150)
+        tone = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.dock').dataset.tone")
+        want = "dark" if name in dark_sites else "light"
+        if tone != want:
+            wrong_tone.append(f"{name}:{tone}!={want}")
+    check("O-clear/all-sites-tone", not wrong_tone, f"checked {len(SITES)} sites, mismatches={wrong_tone}")
+
+    # Verify WCAG AA >= 4.5:1 on pill caption on both light (news-en) and dark (workout-en) sites
+    ratios = {}
+    for name in ("news-en", "workout-en"):
+        page.goto(BASE + f"/site/{name}", wait_until="networkidle")
+        tap(page, orb(page))
+        wait_state(page, "s.phase === 'asking'")
+        tap(page, card_btn(page, "Read it"))
+        wait_state(page, "s.phase === 'reading'")
+        page.wait_for_timeout(200)
+        ratio = page.evaluate("""() => {
+            const parse = (s) => { const m = /rgba?\\(([^)]+)\\)/.exec(s || ''); if (!m) return [0,0,0,0]; const p = m[1].split(',').map(Number); return [p[0],p[1],p[2], p.length>3?p[3]:1]; };
+            const over = (fg, bg) => [fg[0]*fg[3]+bg[0]*(1-fg[3]), fg[1]*fg[3]+bg[1]*(1-fg[3]), fg[2]*fg[3]+bg[2]*(1-fg[3]), 1];
+            const lum = (c) => { const ch = (v) => { v/=255; return v<=0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); }; return 0.2126*ch(c[0])+0.7152*ch(c[1])+0.0722*ch(c[2]); };
+            const r = document.querySelector('sutradhar-overlay').shadowRoot;
+            const cap = r.querySelector('.caption');
+            const fg = parse(getComputedStyle(cap).color);
+            const cbg = parse(getComputedStyle(cap).backgroundColor);
+            const pbg = parse(getComputedStyle(document.body).backgroundColor);
+            const effBg = over(cbg, pbg);
+            const l1 = lum(fg), l2 = lum(effBg);
+            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+        }""")
+        ratios[name] = round(ratio, 2)
+    check("O-clear/contrast", all(v >= 4.5 for v in ratios.values()), f"WCAG contrast ratios: {ratios} (min 4.5)")
+    ctx.close()
+
+
+def presets_flow(browser) -> None:
+    """O-presets: default is Off; Night sets 0.9x + veil + warm highlight; News reads headlines first and skips dates while keeping author."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    s0 = page.evaluate(STATE)
+
+    # Switch Preset -> Night
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Preset"))
+    page.wait_for_timeout(150)
+    sn = page.evaluate(STATE)
+    night_ui = page.evaluate("() => ({ veil: !document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.veil').hidden, warm: document.documentElement.hasAttribute('data-sutradhar-warm') })")
+
+    # Switch Preset -> News
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Preset"))
+    page.wait_for_timeout(150)
+    snews = page.evaluate(STATE)
+    headlines_first = ("Volunteers turn a forgotten stepwell" in snews["firstSpeak"]
+                       and "A garden that asks you to slow down" in snews["firstSpeak"]
+                       and "What comes next" in snews["firstSpeak"])
+    author_kept = "By Asha Kulkarni" in snews["allSpeak"]
+    date_skipped = "11 December 2026" not in snews["allSpeak"]
+
+    # Switch Preset -> Off
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Preset"))
+    page.wait_for_timeout(150)
+    soff = page.evaluate(STATE)
+    off_ui = page.evaluate("() => ({ veil: !document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.veil').hidden, warm: document.documentElement.hasAttribute('data-sutradhar-warm') })")
+
+    check("O-presets",
+          s0["preset"] == "off" and sn["preset"] == "night" and sn["rate"] == 0.9 and night_ui["veil"] and night_ui["warm"]
+          and snews["preset"] == "news" and headlines_first and author_kept and date_skipped
+          and soff["preset"] == "off" and soff["rate"] == 1 and not off_ui["veil"] and not off_ui["warm"],
+          f"def={s0['preset']}, night=(rate={sn['rate']}, {night_ui}), news=(heads={headlines_first}, author={author_kept}, no_date={date_skipped}), off=({soff['rate']}, {off_ui})")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -523,6 +1265,21 @@ def main() -> int:
             run(f"mic/{view}", cook_flow, browser, view, "blocked")
             run(f"guide/{view}", guided_flow, browser, view)
             run(f"problems/{view}", problem_flows, browser, view)
+        run("onevoice", one_voice_flow, browser)
+        run("lock", lock_and_outside_tap_flow, browser)
+        run("voice", voice_order_flow, browser)
+        run("menu", menu_controls_flow, browser)
+        run("guide-sheet", guide_sheet_flow, browser)
+        run("speed", speed_per_mode_flow, browser)
+        run("summary-instant", instant_summary_flow, browser)
+        run("read", read_page_flow, browser)
+        run("workout-guide", workout_routines_flow, browser)
+        run("breathing-teacher", breathing_teacher_flow, browser)
+        run("sleep-sound", sleep_sounds_flow, browser)
+        run("bookmark", bookmark_resume_flow, browser)
+        run("short-turn", short_turn_flow, browser)
+        run("clear-look", clear_look_flow, browser)
+        run("presets", presets_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)
