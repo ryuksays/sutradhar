@@ -37,3 +37,14 @@ jobs:
               "$B/models/$M:generateContent")
             echo "== tts $M -> $C $(grep -o '"message": *"[^"]*"' /tmp/r.json | head -1 | cut -c1-220)"
           done
+      - name: Probe Chirp 3 HD (Cloud Text-to-Speech, billed to Cloud credits)
+        run: |
+          T="$(gcloud auth print-access-token)"
+          for V in en-IN-Chirp3-HD-Kore hi-IN-Chirp3-HD-Kore mr-IN-Chirp3-HD-Kore; do
+            L="${V%%-Chirp3*}"
+            C=$(curl -sS -o /tmp/c.json -w '%{http_code}' -H "Authorization: Bearer $T" -H "x-goog-user-project: $PROJECT_ID" \
+              -H 'Content-Type: application/json' \
+              -d "{\"input\":{\"text\":\"Hello\"},\"voice\":{\"languageCode\":\"$L\",\"name\":\"$V\"},\"audioConfig\":{\"audioEncoding\":\"MP3\"}}" \
+              https://texttospeech.googleapis.com/v1/text:synthesize)
+            echo "== chirp $V -> $C $(grep -o '"message": *"[^"]*"' /tmp/c.json | head -1 | cut -c1-200)"
+          done
