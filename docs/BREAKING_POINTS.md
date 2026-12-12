@@ -47,3 +47,7 @@ Check this list on every update. Each row: what can break â†’ how we'd notice â†
 - BP38 Strict page security policies (media-src) block the storyteller audio in the page; the device voice takes over. Check: E-strict.
 - BP39 Content scripts don't reach tabs opened before install; the toolbar button injects host.js + sutradhar.js. Check: E-hide (show()).
 
+## Night product fixes (13 Dec)
+- BP40 Demo strip `/help` link: touches `overlay/src/overlay.js` `mountStrip()`. Could break: narrow-screen strip overflow or missing select option. Check: O-strip/help, O-fit.
+- BP41 Single `Speaker` controller owns `audio` and `speechSynthesis` with generation `seq` (removes separate `cueAudio`): touches `overlay/src/overlay.js` (`Speaker`, `playBlock`, `speakLine`, `cue`, `pause`, `turnPage`). Could break: audio stall after pause/resume, stale confirm line overlapping part 1, or silent workout cues. Check: O-onevoice (story-1, article-hi, news-en), O-first, O-guide/workout.
+

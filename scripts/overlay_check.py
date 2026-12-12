@@ -43,6 +43,67 @@ FAKE_MIC = """
   window.SpeechRecognition = FakeRec; window.webkitSpeechRecognition = FakeRec;
 })();
 """
+ONEVOICE_PROBE = """
+(() => {
+  const activeMedia = new Set();
+  const elements = new Set();
+  let activeSpeech = 0;
+  let maxActive = 0;
+  let plays = 0;
+  const overlaps = [];
+  const check = (what) => {
+    const n = activeMedia.size + activeSpeech;
+    if (n > maxActive) maxActive = n;
+    if (n > 1) overlaps.push({ what, media: activeMedia.size, speech: activeSpeech, t: Math.round(performance.now()) });
+  };
+  const origPlay = HTMLMediaElement.prototype.play;
+  const origPause = HTMLMediaElement.prototype.pause;
+  const origRemove = Element.prototype.removeAttribute;
+  const hooked = new WeakSet();
+  const hookEl = (el) => {
+    if (hooked.has(el)) return;
+    hooked.add(el);
+    for (const ev of ['pause', 'ended', 'error', 'emptied']) el.addEventListener(ev, () => activeMedia.delete(el));
+  };
+  HTMLMediaElement.prototype.play = function() {
+    hookEl(this);
+    const src = this.getAttribute('src') || this.src || '';
+    if (!src.startsWith('data:audio/wav')) {
+      plays++;
+      elements.add(this);
+      activeMedia.add(this);
+      check('play:' + (this.dataset && this.dataset.kind || 'audio'));
+    }
+    return origPlay.apply(this, arguments);
+  };
+  HTMLMediaElement.prototype.pause = function() {
+    activeMedia.delete(this);
+    return origPause.apply(this, arguments);
+  };
+  Element.prototype.removeAttribute = function(name) {
+    if (name === 'src' && this instanceof HTMLMediaElement) activeMedia.delete(this);
+    return origRemove.apply(this, arguments);
+  };
+  if ('speechSynthesis' in window) {
+    const ss = window.speechSynthesis;
+    const origSpeak = ss.speak.bind(ss);
+    const origCancel = ss.cancel.bind(ss);
+    ss.speak = function(u) {
+      plays++;
+      activeSpeech++;
+      check('speak');
+      const done = () => { activeSpeech = Math.max(0, activeSpeech - 1); };
+      if (u && u.addEventListener) { u.addEventListener('end', done, { once: true }); u.addEventListener('error', done, { once: true }); }
+      return origSpeak(u);
+    };
+    ss.cancel = function() {
+      activeSpeech = 0;
+      return origCancel();
+    };
+  }
+  window.__sdOneVoice = () => ({ maxActive, plays, elements: elements.size, overlaps: overlaps.slice(0, 5) });
+})();
+"""
 STATE = "window.Sutradhar ? window.Sutradhar._state() : null"
 
 
@@ -512,6 +573,74 @@ def backdrops(browser) -> None:
     ctx.close()
 
 
+def one_voice_flow(browser) -> None:
+    """O-onevoice: at most one active vocal source through confirm, first part, pause/play, skip, page turn."""
+    for site, read_label, do_turn in (("story-1", "Read it", True), ("article-hi", "पढ़िए", False), ("news-en", "Read it", False)):
+        ctx, page = new_page(browser, "desktop")
+        ctx.add_init_script(ONEVOICE_PROBE)
+        # Check /help link in the demo strip on the first site too
+        page.goto(BASE + f"/site/{site}", wait_until="networkidle")
+        if site == "story-1":
+            has_help = page.evaluate("""() => {
+                const r = document.querySelector('sutradhar-strip').shadowRoot;
+                return !!r.querySelector('a[href="/help"]') && !!r.querySelector('select option[value="/help"]');
+            }""")
+            check("O-strip/help", has_help, "demo strip links to /help in links row and select")
+        # Delay confirm TTS slightly on story-1 and article-hi so tapping Read it races the confirm fetch
+        if site in ("story-1", "article-hi"):
+            hits = [0]
+            def slow_first(route):
+                hits[0] += 1
+                if hits[0] == 1:
+                    time.sleep(0.35)
+                route.continue_()
+            page.route("**/api/tts", slow_first)
+        tap(page, orb(page))
+        wait_state(page, "s.phase === 'asking'")
+        # Tap Read it quickly while confirm line is fetching/playing
+        tap(page, card_btn(page, read_label))
+        wait_state(page, "s.phase === 'reading' && s.playing")
+        page.wait_for_timeout(500)
+        # Pause then play
+        tap(page, page.locator("sutradhar-overlay .controls .ib.primary"))
+        wait_state(page, "!s.playing")
+        page.wait_for_timeout(200)
+        tap(page, page.locator("sutradhar-overlay .controls .ib.primary"))
+        wait_state(page, "s.playing")
+        page.wait_for_timeout(300)
+        # Skip forward (bounded; check idx before tapping so we never tap a disabled button)
+        st = page.evaluate(STATE)
+        n = st["blocks"]
+        for _ in range(2):
+            st = page.evaluate(STATE)
+            if st["phase"] != "reading" or st["idx"] >= n - 1:
+                break
+            tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+            page.wait_for_timeout(150)
+        rep1 = page.evaluate("() => window.__sdOneVoice()")
+        rep2 = {"maxActive": 0, "plays": 0, "elements": 0, "overlaps": []}
+        if do_turn:
+            page.unroute("**/api/tts")
+            for _ in range(max(0, n)):
+                st = page.evaluate(STATE)
+                if st["phase"] != "reading" or st["idx"] >= n - 1:
+                    break
+                tap(page, page.locator("sutradhar-overlay .controls button[aria-label='Next part']"))
+                page.wait_for_timeout(150)
+            wait_state(page, "s.phase === 'turning'", timeout=40)
+            page.wait_for_url("**/site/story-2", timeout=15000)
+            wait_state(page, "s.phase === 'reading' && s.playing", timeout=15)
+            page.wait_for_timeout(500)
+            rep2 = page.evaluate("() => window.__sdOneVoice()")
+        max_a = max(rep1["maxActive"], rep2["maxActive"])
+        plays = rep1["plays"] + rep2["plays"]
+        elems = max(rep1["elements"], rep2["elements"])
+        overlaps = rep1["overlaps"] + rep2["overlaps"]
+        check(f"O-onevoice/{site}", max_a <= 1 and plays >= 2 and elems <= 1,
+              f"max active={max_a}, plays={plays}, audio elems={elems}, overlaps={overlaps[:2]}")
+        ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -523,6 +652,7 @@ def main() -> int:
             run(f"mic/{view}", cook_flow, browser, view, "blocked")
             run(f"guide/{view}", guided_flow, browser, view)
             run(f"problems/{view}", problem_flows, browser, view)
+        run("onevoice", one_voice_flow, browser)
         run("keyboard", keyboard_and_motion, browser)
         run("liquid", liquid, browser)
         run("backdrops", backdrops, browser)

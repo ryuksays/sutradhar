@@ -467,16 +467,147 @@ function userScrolled() {
   if (S.follow) { S.follow = false; S.offFollow = true; render(); }
 }
 
-// ===================================================================== audio
-const audio = new Audio();
-audio.preload = "auto";
+// ===================================================================== audio (one Speaker owns all vocal output)
+const Speaker = (() => {
+  const el = new Audio();
+  el.preload = "auto";
+  let seq = 0;                 // monotonic generation; bumped on every stop/pause/claim so stale async results drop
+  let kind = "";               // "" | "block" | "confirm" | "summary" | "say" | "calm" | "cue"
+  let cleanup = null;          // tears down pending listeners/timers for the active utterance
+
+  function stop() {
+    seq++;
+    kind = "";
+    if (cleanup) { const fn = cleanup; cleanup = null; fn(); }
+    try { el.pause(); } catch (_) { /* already stopped */ }
+    el.removeAttribute("src");
+    el.dataset.kind = "";
+    el.dataset.idx = "";
+    if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch (_) { /* unavailable */ } }
+    updateThread();
+    return seq;
+  }
+
+  function claim(nextKind) {
+    const id = stop();
+    kind = nextKind || "";
+    return id;
+  }
+
+  function isCurrent(id) { return id === seq; }
+
+  function playUrl(id, url, opts = {}) {
+    if (!isCurrent(id)) return Promise.resolve({ ok: false, stale: true });
+    if ("speechSynthesis" in window) { try { speechSynthesis.cancel(); } catch (_) { /* unavailable */ } }
+    el.dataset.kind = opts.kind || kind || "";
+    el.dataset.idx = opts.idx != null ? String(opts.idx) : "";
+    el.volume = opts.volume != null ? Math.min(1, Math.max(0, opts.volume)) : 1;
+    el.preservesPitch = true;
+    el.mozPreservesPitch = true;
+    el.webkitPreservesPitch = true;
+    el.src = url;
+    el.playbackRate = opts.rate || 1;
+    return el.play().then(() => {
+      if (!isCurrent(id)) return { ok: false, stale: true };
+      if (!opts.waitEnd) return { ok: true, stale: false };
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (ok) => {
+          if (settled) return;
+          settled = true;
+          el.removeEventListener("ended", onEnd);
+          el.removeEventListener("error", onErr);
+          if (cleanup === cancel) cleanup = null;
+          if (isCurrent(id)) kind = "";
+          resolve({ ok, stale: !isCurrent(id) });
+        };
+        const onEnd = () => finish(true);
+        const onErr = () => finish(false);
+        const cancel = () => finish(false);
+        cleanup = cancel;
+        el.addEventListener("ended", onEnd, { once: true });
+        el.addEventListener("error", onErr, { once: true });
+      });
+    });
+  }
+
+  function speakBrowser(id, text, lang, opts = {}) {
+    return new Promise((resolve) => {
+      if (!isCurrent(id) || !hasBrowserVoice()) { resolve(false); return; }
+      try { el.pause(); } catch (_) { /* already paused */ }
+      el.removeAttribute("src");
+      el.dataset.kind = "";
+      try { speechSynthesis.cancel(); } catch (_) { /* unavailable */ }
+      const u = new SpeechSynthesisUtterance(text);
+      const v = pickVoice(lang);
+      if (v) u.voice = v;
+      u.lang = (v && v.lang) || BCP[lang] || "";
+      u.rate = opts.rate || SPEEDS[S.speed];
+      u.volume = opts.volume != null ? Math.min(1, Math.max(0, opts.volume)) : 1;
+      const started = Date.now();
+      let ticker = null;
+      let settled = false;
+      const onChar = opts.onChar;
+      if (onChar) {
+        u.onboundary = (ev) => { if (isCurrent(id) && typeof ev.charIndex === "number") onChar(ev.charIndex, true); };
+        ticker = setInterval(() => {
+          if (!isCurrent(id)) { clearInterval(ticker); return; }
+          onChar(Math.round(((Date.now() - started) / 1000) * 14 * u.rate), false);
+        }, 250);
+      }
+      const done = (ok) => {
+        if (settled) return;
+        settled = true;
+        clearInterval(ticker);
+        if (cleanup === cancel) cleanup = null;
+        if (isCurrent(id)) kind = "";
+        updateThread();
+        resolve(ok);
+      };
+      const cancel = () => done(null);
+      cleanup = cancel;
+      u.onend = () => done(true);
+      u.onerror = (ev) => done(ev.error === "interrupted" || ev.error === "canceled" ? null : false);
+      speechSynthesis.speak(u);
+      updateThread();
+    });
+  }
+
+  function pause() {
+    seq++;
+    if (cleanup) { const fn = cleanup; cleanup = null; fn(); }
+    try { el.pause(); } catch (_) { /* already paused */ }
+    if (hasBrowserVoice()) { try { speechSynthesis.cancel(); } catch (_) { /* unavailable */ } }
+    updateThread();
+  }
+
+  function resumeAudio(rate) {
+    if (!el.getAttribute("src")) return null;
+    if (hasBrowserVoice()) { try { speechSynthesis.cancel(); } catch (_) { /* unavailable */ } }
+    el.preservesPitch = true;
+    el.playbackRate = rate;
+    return el.play();
+  }
+
+  function isSpeaking() {
+    return (!el.paused && !!el.getAttribute("src")) || (hasBrowserVoice() && speechSynthesis.speaking);
+  }
+
+  function isSpeakingLine() {
+    return isSpeaking() && kind !== "cue" && kind !== "";
+  }
+
+  return { el, get seq() { return seq; }, stop, claim, isCurrent, playUrl, speakBrowser, pause, resumeAudio, isSpeaking, isSpeakingLine };
+})();
+
+const audio = Speaker.el;
 let clips = new Map();
 let unlocked = false;
 let actx = null, analyser = null, levels = null;
 function unlockAudio() {
   if (unlocked) return;
   unlocked = true;
-  if (!audio.getAttribute("src")) {
+  if (!audio.getAttribute("src") && !Speaker.isSpeaking()) {
     audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
     audio.play().then(() => { if (audio.src.startsWith("data:")) { audio.pause(); audio.removeAttribute("src"); } }, () => {});
   }
@@ -505,12 +636,7 @@ function makeAnalyser() {
     }, () => {});
   } catch (_) { actx = null; }
 }
-function stopSound() {
-  audio.pause();
-  audio.removeAttribute("src");
-  audio.dataset.kind = "";
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
-}
+function stopSound() { Speaker.stop(); }
 function dropClips() {
   for (const p of clips.values()) p.then((c) => URL.revokeObjectURL(c.url), () => {});
   clips = new Map();
@@ -543,52 +669,35 @@ function pickVoice(lang) {
 }
 const hasBrowserVoice = () => "speechSynthesis" in window;
 
-/** Speak one piece with the browser's own voice. Resolves true when it finished. */
-function browserSpeak(text, lang, onChar) {
-  return new Promise((resolve) => {
-    if (!hasBrowserVoice()) { resolve(false); return; }
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    const v = pickVoice(lang);
-    if (v) u.voice = v;
-    u.lang = (v && v.lang) || BCP[lang] || "";
-    u.rate = SPEEDS[S.speed];
-    const started = Date.now();
-    let ticker = null;
-    if (onChar) {
-      u.onboundary = (ev) => { if (typeof ev.charIndex === "number") onChar(ev.charIndex, true); };
-      ticker = setInterval(() => onChar(Math.round(((Date.now() - started) / 1000) * 14 * SPEEDS[S.speed]), false), 250);
-    }
-    const done = (ok) => { clearInterval(ticker); resolve(ok); };
-    u.onend = () => done(true);
-    u.onerror = (ev) => done(ev.error === "interrupted" || ev.error === "canceled" ? null : false);
-    speechSynthesis.speak(u);
-  });
+/** Speak one piece with the browser's own voice, through the single Speaker. Resolves true when finished. */
+function browserSpeak(text, lang, onChar, spId) {
+  const id = spId != null ? spId : Speaker.claim("browser");
+  return Speaker.speakBrowser(id, text, lang, { onChar, rate: SPEEDS[S.speed] });
 }
 
 // ===================================================================== reading
 async function playBlock(i) {
   const g = S.gen;
+  const sp = Speaker.claim("block");
   S.idx = i; S.sent = 0; S.ended = false;
   render();
   markSentence(true);
   updateMedia();
-  if (S.voice === "browser") { readBrowser(i, g); return; }
+  if (S.voice === "browser") { readBrowser(i, g, sp); return; }
   try {
     const c = await clip(i);
-    if (g !== S.gen || S.idx !== i || !S.playing) return;
+    if (g !== S.gen || !Speaker.isCurrent(sp) || S.idx !== i || !S.playing) return;
     S.voiceLabel = voiceLabel(c.model);
-    audio.src = c.url; audio.dataset.kind = "block"; audio.dataset.idx = String(i);
-    audio.playbackRate = SPEEDS[S.speed];
-    await audio.play();
+    const res = await Speaker.playUrl(sp, c.url, { kind: "block", idx: i, rate: SPEEDS[S.speed] });
+    if (res.stale || g !== S.gen || !Speaker.isCurrent(sp)) return;
     prefetch(i + 1);
     render();
   } catch (e) {
-    if (g !== S.gen || S.idx !== i) return;
+    if (g !== S.gen || !Speaker.isCurrent(sp) || S.idx !== i) return;
     if (e.name === "NotAllowedError") { S.playing = false; notify("info", "Tap play to start listening."); return; }
     if (e.name === "AbortError") return;
     toBrowserVoice(e);
-    if (S.voice === "browser") readBrowser(i, g);
+    if (S.voice === "browser") readBrowser(i, g, sp);
   }
 }
 
@@ -602,15 +711,15 @@ function toBrowserVoice(e) {
   notify("info", `${e && e.code === "DAILY_CAP" ? e.message + " " : "The storyteller voice isn't answering, so "}I'm reading with your browser's voice for now.`);
 }
 
-async function readBrowser(i, g) {
+async function readBrowser(i, g, sp) {
   const b = S.plan.blocks[i];
   const ok = await browserSpeak(b.speak, S.plan.lang, (ch) => {
-    if (g !== S.gen || S.idx !== i) return;
+    if (g !== S.gen || !Speaker.isCurrent(sp) || S.idx !== i) return;
     let k = 0;
     while (k + 1 < b.sents.length && b.sents[k + 1].start <= ch) k++;
     if (k !== S.sent) { S.sent = k; markSentence(false); renderCaption(); }
-  });
-  if (g !== S.gen || S.idx !== i || !S.playing) return;
+  }, sp);
+  if (g !== S.gen || !Speaker.isCurrent(sp) || S.idx !== i || !S.playing) return;
   if (ok === false) { S.playing = false; notify("error", "The browser voice stopped unexpectedly. Tap play to try again."); return; }
   if (ok) advance();
 }
@@ -648,15 +757,14 @@ function play() {
   S.playing = true;
   if (S.ended) { playBlock(S.ended && S.idx + 1 >= S.plan.blocks.length ? 0 : S.idx); return; }
   if (S.voice === "ai" && audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && audio.getAttribute("src")) {
-    audio.playbackRate = SPEEDS[S.speed];
-    audio.play().catch(() => playBlock(S.idx));
+    const p = Speaker.resumeAudio(SPEEDS[S.speed]);
+    if (p) p.catch(() => playBlock(S.idx));
     render(); updateMedia();
   } else playBlock(S.idx);
 }
 function pause() {
   S.playing = false;
-  audio.pause();
-  if (hasBrowserVoice()) speechSynthesis.cancel();
+  Speaker.pause();
   announce("Paused");
   render(); updateMedia();
 }
@@ -743,30 +851,29 @@ async function understand(opts = {}) {
   speakLine(plan.confirm, plan.lang, "confirm");
 }
 
-/** Speak a short line (the question, a summary, a cook step). Falls back to the browser voice. */
-async function speakLine(text, lang, kind) {
+/** Speak a short line (the question, a summary, a cook step). Owned by Speaker; falls back to the browser voice. */
+async function speakLine(text, lang, kind, volume) {
   const g = S.gen;
-  stopSound();
+  const sp = Speaker.claim(kind || "say");
   noteSaid(text);
   try {
     if (S.voice !== "ai") throw new ApiError("BROWSER", "browser voice");
     const c = await apiAudio(text, lang);
-    if (g !== S.gen) { URL.revokeObjectURL(c.url); return false; }
+    if (g !== S.gen || !Speaker.isCurrent(sp)) { URL.revokeObjectURL(c.url); return false; }
     S.voiceLabel = voiceLabel(c.model);
-    audio.src = c.url; audio.dataset.kind = kind; audio.playbackRate = kind === "confirm" ? 1 : SPEEDS[S.speed] * (kind === "calm" ? 0.9 : 1);
-    await audio.play();
-    return await new Promise((resolve) => {
-      const end = () => { audio.removeEventListener("ended", end); resolve(true); };
-      audio.addEventListener("ended", end);
-    });
+    const rate = kind === "confirm" ? 1 : SPEEDS[S.speed] * (kind === "calm" ? 0.9 : 1);
+    const res = await Speaker.playUrl(sp, c.url, { kind: kind || "say", rate, volume: volume != null ? volume : 1, waitEnd: true });
+    URL.revokeObjectURL(c.url);
+    return !!(res && res.ok && !res.stale);
   } catch (e) {
-    if (g !== S.gen) return false;
-    if (e.name === "NotAllowedError") return false;                    // the words are on screen
+    if (g !== S.gen || !Speaker.isCurrent(sp)) return false;
+    if (e.name === "NotAllowedError" || e.name === "AbortError") return false;  // the words are on screen
     if (e.code !== "BROWSER" && S.voice === "ai" && hasBrowserVoice()) {
       S.voice = "browser";
       notify("info", "The storyteller voice isn't answering, so I'm using your browser's voice for now.");
     }
-    return !!(await browserSpeak(text, lang));
+    if (!Speaker.isCurrent(sp)) return false;
+    return !!(await Speaker.speakBrowser(sp, text, lang, { rate: kind === "confirm" ? 1 : SPEEDS[S.speed], volume: volume != null ? volume : 1 }));
   }
 }
 
@@ -811,6 +918,7 @@ function stopAll() {
 function turnPage() {
   const n = S.plan && S.plan.next;
   if (!n) return;
+  stopSound();
   S.phase = "turning"; S.panel = null;
   render();
   announce(W().turning);
@@ -1013,8 +1121,7 @@ function tone(kind) {
   }
 }
 
-// --- short spoken cues (counts, "down", "breathe in"): fetched once, played only when ready, never waited for
-const cueAudio = new Audio();
+// --- short spoken cues (counts, "down", "breathe in"): fetched once, played through the single Speaker
 const cues = new Map();
 function cue(text) {
   if (!S.plan) return;
@@ -1026,11 +1133,11 @@ function cue(text) {
     return;
   }
   const entry = cues.get(key);
-  if (entry.url && S.cook && !S.cook.paused) {
+  // Never talk over a full line that is speaking; replace only silence or an earlier cue.
+  if (entry.url && S.cook && !S.cook.paused && !Speaker.isSpeakingLine()) {
     noteSaid(text);
-    cueAudio.src = entry.url;
-    cueAudio.volume = S.cook.volume;
-    cueAudio.play().catch(() => {});
+    const sp = Speaker.claim("cue");
+    Speaker.playUrl(sp, entry.url, { kind: "cue", volume: S.cook.volume, rate: 1 }).catch(() => {});
   }
 }
 function prefetchCues(list) { for (const t of list) if (!cues.has(`${S.plan.lang}|${t}`)) cue(t); }
@@ -1039,8 +1146,7 @@ function prefetchCues(list) { for (const t of list) if (!cues.has(`${S.plan.lang
 async function say(c, text) {
   if (!text) return true;
   c.speaking = true; render();
-  audio.volume = c.volume;
-  const ok = await speakLine(text, S.plan.lang, CALM.has(c.kind) ? "calm" : "say");
+  const ok = await speakLine(text, S.plan.lang, CALM.has(c.kind) ? "calm" : "say", c.volume);
   if (S.cook === c) { c.speaking = false; audio.volume = 1; }
   return ok;
 }
@@ -1279,7 +1385,7 @@ function startSleepWatch() {
     const c = S.cook;
     if (!c || c.kind !== "sleep" || !c.sleepEnd) { clearInterval(sleepWatch); return; }
     const left = c.sleepEnd - Date.now();
-    if (left <= 30000 && left > 0) { c.volume = Math.max(0.05, left / 30000 * 0.6); audio.volume = c.volume; cueAudio.volume = c.volume; }
+    if (left <= 30000 && left > 0) { c.volume = Math.max(0.05, left / 30000 * 0.6); audio.volume = c.volume; }
     if (left <= 0) { clearInterval(sleepWatch); exitCook(true); }
     renderGuideLive();
   }, 1000);
@@ -2016,11 +2122,12 @@ function bind() {
   audio.addEventListener("timeupdate", onTime);
   audio.addEventListener("play", () => { updateThread(); render(); });
   audio.addEventListener("pause", updateThread);
-  audio.addEventListener("ended", () => { updateThread(); if (audio.dataset.kind === "block" && S.playing) advance(); });
+  audio.addEventListener("ended", () => { updateThread(); if (audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && S.playing) advance(); });
   audio.addEventListener("error", () => {
-    if (audio.dataset.kind !== "block" || !S.playing) return;
+    if (!audio.getAttribute("src") || audio.dataset.kind !== "block" || audio.dataset.idx !== String(S.idx) || !S.playing) return;
+    const sp = Speaker.claim("browser");
     toBrowserVoice(null);
-    if (S.voice === "browser") readBrowser(S.idx, S.gen);
+    if (S.voice === "browser") readBrowser(S.idx, S.gen, sp);
   });
 
   for (const ev of ["wheel", "touchmove"]) window.addEventListener(ev, userScrolled, { passive: true });
@@ -2072,14 +2179,16 @@ function mountStrip() {
   const links = SITES.map(([id, label]) => h("a", { href: `/site/${id}`, "aria-current": id === current ? "page" : null, lang: /[^\x00-\x7F]/.test(label) ? (id.endsWith("-hi") ? "hi" : "mr") : null }, label));
   const select = h("select", { class: "field", "aria-label": "Choose a sample site", onchange: (e) => location.assign(e.target.value) },
     ...SITES.map(([id, label]) => h("option", { value: id === "read" ? "/read" : `/site/${id}`, selected: id === current || null }, label)),
-    h("option", { value: "/read" }, "Your own link or text"), h("option", { value: "/about" }, "About Sutradhar"));
+    h("option", { value: "/read" }, "Your own link or text"), h("option", { value: "/about" }, "About Sutradhar"),
+    h("option", { value: "/help" }, "Help us build it"));
   const lookSwitch = h("div", { class: "look-switch", role: "group", "aria-label": "Look of the orb" },
     h("button", { type: "button", "data-look": "minimal", "aria-pressed": "true", onclick: () => setLook("minimal") }, "Minimal"),
     h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"));
   const strip = h("nav", { class: "strip glass strong", "aria-label": "Sutradhar demo" },
     h("a", { class: "brand", href: "/about", html: BEAD() }, h("span", null, "Sutradhar")),
     h("span", { class: "where" }, "A sample site. Tap the orb to hear it."),
-    h("div", { class: "sites" }, ...links, h("a", { href: "/read" }, "Your link"), h("a", { href: "/about" }, "About")),
+    h("div", { class: "sites" }, ...links, h("a", { href: "/read" }, "Your link"), h("a", { href: "/about" }, "About"),
+      h("a", { href: "/help" }, "Help us build it")),
     select, lookSwitch);
   stripEl = strip;
   root.append(strip);
