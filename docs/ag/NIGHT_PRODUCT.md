@@ -120,6 +120,8 @@ If a gate fails, fix the cause (name it: source, pathway, sink), never loosen a 
 Not tonight (write them as roadmap lines in docs/FEATURE_MAP.md): soft sounds under stories, a teaching mode.
 
 ## Already done by Claude (do not redo)
+Claude owns items 0 (help page and /api/suggest) and 7 (forum noise) tonight, on main. Skip both; never edit
+backend/app/segmenter.py, backend/app/main.py, web/help.html or evals/gold_samples.json. Before each push: git pull --rebase origin main.
 The server was switched to the Gemini key at 01:55 IST (deploy/gcp.env, deploy/service.env). Never touch deploy/.
 
 ## Change safety (every item)
