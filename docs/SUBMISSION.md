@@ -30,7 +30,7 @@ Web audio is still dictation. Screen readers read menus, ads and comments. Built
 - **Live status (13 Dec 2026):** Vertex AI refuses this billing account for eligibility, and AI Studio returns HTTP 402 (zero prepaid credit; Cloud credits do not fund AI Studio). Live link runs basic mode with stored Gemini clips where cached; funding either route enables live Gemini via one setting.
 
 ## Architecture
-One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves sample sites, `/read`, and one Shadow DOM overlay shared with the extension. Fetches block private IPs and cloud metadata, re-check redirects, and bound size/time. Plans and sample audio cache cleanly; pasted text is never stored. Daily caps, rate limits, circuit breakers and an offline switch guard costs.
+One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves sample sites, `/read`, and one Shadow DOM overlay shared with the extension. Fetches block private IPs and metadata, re-check redirects, and bound size/time. Plans and sample audio cache cleanly; pasted text is never stored. Daily caps, rate limits, breakers and an offline switch guard costs.
 
 ## Results (CI and `qa-reports`)
 - **Push gates:** 147 server tests, 100 Chrome overlay checks (6 widths, 12 samples, guided modes, accessibility, both looks), 8 extension checks.
@@ -45,10 +45,10 @@ One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves sample sites, `/read
 5. **Guard edge cases.** Finger-tap tests, sign-in detection and SSRF checks caught real bugs.
 
 ## Roadmap (not built)
-Android floating orb over any app (WhatsApp); iPhone Safari extension + Share sheet; desktop apps; Gemini Live; on-device Gemma; character voices; images/PDFs; more Indian languages.
+Android floating orb over any app (WhatsApp); iPhone Safari extension + Share sheet; desktop apps; Gemini Live; on-device Gemma; character voices; OCR; more Indian languages.
 
 ## Links
-- Live prototype: https://sutradhar-r4hz5pd4ra-el.a.run.app (`/about`, `/read`)
+- Live: https://sutradhar-r4hz5pd4ra-el.a.run.app (`/about`, `/read`)
 - GitHub: https://github.com/ryuksays/sutradhar
 - Demo video (YouTube Unlisted): ⟨TBD: upload submission/sutradhar-demo.mp4⟩
 
