@@ -584,3 +584,11 @@ svg { display: block; flex: none; }
   .breath-circle { width: 120px; height: 120px; }
   .g-count { font-size: 48px; }
 }
+/* Cook with me (FIX_ROUND_3 D): question chips are real buttons with 44 px targets; Start timer is the step's main action */
+.cook-chips { margin: var(--sd-space-2) 0 var(--sd-space-1); }
+.chip.ask-chip { min-height: 44px; padding: 0 var(--sd-space-3); cursor: pointer; font: inherit; font-size: var(--sd-font-size-supporting);
+  border: 1px solid var(--sd-glass-rim); background: transparent; color: var(--sd-glass-text-primary); }
+.chip.ask-chip:hover { background: var(--sd-glass-control-hover); }
+.chip.ask-chip:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+.btn.start-timer { width: 100%; min-height: 48px; margin: var(--sd-space-2) 0; justify-content: center; gap: var(--sd-space-2); }
+.btn.start-timer svg { width: 18px; height: 18px; }

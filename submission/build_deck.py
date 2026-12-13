@@ -129,18 +129,22 @@ def capture_screenshots(force: bool = False) -> None:
                 log("  saved reading.png")
             ctx.close()
 
-        # 2. Cook along timer
+        # 2. Cook with me timer
         if "cook" in missing:
             ctx, page = new_phone_page(browser)
             page.goto(f"{BASE}/site/recipe-en", wait_until="networkidle", timeout=30000)
             tap(page, page.locator("sutradhar-overlay .orb-btn"))
             if not wait_state(page, "s.phase === 'asking'", 20):
                 raise RuntimeError("Timed out waiting for asking state on /site/recipe-en")
-            tap(page, page.locator("sutradhar-overlay .card button", has_text="Cook along").first)
+            tap(page, page.locator("sutradhar-overlay .card button", has_text="Cook with me").first)
             if not wait_state(page, "s.phase === 'cook'", 20):
                 raise RuntimeError("Timed out waiting for cook state on /site/recipe-en")
             page.wait_for_timeout(500)
             tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next").first)
+            start_btn = page.locator("sutradhar-overlay .card .start-timer")   # Cook with me: the cook starts the timer
+            start_btn.wait_for(timeout=15000)
+            page.wait_for_timeout(900)
+            tap(page, start_btn)
             page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
             page.wait_for_timeout(1200)
             page.screenshot(path=str(SHOTS_DIR / "cook.png"))
@@ -1383,8 +1387,8 @@ h2 {{
   <p class="subtitle">Never covers the page (minimises to pill). All fixed guide cues pre-stored in EN, HI, MR.</p>
   <div class="guide-grid">
     <div class="guide-col">
-      <div class="phone-frame"><img src="{shots['cook']}" alt="Cook along timer"></div>
-      <div class="guide-title">Cook along</div>
+      <div class="phone-frame"><img src="{shots['cook']}" alt="Cook with me timer"></div>
+      <div class="guide-title">Cook with me</div>
       <div class="guide-sub">Compact sheet, timers &amp; recipe's own check cues.</div>
     </div>
     <div class="guide-col">

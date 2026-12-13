@@ -176,11 +176,15 @@ def record_scene(browser, name: str, dest: Path) -> None:
             if not wait_state(page, "s.phase === 'asking'", 20):
                 raise RuntimeError("recipe: timed out waiting for asking state")
             page.wait_for_timeout(1400)
-            tap(page, page.locator("sutradhar-overlay .card button", has_text="Cook along").first)
+            tap(page, page.locator("sutradhar-overlay .card button", has_text="Cook with me").first)
             if not wait_state(page, "s.phase === 'cook'", 20):
                 raise RuntimeError("recipe: timed out waiting for cook state")
             page.wait_for_timeout(1400)
             tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next").first)
+            start_btn = page.locator("sutradhar-overlay .card .start-timer")   # Cook with me: the cook starts the timer
+            start_btn.wait_for(timeout=15000)
+            page.wait_for_timeout(900)
+            tap(page, start_btn)
             page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
             page.wait_for_timeout(5500)
 

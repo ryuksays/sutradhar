@@ -149,3 +149,7 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   plain messages per error, bounded quiet restarts, and browsers without recognition get a note and the typed box.
   Checks O-voice-input (scripted recognizer: result, unknown, no-speech, network, unsupported). Real-phone check left
   for Mohanish: Android Chrome may still beep on each restart (browser behaviour).
+- 13 Dec ~16:45 IST (Claude, FIX_ROUND_3 D, branch fix3/d-cook, stacked on C): "Cook with me" (renamed from Cook along):
+  ingredients check, one step at a time waiting for next (voice, tap, Space), step timers started by the cook ("start",
+  tap, Space), question chips answered only from the recipe, recap at the end. Video and deck scripts updated to the new
+  label. Check O-cook/with-me.
