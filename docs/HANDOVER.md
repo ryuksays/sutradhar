@@ -120,3 +120,8 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   Open for the 3 PM chat: (1) finds-led video direction and re-render (golden examples + Design finds in the tracker);
   (2) re-capture video scenes after the merged features (guide sheet, lock screen, breathing count); (3) YouTube upload
   (Unlisted) and submission/CHECKLIST.md walkthrough; (4) real-phone walkthrough on the S23; (5) housekeeping list above.
+- 13 Dec 06:30 IST (Claude): Text-to-Speech switched on by Mohanish; Chirp 3 HD answers in en, hi, mr. Sample-page and
+  guide-cue clips are now kept in storage in any voice (made once). Today's 500-clip voice allowance was used up by
+  repeated warm-ups before that fix (resets at midnight IST); stored clips still play. Watchdog: live-watch runs the live
+  smoke every 3 hours and emails on failure. Open: raise DAILY_TTS_CAP for today only with his yes (auto mode blocked it);
+  finish the cue warm-up after the reset (or after the raise).
