@@ -29,12 +29,26 @@ must stay zero: never raise caps or add paid calls.
    breathing, meditation and sleep. Defaults: breathing, meditation, sleep = Rain, low; workout = Off. Ducks 8 dB under the
    voice while it speaks; fades with timers; remembered per mode.
 
+## Changes from Mohanish, 07:25 IST (override the items above where they differ)
+- Ambience is also offered while reading any page (story, news, your own text): off by default there, one tap in More.
+- Screen lock must work in every mode, reading included: all speech (stored clips, Chirp, cues) goes through the one audio
+  element / audio clock; the device voice is used only as the last fallback and the lock card says it stops when locked.
+  Check O-lock-read and O-lock-guide with visibility hidden for 60 s: audio continues, next part starts, no double voice.
+- "Ready... and go" only where a timed effort starts (workout holds and sets). Never in sleep or meditation; breathing gets
+  only a soft bell at the first round. Sleep: no cues at all once the timer runs, only fading ambience.
+- Each mode's pacing follows a written, sourced rule in docs/GUIDE_SCIENCE.md (one paragraph per mode: breathing ratios
+  such as 4-7-8 and box breathing, rest between sets, wind-down for sleep), with the source and date (EN-10). Where no
+  source is found, say "default, to be reviewed" in the file; never present a guess as science.
+
 ## P2 (if P1 is green)
 6. Cook-along that talks back (no AI, rules only): during cooking, answer spoken or typed questions from the recipe itself:
    "how much <ingredient>?" (from the ingredient list), "what's next?", "what did you say?", "how long left?", "what can I
    use instead of <x>?" only if the page says so (else "The recipe doesn't say; I'd rather not guess."). Ask the cook at each
    step "Done? Say next when ready", and confirm ingredients before starting ("Have you got everything? Say yes or tell me
    what's missing."). Every answer quotes the page's words. Gemini takes over this later (note in FEATURE_MAP).
+6b. Cook timers the cook controls: "set a timer for 4 minutes", "add a minute", "pause the timer", "two timers" (one per
+   pan, named by the step), spoken and on screen, like a cooking app; timers keep running with the screen locked (audio clock).
+   Later (roadmap line only): "check the texture" from a photo or short video with Gemini.
 7. Detail pass on all guided cards at 390 px and 1440 px: nothing overlaps, ring and numbers aligned, labels in hi and mr.
 
 ## Park for Mohanish (do not build): a native Android foreground service, voice cloning, any paid voice.
