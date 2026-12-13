@@ -68,3 +68,26 @@ Maps every requirement from the Hack2skill email (11 Dec) to our verified files 
 8. Paste the YouTube Unlisted link into:
    - The Hack2skill submission form
    - The `⟨TBD⟩` line in `docs/SUBMISSION.md`
+
+---
+
+## Tonight, in order (13 Dec; written by Claude at 17:20 IST)
+
+**A. Merge (GitHub app, phone):** https://github.com/ryuksays/sutradhar/pulls. Merge #5, then #6, #7, #8, #9, each once it shows
+"All checks have passed". After #9, wait for the `test-deploy-check` run on main to go green (about 15 min); the live link
+then has every fix. Quick phone check: one breathing session with the screen off; tap the mic in Cook with me and say "next".
+
+**B. Mac, Terminal** (one line at a time; expected result after each):
+1. `cd ~/Projects/Sutradhar/Code-submission && git checkout main && git pull` → "Fast-forward" and a list of files.
+2. `.venv/bin/python video/make_video.py capture --force` → "saved …" for each scene (about 5 min).
+3. `.venv/bin/python video/make_video.py narrate` → "cached" for every line (no new voice calls; the words didn't change).
+4. `.venv/bin/python video/make_video.py assemble` → ends with the path `submission/sutradhar-demo.mp4`.
+5. `.venv/bin/python submission/build_deck.py --force` → ends with `submission/sutradhar-deck.pdf` and no overflow warnings.
+6. `open submission/sutradhar-demo.mp4 submission/sutradhar-deck.pdf` → watch the video once; flip through the deck.
+If step 2 fails on one scene, run it again with `--scene NAME` (the name it printed).
+
+**C. YouTube:** follow "YouTube Unlisted upload guide" above with the new `submission/sutradhar-demo.mp4`.
+
+**D. Hack2skill form:** brief = docs/SUBMISSION.md (paste or link https://github.com/ryuksays/sutradhar/blob/main/docs/SUBMISSION.md);
+Link 1 = https://sutradhar-r4hz5pd4ra-el.a.run.app ; Link 2 = https://github.com/ryuksays/sutradhar ; Link 3 = the youtu.be link;
+deck = upload `submission/sutradhar-deck.pdf`. Open all three links in a private window before you press Submit.
