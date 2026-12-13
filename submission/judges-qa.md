@@ -69,7 +69,7 @@ Built & live: orb, ask-first card, in-page lighting, page turning, bookmarks, EN
 ## Scale and cost
 
 ### 15. How do you control AI and voice cost at scale?
-Sample pages and fixed guide cues are stored once in Cloud Storage and never billed twice or counted against limits. New speech is capped at 1,500 clips and 30,000 characters/day (~900k/month, inside Chirp 3 HD's 1M/month free tier -> Rs 0 spend); when Gemini is funded, maps cost <1 cent and ~60 s clips ~$0.02 est.
+Sample pages and fixed guide cues are stored once in Cloud Storage and never billed twice or counted against limits. New speech is capped at 1,500 clips and 33,000 characters/day (~990k in a 30-day month, inside Chirp 3 HD's 1M/month free tier -> Rs 0 spend); when Gemini is funded, maps cost <1 cent and ~60 s clips ~$0.02 est.
 
 ### 16. How do you prevent regressions as the product grows?
 Every push gates deployment on 157 backend tests, 156 real-Chrome overlay checks across 6 widths and 14 samples, and 8 extension checks, followed by 17/17 live smoke checks and a 3-hour `live-watch` smoke alert writing to `qa-reports`.
