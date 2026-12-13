@@ -458,7 +458,8 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         # Zero-spend guard: Chirp HD is free for the first 1 million characters a month (Google pricing, 13 Dec 2026).
         # New speech is capped at 60 units of 500 characters a day (30,000/day, about 900,000/month), so the free tier
         # is never exceeded. Stored clips never reach this line.
-        for _ in range(min(6, -(-len(text) // 500))):
+        units = min(6, -(-len(text) // 500)) if settings.backend in ("vertex", "apikey") else 0  # real paid voices only
+        for _ in range(units):
             if not await budget.take("tts_chars_500"):
                 raise daily_cap_reached("tts")
         audio, ctype, model = b"", "", ""
