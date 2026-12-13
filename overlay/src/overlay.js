@@ -31,6 +31,8 @@ const SPEED_WORDS = {
   2: "2x, twice as fast",
 };
 const DEFAULT_GUIDE_SPEEDS = { cook: 2, workout: 2, breathing: 2, meditation: 2, sleep: 1, steps: 2 };
+const DEFAULT_AMBIENCE = { reading: "off", cook: "off", steps: "off", workout: "off", breathing: "rain", meditation: "rain", sleep: "rain" };
+const AMBIENCE_GUIDE_MODES = new Set(["workout", "breathing", "meditation", "sleep"]);
 const BCP = { en: "en-IN", hi: "hi-IN", mr: "mr-IN", other: "" };
 const ANCHOR = "data-sutradhar-id";
 const DIM = "data-sutradhar-dim";
@@ -249,7 +251,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, seenLockGuide: false, countAloud: true, soundsOn: true, sleepSound: "off", sleepSoundVol: 0.4, preset: "off", rawPlan: null,
+  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, seenLockGuide: false, countAloud: true, soundsOn: true, sleepSound: "rain", sleepSoundVol: 0.4, ambienceByMode: { ...DEFAULT_AMBIENCE }, preset: "off", rawPlan: null,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -520,6 +522,7 @@ const Speaker = (() => {
     kind = "";
     if (cleanup) { const fn = cleanup; cleanup = null; fn(); }
     if (typeof AudioClock !== "undefined") AudioClock.stopActiveCues();
+    if (typeof Ambience !== "undefined") Ambience.setDuck(false);
     try { el.pause(); } catch (_) { /* already stopped */ }
     el.removeAttribute("src");
     el.dataset.kind = "";
@@ -602,6 +605,7 @@ const Speaker = (() => {
         clearInterval(ticker);
         if (cleanup === cancel) cleanup = null;
         if (isCurrent(id)) kind = "";
+        if (typeof Ambience !== "undefined") Ambience.setDuck(false);
         updateThread();
         resolve(ok);
       };
@@ -609,6 +613,7 @@ const Speaker = (() => {
       cleanup = cancel;
       u.onend = () => done(true);
       u.onerror = (ev) => done(ev.error === "interrupted" || ev.error === "canceled" ? null : false);
+      if (typeof Ambience !== "undefined") Ambience.setDuck(true);
       speechSynthesis.speak(u);
       updateThread();
     });
@@ -900,6 +905,7 @@ function advance() {
   const n = S.plan.blocks.length;
   if (S.idx + 1 < n && !(S.stopAt != null && S.idx + 1 >= S.stopAt)) { playBlock(S.idx + 1); return; }
   S.playing = false; S.ended = true;
+  Ambience.stop();
   AudioClock.ensureBed(false);
   clearMarks();
   announce(W().finished);
@@ -927,12 +933,14 @@ function startReading(i, stopAt) {
   showMoreHintOnce();
   stopSound();
   if (S.keepLocked) AudioClock.ensureBed(true);
+  syncModeAmbience("reading", true);
   playBlock(i);
 }
 function play() {
   if (!S.plan || S.phase !== "reading") return;
   S.playing = true;
   if (S.keepLocked) AudioClock.ensureBed(true);
+  syncModeAmbience("reading", true);
   if (S.ended) { playBlock(S.ended && S.idx + 1 >= S.plan.blocks.length ? 0 : S.idx); return; }
   if (S.voice === "ai" && audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && audio.getAttribute("src")) {
     const p = Speaker.resumeAudio(currentRate("reading"));
@@ -943,6 +951,7 @@ function play() {
 function pause() {
   S.playing = false;
   Speaker.pause();
+  Ambience.stop();
   AudioClock.ensureBed(false);
   announce("Paused");
   render(); updateMedia();
@@ -1614,6 +1623,7 @@ const AudioClock = (() => {
     g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
     src.connect(g).connect(c.destination);
     src.start(t0);
+    if (typeof Ambience !== "undefined") Ambience.duckWindow(t0, dur);
     scheduledCount++;
     noteSaid(text);
     const item = trackNode(src, [g]);
@@ -1790,12 +1800,24 @@ function tone(kind) {
 }
 
 const SLEEP_SOUNDS = [["off", "Off"], ["rain", "Rain"], ["waves", "Waves"], ["bowl", "Singing bowl"]];
-const SleepSound = (() => {
+const SOUND_LABELS = {
+  en: { off: "Off", rain: "Rain", waves: "Waves", bowl: "Singing bowl", ambience: "Ambience", vol: "Ambience volume" },
+  hi: { off: "बंद", rain: "बारिश", waves: "लहरें", bowl: "गायन कटोरा", ambience: "माहौल ध्वनि", vol: "ध्वनि स्तर" },
+  mr: { off: "बंद", rain: "पाऊस", waves: "लाटा", bowl: "नादपात्र", ambience: "परिसर ध्वनी", vol: "ध्वनी पातळी" },
+};
+const soundLabel = (id) => (SOUND_LABELS[pageLang()] || SOUND_LABELS.en)[id] || id;
+const Ambience = (() => {
+  const BASE_GAIN = 0.18;     // <= -14.9 dBFS at max volume, strictly >= 12 dB under voice
+  const DUCK_GAIN = 0.398;    // -8.0 dB ducking whenever voice speaks
   let active = "off";
+  let activeMode = "reading";
   let master = null;
+  let duckNode = null;
   let nodes = [];
   let bowlTimer = null;
   let curVol = 0.4;
+  let fadeScaleCur = 1;
+  let ducked = false;
 
   function makeNoiseBuffer(ctx, secs, brown) {
     const len = Math.max(1, Math.floor(ctx.sampleRate * secs));
@@ -1827,6 +1849,8 @@ const SleepSound = (() => {
 
   function stop() {
     active = "off";
+    ducked = false;
+    fadeScaleCur = 1;
     clearInterval(bowlTimer); bowlTimer = null;
     for (const n of nodes) {
       try { if (typeof n.stop === "function") n.stop(); } catch (_) { /* already stopped */ }
@@ -1834,19 +1858,24 @@ const SleepSound = (() => {
     }
     nodes = [];
     if (master) { try { master.disconnect(); } catch (_) { /* fine */ } master = null; }
+    if (duckNode) { try { duckNode.disconnect(); } catch (_) { /* fine */ } duckNode = null; }
   }
 
-  function start(kind, volume) {
+  function start(kind, volume, mode) {
     stop();
     curVol = Math.min(1, Math.max(0.1, Number(volume) || 0.4));
+    activeMode = mode || activeSpeedMode();
     if (!kind || kind === "off") return;
     const ctx = toneCtx();
     if (!ctx) return;
     active = kind;
     master = ctx.createGain();
+    duckNode = ctx.createGain();
+    ducked = Speaker.isSpeaking();
+    duckNode.gain.setValueAtTime(ducked ? DUCK_GAIN : 1, ctx.currentTime);
     master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    master.gain.linearRampToValueAtTime(curVol * 0.24, ctx.currentTime + 0.6);
-    master.connect(ctx.destination);
+    master.gain.linearRampToValueAtTime(curVol * BASE_GAIN, ctx.currentTime + 0.5);
+    master.connect(duckNode).connect(ctx.destination);
     if (kind === "rain") {
       const src = ctx.createBufferSource();
       src.buffer = makeNoiseBuffer(ctx, 2.5, false);
@@ -1871,7 +1900,8 @@ const SleepSound = (() => {
     } else if (kind === "bowl") {
       strikeBowl(ctx, master);
       bowlTimer = setInterval(() => {
-        if (active !== "bowl" || !master || !S.cook || S.cook.paused) return;
+        const running = (S.phase === "cook" && S.cook && !S.cook.paused) || (S.phase === "reading" && S.playing);
+        if (active !== "bowl" || !master || !running) return;
         strikeBowl(ctx, master);
       }, 7800);
     }
@@ -1879,30 +1909,89 @@ const SleepSound = (() => {
 
   function setVolume(volume, fadeScale) {
     curVol = Math.min(1, Math.max(0.1, Number(volume) || 0.4));
-    const scale = fadeScale != null ? Math.min(1, Math.max(0, fadeScale)) : 1;
+    fadeScaleCur = fadeScale != null ? Math.min(1, Math.max(0, fadeScale)) : 1;
     if (master) {
       const ctx = toneCtx();
-      if (ctx) master.gain.setTargetAtTime(Math.max(0.0001, curVol * 0.24 * scale), ctx.currentTime, 0.15);
+      if (ctx) master.gain.setTargetAtTime(Math.max(0.0001, curVol * BASE_GAIN * fadeScaleCur), ctx.currentTime, 0.15);
     }
   }
 
-  return { start, stop, setVolume, get active() { return active; } };
-})();
+  function setDuck(speaking) {
+    ducked = !!speaking;
+    if (!duckNode) return;
+    const ctx = toneCtx();
+    if (!ctx) return;
+    try {
+      duckNode.gain.setTargetAtTime(ducked ? DUCK_GAIN : 1, ctx.currentTime, 0.06);
+    } catch (_) { /* fine */ }
+  }
 
-function setSleepSound(kind) {
-  const c = S.cook;
-  S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === kind) ? kind : "off";
-  if (c) c.sound = S.sleepSound;
+  function duckWindow(whenCtx, durSec) {
+    if (!duckNode) return;
+    const ctx = toneCtx();
+    if (!ctx) return;
+    try {
+      const t0 = Math.max(ctx.currentTime, whenCtx - 0.03);
+      const t1 = t0 + Math.max(0.05, durSec);
+      duckNode.gain.setValueAtTime(duckNode.gain.value, t0);
+      duckNode.gain.linearRampToValueAtTime(DUCK_GAIN, t0 + 0.03);
+      duckNode.gain.setValueAtTime(DUCK_GAIN, t1);
+      duckNode.gain.linearRampToValueAtTime(1, t1 + 0.12);
+    } catch (_) { /* fine */ }
+  }
+
+  function state() {
+    return {
+      active,
+      mode: activeMode,
+      vol: curVol,
+      baseGain: Math.round(curVol * BASE_GAIN * fadeScaleCur * 1000) / 1000,
+      maxBaseGain: BASE_GAIN,
+      ducked,
+      duckGain: ducked ? DUCK_GAIN : 1,
+      duckDb: ducked ? -8 : 0,
+    };
+  }
+
+  return { start, stop, setVolume, setDuck, duckWindow, state, get active() { return active; } };
+})();
+const SleepSound = Ambience;
+
+function currentAmbience(mode) {
+  const m = mode || activeSpeedMode();
+  const v = S.ambienceByMode && S.ambienceByMode[m];
+  return SLEEP_SOUNDS.some(([id]) => id === v) ? v : (DEFAULT_AMBIENCE[m] || "off");
+}
+function syncModeAmbience(mode, shouldPlay) {
+  const m = mode || activeSpeedMode();
+  const chosen = currentAmbience(m);
+  if (shouldPlay && chosen !== "off") Ambience.start(chosen, S.sleepSoundVol, m);
+  else Ambience.stop();
+}
+function setSleepSound(kind, mode) {
+  const m = mode || activeSpeedMode();
+  const next = SLEEP_SOUNDS.some(([id]) => id === kind) ? kind : "off";
+  S.ambienceByMode[m] = next;
+  if (m === "sleep") S.sleepSound = next;
+  if (S.cook && S.cook.kind === m) S.cook.sound = next;
   savePrefs();
-  if (c && c.kind === "sleep" && !c.paused) SleepSound.start(S.sleepSound, S.sleepSoundVol);
-  else if (S.sleepSound === "off") SleepSound.stop();
+  const active = m === "reading" ? (S.phase === "reading" && S.playing) : (S.phase === "cook" && S.cook && S.cook.kind === m && !S.cook.paused);
+  if (active && next !== "off") Ambience.start(next, S.sleepSoundVol, m);
+  else if (next === "off") Ambience.stop();
   render();
+}
+function cycleReadingAmbience() {
+  const cur = currentAmbience("reading");
+  const ids = SLEEP_SOUNDS.map(([id]) => id);
+  const next = ids[(ids.indexOf(cur) + 1) % ids.length];
+  setSleepSound(next, "reading");
+  announce(`${soundLabel("ambience")}: ${soundLabel(next)}`);
 }
 function stepSleepSoundVol(dir) {
   S.sleepSoundVol = Math.round(Math.min(1, Math.max(0.2, S.sleepSoundVol + dir * 0.2)) * 10) / 10;
   if (S.cook) S.cook.soundVol = S.sleepSoundVol;
   savePrefs();
-  SleepSound.setVolume(S.sleepSoundVol, 1);
+  Ambience.setVolume(S.sleepSoundVol, 1);
   render();
 }
 
@@ -2066,9 +2155,10 @@ function startCook() {
     items.push({ text: st.text, seconds: st.seconds || 0, check: st.check || "", plan: st.plan || {},
                  anchors: (st.anchors && st.anchors.length ? st.anchors : [st.anchor || ""]) });
   }
+  const initSound = currentAmbience(kind);
   S.cook = { kind, i: 0, items, paused: false, speaking: false, timer: null, status: "", run: null, skip: false,
              volume: 1, pace: { scale: 1, gap: 1, quiet: DEFAULT_QUIET[kind] || 20 }, sayEvery: S.countAloud, sleepEnd: 0,
-             sound: kind === "sleep" ? S.sleepSound : "off", soundVol: S.sleepSoundVol };
+             sound: initSound, soundVol: S.sleepSoundVol };
   S.phase = "cook"; S.panel = "cook"; S.panelKey = "";
   AudioClock.ctx();                              // created inside the tap, so it may play
   if (S.keepLocked) AudioClock.ensureBed(true);  // keep audio output alive so screen-lock keeps exact time
@@ -2076,8 +2166,8 @@ function startCook() {
   if (kind === "sleep") {
     S.cook.sleepEnd = Date.now() + 15 * 60000;
     startSleepWatch();
-    if (S.sleepSound !== "off") SleepSound.start(S.sleepSound, S.sleepSoundVol);
   }
+  if (initSound !== "off") Ambience.start(initSound, S.sleepSoundVol, kind);
   render();
   updateMedia();
   if (!CALM.has(kind) && (S.mic || hasRecognition())) startListening();
@@ -2449,8 +2539,8 @@ function cookCommand(cmd) {
     if (c.i + 1 < c.items.length) { c.i += 1; S.gen++; cookSpeak(); } else { c.status = t.last; speakLine(t.last, S.plan.lang, "say"); }
   } else if (cmd === "back") { stop(); c.skip = true; if (c.i > 0) c.i -= 1; S.gen++; cookSpeak(); }
   else if (cmd === "repeat") { stop(); c.skip = true; S.gen++; cookSpeak(); }
-  else if (cmd === "wait") { stopSound(); AudioClock.stopActiveCues(); AudioClock.ensureBed(false); SleepSound.stop(); c.paused = true; c.speaking = false; c.status = t.waiting; updateMedia(); }
-  else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; AudioClock.ctx(); if (S.keepLocked) AudioClock.ensureBed(true); if (c.kind === "sleep" && c.sound && c.sound !== "off") SleepSound.start(c.sound, c.soundVol); updateMedia(); if (!c.run) cookSpeak(); } }
+  else if (cmd === "wait") { stopSound(); AudioClock.stopActiveCues(); AudioClock.ensureBed(false); Ambience.stop(); c.paused = true; c.speaking = false; c.status = t.waiting; updateMedia(); }
+  else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; AudioClock.ctx(); if (S.keepLocked) AudioClock.ensureBed(true); if (c.sound && c.sound !== "off") Ambience.start(c.sound, c.soundVol, c.kind); updateMedia(); if (!c.run) cookSpeak(); } }
   else if (cmd === "slower") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", c.run && c.run.type === "quiet" ? 1 : 1); cue(t.slower); }
   else if (cmd === "faster") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", -1); cue(t.faster); }
   else if (cmd === "time") {
@@ -2895,7 +2985,7 @@ function panelKey() {
   if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? `${S.summary.ai ? 1 : 0}|${S.summary.upgrading ? 1 : 0}|${S.summary.summary.length}|${(S.summary.label || "").length}` : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.soundsOn}|${S.look}|${S.preset}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}|${S.bookmark ? S.bookmark.idx : -1}`;
+  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.soundsOn}|${currentAmbience()}|${S.look}|${S.preset}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "parts") return `parts|${S.gen}|${S.phase}|${S.idx}|${S.cook ? S.cook.i : -1}`;
   if (p === "routines") return `routines|${S.routines.length}|${S.routines.map((r) => r.id).join(",")}`;
   if (p === "help") return `help|${pageLang()}`;
@@ -3062,6 +3152,13 @@ const PANELS = {
       item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; if (!S.keepLocked) AudioClock.ensureBed(false); savePrefs(); render(); }),
       item("Screen-off help", null, () => { S.panel = "help"; S.panelKey = ""; render(); focusFirst(); }),
       item("Sounds", S.soundsOn ? "On" : "Off", () => { S.soundsOn = !S.soundsOn; savePrefs(); render(); }),
+      item("Ambience", soundLabel(currentAmbience(inGuide ? S.cook.kind : "reading")), () => {
+        const mode = inGuide ? S.cook.kind : "reading";
+        const ids = SLEEP_SOUNDS.map(([id]) => id);
+        const next = ids[(ids.indexOf(currentAmbience(mode)) + 1) % ids.length];
+        setSleepSound(next, mode);
+        announce(`${soundLabel("ambience")}: ${soundLabel(next)}`);
+      }),
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
       S.plan && S.phase === "reading" ? item("Bookmark here", `Part ${S.idx + 1}`, () => { S.panel = null; saveBookmark(); render(); }) : null,
@@ -3112,18 +3209,18 @@ const PANELS = {
       h("span", { class: "pace-val", "aria-live": "polite" }, value),
       h("button", { class: "ib small", type: "button", "aria-label": `${u.more}: ${label}`, onclick: () => adjustPace(c, what, 1) }, "+"),
       note ? h("span", { class: "note" }, note) : null);
-    const sleepSoundPanel = () => c.kind !== "sleep" ? null : h("div", { class: "sleep-sound" },
-      h("div", { class: "row", role: "group", "aria-label": "Sleep sound" },
-        h("span", { class: "pace-label" }, "Sound"),
-        ...SLEEP_SOUNDS.map(([id, lbl]) => h("button", {
-          class: "chip-btn", type: "button", "aria-pressed": String((c.sound || "off") === id),
-          onclick: () => setSleepSound(id),
-        }, lbl))),
+    const sleepSoundPanel = () => !AMBIENCE_GUIDE_MODES.has(c.kind) ? null : h("div", { class: "sleep-sound" },
+      h("div", { class: "row", role: "group", "aria-label": soundLabel("ambience") },
+        h("span", { class: "pace-label" }, soundLabel("ambience")),
+        ...SLEEP_SOUNDS.map(([id]) => h("button", {
+          class: "chip-btn", type: "button", "data-sound": id, "aria-pressed": String((c.sound || "off") === id),
+          onclick: () => setSleepSound(id, c.kind),
+        }, soundLabel(id)))),
       c.sound && c.sound !== "off" ? h("div", { class: "pace-row" },
-        h("span", { class: "pace-label" }, "Sound volume"),
-        h("button", { class: "ib small", type: "button", "aria-label": "Quieter sleep sound", disabled: (c.soundVol || S.sleepSoundVol) <= 0.2 || null, onclick: () => stepSleepSoundVol(-1) }, "−"),
+        h("span", { class: "pace-label" }, soundLabel("vol")),
+        h("button", { class: "ib small", type: "button", "aria-label": "Quieter ambience", disabled: (c.soundVol || S.sleepSoundVol) <= 0.2 || null, onclick: () => stepSleepSoundVol(-1) }, "−"),
         h("span", { class: "pace-val", "aria-live": "polite" }, `${Math.round((c.soundVol || S.sleepSoundVol) * 100)}%`),
-        h("button", { class: "ib small", type: "button", "aria-label": "Louder sleep sound", disabled: (c.soundVol || S.sleepSoundVol) >= 1 || null, onclick: () => stepSleepSoundVol(1) }, "+")) : null);
+        h("button", { class: "ib small", type: "button", "aria-label": "Louder ambience", disabled: (c.soundVol || S.sleepSoundVol) >= 1 || null, onclick: () => stepSleepSoundVol(1) }, "+")) : null);
     const sleepBtn = () => c.kind !== "sleep" ? null : h("button", { class: "btn quiet", type: "button", onclick: cycleSleepTimer }, h("span", { class: "g-sleep" },
       u.sleep(c.sleepEnd ? Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000)) : 0)));
     const waitGo = h("button", { class: "btn primary", type: "button", onclick: () => cookCommand(c.paused ? "go" : "wait") }, c.paused ? u.go : u.wait);
@@ -3282,7 +3379,7 @@ async function savePrefs() {
   await store.set(KEY_PREFS, {
     dim: S.dim, speedVal: SPEEDS[S.speed], guideSpeeds: S.guideSpeeds,
     auto: S.auto, mic: S.mic, look: S.look, preset: S.preset, keepLocked: S.keepLocked, seenLockGuide: S.seenLockGuide, countAloud: S.countAloud, soundsOn: S.soundsOn,
-    sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol,
+    sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol, ambienceByMode: S.ambienceByMode,
     seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint,
   });
 }
@@ -3327,10 +3424,11 @@ function bind() {
 
   audio.addEventListener("timeupdate", onTime);
   audio.addEventListener("loadedmetadata", updateMedia);
-  audio.addEventListener("play", () => { updateThread(); updateMedia(); render(); });
-  audio.addEventListener("pause", () => { updateThread(); updateMedia(); });
-  audio.addEventListener("ended", () => { updateThread(); if (audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && S.playing) advance(); });
+  audio.addEventListener("play", () => { Ambience.setDuck(true); updateThread(); updateMedia(); render(); });
+  audio.addEventListener("pause", () => { Ambience.setDuck(false); updateThread(); updateMedia(); });
+  audio.addEventListener("ended", () => { Ambience.setDuck(false); updateThread(); if (audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && S.playing) advance(); });
   audio.addEventListener("error", () => {
+    Ambience.setDuck(false);
     if (!audio.getAttribute("src") || audio.dataset.kind !== "block" || audio.dataset.idx !== String(S.idx) || !S.playing) return;
     const sp = Speaker.claim("browser");
     toBrowserVoice(null);
@@ -3449,7 +3547,15 @@ async function mount() {
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = LOOKS.includes(prefs.look) ? prefs.look : "minimal";
   S.preset = PRESETS.includes(prefs.preset) ? prefs.preset : "off";
   S.keepLocked = prefs.keepLocked !== false; S.seenLockGuide = !!prefs.seenLockGuide; S.countAloud = prefs.countAloud !== false; S.soundsOn = prefs.soundsOn !== false; S.seenMoreHint = !!prefs.seenMoreHint;
-  S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === prefs.sleepSound) ? prefs.sleepSound : "off";
+  S.ambienceByMode = { ...DEFAULT_AMBIENCE };
+  if (prefs.ambienceByMode && typeof prefs.ambienceByMode === "object") {
+    for (const k of Object.keys(DEFAULT_AMBIENCE)) {
+      if (SLEEP_SOUNDS.some(([id]) => id === prefs.ambienceByMode[k])) S.ambienceByMode[k] = prefs.ambienceByMode[k];
+    }
+  } else if (SLEEP_SOUNDS.some(([id]) => id === prefs.sleepSound)) {
+    S.ambienceByMode.sleep = prefs.sleepSound;
+  }
+  S.sleepSound = S.ambienceByMode.sleep;
   S.sleepSoundVol = Number.isFinite(Number(prefs.sleepSoundVol)) ? Math.min(1, Math.max(0.2, Number(prefs.sleepSoundVol))) : 0.4;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
@@ -3473,7 +3579,7 @@ window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(),
                    firstSpeak: S.plan && S.plan.blocks[0] ? S.plan.blocks[0].speak : "",
                    allSpeak: S.plan ? S.plan.blocks.map((b) => b.speak).join("\n") : "",
                    blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
-                   seenLockGuide: S.seenLockGuide, soundsOn: S.soundsOn, clock: AudioClock.stats(),
+                   seenLockGuide: S.seenLockGuide, soundsOn: S.soundsOn, clock: AudioClock.stats(), ambience: Ambience.state(), ambienceByMode: { ...S.ambienceByMode },
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
                                      scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd, sleepSound: S.cook.sound, sleepSoundVol: S.cook.soundVol } : null }) };
 // In the extension the host decides when to mount (not on hidden sites, not twice on our own demo sites).

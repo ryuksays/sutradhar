@@ -1072,29 +1072,67 @@ def breathing_teacher_flow(browser) -> None:
 
 
 def sleep_sounds_flow(browser) -> None:
-    """O-sleep-sound: Sleep mode exposes Off/Rain/Waves/Singing bowl (Web Audio), volume stepper, cleans up on exit."""
+    """O-sleep-sound & O-ambience/all-modes: defaults (sleep/breathing=rain, workout/reading=off), per-mode memory, 8 dB ducking."""
     ctx, page = new_page(browser, "desktop")
+    # 1. Sleep-hi: defaults to Rain, localized Hindi buttons work, volume stepper works, Off stops cleanly
     page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
     tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
     tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
     wait_state(page, "s.guide && s.guide.kind === 'sleep'")
     g0 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Rain"))
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='waves']"))
     g1 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Waves"))
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='bowl']"))
     g2 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Singing bowl"))
+    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Louder ambience']"))
     g3 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Louder sleep sound']"))
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='off']"))
     g4 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Off"))
-    g5 = page.evaluate(STATE)["guide"]
     errs = [e for e in page._sd_errors if "favicon" not in e]  # type: ignore[attr-defined]
     check("O-sleep-sound",
-          g0["sleepSound"] == "off" and g1["sleepSound"] == "rain" and g2["sleepSound"] == "waves"
-          and g3["sleepSound"] == "bowl" and g4["sleepSoundVol"] > g3["sleepSoundVol"] and g5["sleepSound"] == "off" and not errs,
-          f"off->rain->waves->bowl vol {g3['sleepSoundVol']}->{g4['sleepSoundVol']} ->off, errs={errs[:2]}")
+          g0["sleepSound"] == "rain" and g1["sleepSound"] == "waves" and g2["sleepSound"] == "bowl"
+          and g3["sleepSoundVol"] > g2["sleepSoundVol"] and g4["sleepSound"] == "off" and not errs,
+          f"def={g0['sleepSound']}->waves->bowl vol {g2['sleepSoundVol']}->{g3['sleepSoundVol']} ->off, errs={errs[:2]}")
+
+    # 2. Breathing defaults to Rain; Workout defaults to Off and remembers Waves independently
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    b_sound = page.evaluate(STATE)["guide"]["sleepSound"]
+
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    w_def = page.evaluate(STATE)["guide"]["sleepSound"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='waves']"))
+    w_set = page.evaluate(STATE)["guide"]["sleepSound"]
+
+    # 3. Reading defaults to Off; one tap in More turns on Rain, ducks 8 dB while speaking, unducks on pause
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    r_def = page.evaluate(STATE)["ambienceByMode"]["reading"]
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Ambience"))
+    page.wait_for_timeout(200)
+    amb_speaking = page.evaluate(STATE)["ambience"]
+    page.keyboard.press("Escape")
+    tap(page, page.locator("sutradhar-overlay .controls .ib.primary"))
+    wait_state(page, "!s.playing")
+    amb_paused = page.evaluate(STATE)["ambience"]
+    check("O-ambience/all-modes",
+          b_sound == "rain" and w_def == "off" and w_set == "waves" and r_def == "off"
+          and amb_speaking["active"] == "rain" and amb_speaking["duckDb"] == -8 and amb_speaking["maxBaseGain"] <= 0.2
+          and amb_paused["active"] == "off",
+          f"breath={b_sound}, work={w_def}->{w_set}, read={r_def}->{amb_speaking['active']} (duck={amb_speaking['duckDb']}dB, maxGain={amb_speaking['maxBaseGain']}), paused={amb_paused['active']}")
     ctx.close()
 
 
