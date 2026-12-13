@@ -60,3 +60,18 @@ Read this before starting the next product; the rules are meant to go straight i
 - Honest fallbacks said on screen (Basic mode, which voice, why) instead of pretending.
 - Breaking points listed per change (docs/BREAKING_POINTS.md), so a regression is quick to locate.
 - Outside reviews logged with a verdict per finding (docs/REVIEWS.md) instead of acted on wholesale.
+
+## E. Submission night (13 Dec, 21:00-22:45): three video rebuilds that a check would have caught
+
+15. **Changed the recorder, never looked at a real recorded clip.** Raising Playwright's record size put the 390x844 page
+    at 1x in the corner of a grey frame. Rule: after changing any capture setting, extract one real frame and look at it
+    before handing the next step to the founder. (Now handled by content_box().)
+16. **"The tests passed" did not mean "in sync".** adelay placed after loudnorm was silently dropped, and crossfaded audio
+    ran 2.6 s shorter than the video, so the voice drifted ahead scene by scene. Rule: the assembly checks that each voice
+    starts at its planned time (silencedetect on the master) and that audio and video lengths match within 0.2 s.
+17. **Footage was sped up to fit the scene (up to 2.9x).** Rule: never more than 1.25x; choose the part of the clip where
+    the action is instead.
+18. **Platform limits found at upload time.** An unverified YouTube account cannot put external links in a description;
+    LinkedIn has no unlisted posts. Rule: the submission checklist lists each platform's limits before the night.
+19. **Design changes without a quick visual sign-off.** The zoomed layout was rejected on first sight. Rule: show one still
+    of a layout change before building the pipeline around it.
