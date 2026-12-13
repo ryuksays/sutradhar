@@ -113,6 +113,23 @@ const session = {
   del(key) { try { sessionStorage.removeItem(key); } catch (_) { /* fine */ } },
 };
 
+// First-run tour (13 Dec): the orb must not look like part of the website or a sales chatbot. Three short cards, shown
+// once (again only if browser data is cleared), the orb bounces on arrival, then only a quiet wiggle now and then.
+const TOUR = {
+  en: { steps: ["New here? I'm Sutradhar, a reader that floats over any page. I'm not part of this website. Tap me and I'll read this page aloud.",
+                "I ask first: read it, a summary, just one part, or a guide for recipes, workouts and breathing.",
+                "Drag me to either side. Long-press me for speed, looks and more. Say “next” or “wait” when your hands are busy."],
+        next: "Next", done: "Got it", skip: "Skip", of: (i, n) => `${i} of ${n}` },
+  hi: { steps: ["नमस्ते, मैं सूत्रधार हूँ, हर पन्ने पर तैरने वाला वाचक। मैं इस वेबसाइट का हिस्सा नहीं हूँ। मुझे छुइए, मैं यह पन्ना पढ़कर सुनाऊँगा।",
+                "मैं पहले पूछता हूँ: पूरा पढ़ूँ, सारांश, सिर्फ़ एक हिस्सा, या रेसिपी, व्यायाम और साँस के लिए मार्गदर्शन।",
+                "मुझे किसी भी तरफ़ खींचिए। गति, रूप और बाकी के लिए मुझे दबाकर रखिए। हाथ व्यस्त हों तो “आगे” या “रुको” कहिए।"],
+        next: "आगे", done: "समझ गया", skip: "छोड़ें", of: (i, n) => `${n} में से ${i}` },
+  mr: { steps: ["नमस्कार, मी सूत्रधार, कोणत्याही पानावर तरंगणारा वाचक. मी या वेबसाइटचा भाग नाही. मला स्पर्श करा, मी हे पान वाचून दाखवतो.",
+                "मी आधी विचारतो: पूर्ण वाचू, सारांश, फक्त एक भाग, की पाककृती, व्यायाम आणि श्वासासाठी मार्गदर्शन.",
+                "मला कोणत्याही बाजूला ओढा. वेग, रूप आणि इतरांसाठी मला दाबून ठेवा. हात कामात असतील तर “पुढे” किंवा “थांबा” म्हणा."],
+        next: "पुढे", done: "समजले", skip: "वगळा", of: (i, n) => `${n} पैकी ${i}` },
+};
+
 // ===================================================================== words (UI follows the page's language where it speaks to the reader)
 const WORDS = {
   en: {
@@ -255,7 +272,7 @@ const S = {
   voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, seenLockGuide: false, countAloud: true, soundsOn: true, sleepSound: "rain", sleepSoundVol: 0.4, ambienceByMode: { ...DEFAULT_AMBIENCE }, preset: "off", rawPlan: null,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "", heardLive: "", heardAt: 0, heardFinal: false, micState: "off", toldMicWhy: false,
-  side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
+  side: "right", yFrac: 0, dragging: false, look: "liquid", tone: "light", stripTone: "dark",
   cook: null, gen: 0, live: "", kbd: false, routines: [], bookmark: null,
 };
 
@@ -353,39 +370,23 @@ function relLum(r, g, b) {
   const ch = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
   return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
 }
-function toneAt(x, y) {
-  let els = [];
-  try { els = document.elementsFromPoint(x, y); } catch (_) { els = []; }
+function pageTone() {
   const layers = [];
-  for (const el of els) {
-    if (el === hostEl || el === stripHost) continue;
-    let n = el, guard = 0;
-    while (n && n.nodeType === 1 && guard++ < 40) {
-      const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(n).backgroundColor || "");
-      if (m) {
-        const [r, g, b, a = 1] = m[1].split(",").map((v) => parseFloat(v));
-        if (a > 0.02) {
-          layers.push([r, g, b, Math.min(1, a)]);
-          if (a >= 0.98) break;
-        }
-      }
-      n = n.parentElement;
-    }
-    if (layers.length) break;
+  for (const el of [document.body, document.documentElement]) {
+    if (!el) continue;
+    const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(el).backgroundColor || "");
+    if (!m) continue;
+    const [r, g, b, a = 1] = m[1].split(",").map((v) => parseFloat(v));
+    if (a > 0.02) { layers.push([r, g, b, Math.min(1, a)]); if (a >= 0.98) break; }
   }
   const baseDark = matchMedia("(prefers-color-scheme: dark)").matches;
   let r = baseDark ? 16 : 255, g = baseDark ? 18 : 255, b = baseDark ? 20 : 255;
   for (let i = layers.length - 1; i >= 0; i--) {
     const [lr, lg, lb, a] = layers[i];
-    r = lr * a + r * (1 - a);
-    g = lg * a + g * (1 - a);
-    b = lb * a + b * (1 - a);
+    r = lr * a + r * (1 - a); g = lg * a + g * (1 - a); b = lb * a + b * (1 - a);
   }
-  // Pick the tone whose text colour (#0B0D10 vs #FFFFFF) has the higher WCAG contrast ratio against (r, g, b).
   const L = relLum(r, g, b);
-  const cDarkText = (L + 0.05) / (0.004 + 0.05);
-  const cLightText = (1.0 + 0.05) / (L + 0.05);
-  return cDarkText >= cLightText ? "light" : "dark";
+  return (L + 0.05) / 0.054 >= 1.05 / (L + 0.05) ? "light" : "dark";
 }
 let toneQueued = false;
 function updateTone() {
@@ -393,16 +394,17 @@ function updateTone() {
   toneQueued = true;
   requestAnimationFrame(() => {
     toneQueued = false;
-    const r = bar.getBoundingClientRect();
-    const t = r.width ? toneAt(r.left + r.width / 2, r.top + r.height / 2) : "light";
-    const st = stripHost ? toneAt(window.innerWidth / 2, 22) : S.stripTone;
+    // The tint follows the page's own background (body, then html), not whichever section happens to be under the pill:
+    // sampling under the pill flipped the look light/dark while scrolling, which read as "the theme keeps changing".
+    const t = pageTone();
+    const st = t;
     if (t !== S.tone || st !== S.stripTone) { S.tone = t; S.stripTone = st; render(); }
   });
 }
 const LOOKS = ["minimal", "liquid", "clear"];
 const LOOK_LABEL = { minimal: "Minimal glass", liquid: "Liquid glass", clear: "Clear" };
 function setLook(look) {
-  S.look = LOOKS.includes(look) ? look : "minimal";
+  S.look = LOOKS.includes(look) ? look : "liquid";
   savePrefs();
   render();
   updateTone();
@@ -1479,10 +1481,9 @@ const AudioClock = (() => {
   let bedGain = null;
   let activeNodes = new Set();
   let activeTimelines = new Set();
-  // Output bus: every guide sound (cues, bell, ambience, keep-alive bed) goes through one gain node. While a guided session
-  // runs with "keep going when locked", the bus plays through a real <audio> element (MediaStream), so the phone treats the
-  // guide like music: it keeps playing with the screen off, the same way reading pages already do (FIX_ROUND_3 A3).
-  let busCtx = null, busNode = null, busDest = null, busEl = null, busOnElement = false;
+  // Output bus: every guide sound (cues, bell, ambience, -60 dB bed) goes through one gain node to the speakers. While a
+  // guided session runs with "keep going when locked", a looping keep-alive file plays in its own <audio> element.
+  let busCtx = null, busNode = null, busOnElement = false;
   let lateCount = 0, missedCount = 0, overlapCount = 0, cutCount = 0, maxLateMs = 0, deviceCueCount = 0;
   const clockLog = [];
   let scheduledCount = 0;
@@ -1511,42 +1512,48 @@ const AudioClock = (() => {
       busNode = c.createGain();
       busNode.gain.value = 1;
       busNode.connect(c.destination);
-      busOnElement = false;
-      busDest = null;
       return busNode;
     } catch (_) { busNode = null; busCtx = null; return c.destination; }
   }
 
-  /** Route the bus through a playing <audio> element (on) or straight to the speakers (off). Never both: no double sound. */
+  /** Keep-alive for screen-off guides: a real looping audio FILE in its own <audio> element (8 s of brown noise at about
+   *  -55 dBFS, inaudible in a room). Phones keep a page that is playing a media file running with the screen off, the same
+   *  way reading pages already work; a live MediaStream element (the 13 Dec first try) was hit-and-miss on Android.
+   *  All guide sound itself still goes straight to the speakers through the bus; nothing is played twice. */
+  let keepEl = null, keepUrl = "";
+  function keepAliveUrl() {
+    if (keepUrl) return keepUrl;
+    const sr = 22050, secs = 8, n = sr * secs, amp = 0.0018;
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+    let last = 0;
+    for (let i = 0; i < n; i++) {
+      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+      const fade = Math.min(1, i / 2205, (n - i) / 2205);          // 0.1 s ends so the loop has no click
+      v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, last * 3.2)) * amp * fade * 32767), true);
+    }
+    keepUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+    return keepUrl;
+  }
   function routeToElement(on) {
-    const c = ctx();
-    if (!c) return false;
-    const bus = out(c);
-    if (!bus || bus === c.destination) return false;
-    if (on === busOnElement) return busOnElement;
     try {
       if (on) {
-        if (typeof c.createMediaStreamDestination !== "function") return false;
-        if (!busDest) busDest = c.createMediaStreamDestination();
-        if (!busEl) { busEl = new Audio(); busEl.dataset.kind = "bus"; busEl.setAttribute("aria-hidden", "true"); }
-        busEl.srcObject = busDest.stream;
-        bus.disconnect();
-        bus.connect(busDest);
+        if (!keepEl) { keepEl = new Audio(); keepEl.dataset.kind = "keepalive"; keepEl.loop = true; keepEl.preload = "auto"; }
+        if (!keepEl.src) keepEl.src = keepAliveUrl();
+        if (keepEl.paused) {
+          const pr = keepEl.play();
+          if (pr && pr.catch) pr.catch(() => { busOnElement = false; });   // refused (rare): guides still play, lock may pause
+        }
         busOnElement = true;
-        const pr = busEl.play();
-        if (pr && pr.catch) pr.catch(() => { routeToElement(false); });   // play refused: straight to the speakers
         return true;
       }
-      bus.disconnect();
-      bus.connect(c.destination);
-      busOnElement = false;
-      if (busEl) { try { busEl.pause(); } catch (_) { /* paused */ } busEl.srcObject = null; }
-      return false;
-    } catch (_) {
-      try { bus.disconnect(); bus.connect(c.destination); } catch (_e) { /* no device */ }
+      if (keepEl && !keepEl.paused) { try { keepEl.pause(); } catch (_) { /* paused */ } }
       busOnElement = false;
       return false;
-    }
+    } catch (_) { busOnElement = false; return false; }
   }
 
   function nowSec() {
@@ -3346,12 +3353,15 @@ function render() {
   if (S.phase === "cook") { prevBtn.disabled = !S.cook || S.cook.i === 0; nextBtn.disabled = !S.cook || S.cook.i + 1 >= S.cook.items.length; }
   moreBtn.setAttribute("aria-expanded", String(S.panel === "menu"));
 
+  // the orb is alive: bounces and calls attention on a first visit; afterwards only a quiet wiggle while resting
+  bar.dataset.first = String(!!(S.hint && S.phase === "rest"));
   // first-run hint, More-menu hint (once when the pill first appears), or what the orb is doing right now
   const busy = S.phase === "understanding";
   const showMore = S.moreHint && S.phase === "reading" && !S.panel;
   const showFirst = S.hint && S.phase === "rest" && !S.panel;
   hintEl.hidden = !(busy || showMore || showFirst);
-  const hintKey = busy ? `busy|${pageLang()}` : showMore ? "morehint" : `hint|${pageLang()}`;
+  const hintKey = busy ? `busy|${pageLang()}` : showMore ? "morehint" : `hint|${pageLang()}|${S.tourStep || 0}`;
+  hintEl.classList.toggle("tour", showFirst && !busy && !showMore);
   if (!hintEl.hidden && hintEl.dataset.key !== hintKey) {
     hintEl.dataset.key = hintKey;
     hintEl.replaceChildren(...(busy
@@ -3359,8 +3369,7 @@ function render() {
       : showMore
         ? [h("span", null, "Tap More for parts, restart, speed and settings."),
            h("button", { class: "ib", type: "button", "aria-label": "Dismiss", html: ICON.close, onclick: () => { clearMoreHint(); render(); } })]
-        : [h("span", { lang: pageLang() }, w.tap),
-           h("button", { class: "ib", type: "button", "aria-label": "Dismiss", html: ICON.close, onclick: () => { S.hint = false; savePrefs(); render(); } })]));
+        : tourNodes()));
   }
 
   // toast
@@ -3982,6 +3991,22 @@ async function savePrefs() {
   });
 }
 
+function tourNodes() {
+  const T = TOUR[pageLang()] || TOUR.en;
+  const i = Math.min(T.steps.length - 1, Math.max(0, S.tourStep || 0));
+  const last = i === T.steps.length - 1;
+  const end = () => { S.hint = false; S.tourStep = 0; savePrefs(); render(); };
+  return [
+    h("div", { class: "tour-body" },
+      h("p", { class: "tour-text", lang: pageLang() }, T.steps[i]),
+      h("div", { class: "tour-row" },
+        h("span", { class: "tour-of", "aria-hidden": "true" }, ...T.steps.map((_, k) => h("span", { class: "dot", "data-on": String(k === i) }))),
+        h("span", { class: "sr-only" }, T.of(i + 1, T.steps.length)),
+        last ? null : h("button", { class: "btn quiet small-btn", type: "button", onclick: end }, T.skip),
+        h("button", { class: "btn primary small-btn", type: "button", onclick: () => { if (last) end(); else { S.tourStep = i + 1; render(); } } }, last ? T.done : T.next))),
+  ];
+}
+
 // ===================================================================== events
 function onOrb() {
   if (suppressClick) return;
@@ -4141,8 +4166,8 @@ function mountStrip() {
     h("option", { value: "/read", selected: current === "read" || null }, "Your own link or text"), h("option", { value: "/about" }, "About Sutradhar"),
     h("option", { value: "/help" }, "Help us build it"));
   const lookSwitch = h("div", { class: "look-switch", role: "group", "aria-label": "Look of the orb" },
-    h("button", { type: "button", "data-look": "minimal", "aria-pressed": "true", onclick: () => setLook("minimal") }, "Minimal"),
-    h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"),
+    h("button", { type: "button", "data-look": "minimal", "aria-pressed": "false", onclick: () => setLook("minimal") }, "Minimal"),
+    h("button", { type: "button", "data-look": "liquid", "aria-pressed": "true", onclick: () => setLook("liquid") }, "Liquid"),
     h("button", { type: "button", "data-look": "clear", "aria-pressed": "false", onclick: () => setLook("clear") }, "Clear"));
   const strip = h("nav", { class: "strip glass strong", "aria-label": "Sutradhar demo" },
     h("a", { class: "brand", href: "/about", "aria-label": "Sutradhar home", html: BEAD() }, h("span", { class: "name" }, "Sutradhar"), h("span", { class: "home" }, "Home")),
@@ -4171,7 +4196,7 @@ async function mount() {
       if (Number.isInteger(v) && v >= 0 && v < SPEEDS.length) S.guideSpeeds[k] = v;
     }
   }
-  S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = LOOKS.includes(prefs.look) ? prefs.look : "minimal";
+  S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = LOOKS.includes(prefs.look) ? prefs.look : "liquid";   // Liquid by default; a chosen look is remembered
   S.preset = PRESETS.includes(prefs.preset) ? prefs.preset : "off";
   S.keepLocked = prefs.keepLocked !== false; S.seenLockGuide = !!prefs.seenLockGuide; S.countAloud = prefs.countAloud !== false; S.soundsOn = prefs.soundsOn !== false; S.seenMoreHint = !!prefs.seenMoreHint; S.toldMicWhy = !!prefs.toldMicWhy;
   S.ambienceByMode = { ...DEFAULT_AMBIENCE };

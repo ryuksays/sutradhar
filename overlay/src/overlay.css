@@ -592,3 +592,35 @@ svg { display: block; flex: none; }
 .chip.ask-chip:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
 .btn.start-timer { width: 100%; min-height: 48px; margin: var(--sd-space-2) 0; justify-content: center; gap: var(--sd-space-2); }
 .btn.start-timer svg { width: 18px; height: 18px; }
+
+/* Alive orb (13 Dec): a first visit bounces the orb in and rings it softly until the first tap, with a 3-card tour;
+   after that, only a quiet wiggle of the bead every 12 s while resting. `translate` (not transform) so it never fights
+   the bar's breathing scale. All of it stops under reduced motion (rule above). */
+.bar[data-first="true"] .orb-btn { animation: sd-arrive 1.6s var(--sd-easing-standard) 0.5s 1 both; }
+@keyframes sd-arrive {
+  0% { translate: 0 0; } 14% { translate: 0 -16px; } 28% { translate: 0 0; } 40% { translate: 0 -9px; }
+  52% { translate: 0 0; } 62% { translate: 0 -4px; } 72%, 100% { translate: 0 0; }
+}
+.bar[data-first="true"] .halo { opacity: 1; animation: sd-call 2.6s ease-out 2.2s infinite; }
+@keyframes sd-call {
+  0% { box-shadow: 0 0 0 0 var(--sd-glass-glow); }
+  70%, 100% { box-shadow: 0 0 0 16px var(--sd-glass-glow-none); }
+}
+.bar[data-shape="orb"][data-phase="rest"][data-first="false"] .bead { animation: sd-wiggle 12s ease-in-out 4s infinite; transform-origin: 50% 50%; }
+@keyframes sd-wiggle {
+  0%, 88%, 100% { rotate: 0deg; translate: 0 0; }
+  90% { rotate: -14deg; translate: 0 -2px; } 92.5% { rotate: 11deg; } 95% { rotate: -6deg; translate: 0 -1px; } 97.5% { rotate: 3deg; }
+}
+.bar[data-phase="rest"] .bead .ball { animation: sd-pulse 4.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes sd-pulse { 0%, 100% { scale: 1; } 50% { scale: 1.12; } }
+.hint-bubble.tour { max-width: min(320px, calc(100vw - 2 * var(--sd-edge))); align-items: stretch; }
+.tour-body { display: flex; flex-direction: column; gap: var(--sd-space-2); }
+.tour-text { margin: 0; line-height: var(--sd-font-line-body); }
+.tour-row { display: flex; align-items: center; gap: var(--sd-space-2); }
+.tour-of { display: inline-flex; gap: 5px; margin-right: auto; }
+.tour-of .dot { width: 6px; height: 6px; border-radius: var(--sd-radius-full); background: var(--sd-glass-text-tertiary); opacity: 0.5; }
+.tour-of .dot[data-on="true"] { background: var(--sd-glass-accent); opacity: 1; }
+.tour .btn { min-height: 44px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* text colour resolved on the bubble itself, so Liquid/Clear light tint (set on the dock) applies to it */
+.hint-bubble, .hint-bubble p, .hint-bubble span { color: var(--sd-glass-text-primary); }

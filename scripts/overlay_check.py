@@ -84,7 +84,7 @@ ONEVOICE_PROBE = """
   HTMLMediaElement.prototype.play = function() {
     hookEl(this);
     const src = this.getAttribute('src') || this.src || '';
-    if (!src.startsWith('data:audio/wav') && !this.srcObject) {   // the guide's output bus is the mixer, not a voice
+    if (!src.startsWith('data:audio/wav') && !this.srcObject && !(this.dataset && this.dataset.kind === 'keepalive')) {   // keep-alive and mixer are not voices
       plays++;
       elements.add(this);
       activeMedia.add(this);
