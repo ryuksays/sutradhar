@@ -49,7 +49,7 @@ Long pages often have sections you do not need or routines you want paced step b
 The web link runs in any modern browser on Android, iPhone, Mac or PC with zero install (14 samples, `/read` for any public link or local-only draft text, `/help` for feedback), and the unpacked Chrome extension puts the orb on any desktop site.
 
 ### 11. How does it reach WhatsApp?
-Today the Chrome extension works on desktop WhatsApp Web, treated as a private site: nothing is sent to any server and only selected text is read with the device voice. On Android the first route is the Share menu: share a link or text from WhatsApp to Sutradhar and it opens in `/read` (the web app registers as a share target once Chrome installs it). A floating orb over other apps is a later step, and only within what Android and Play policy allow for accessibility tools; we will not build on reading other apps' screens without that.
+Today the Chrome extension works on desktop WhatsApp Web, treated as a private site: nothing is sent to any server and only selected text is read with the device voice. On Android, Share → Sutradhar from WhatsApp opens the link or text in `/read`; an orb over other apps comes later, within Play policy.
 
 ### 12. How will it work on iPhone apps?
 Today iPhone users open the web link in Safari or any browser. Because Apple sandboxes third-party apps from floating over other apps, our planned iPhone route (roadmap) is a Safari Web Extension plus an iOS Share-sheet action.
@@ -69,7 +69,7 @@ Built & live: orb, ask-first card, in-page lighting, page turning, bookmarks, EN
 ## Scale and cost
 
 ### 15. How do you control AI and voice cost at scale?
-Sample pages and fixed guide cues are stored once in Cloud Storage and never billed twice or counted against limits. New speech is capped at 1,500 clips and 30,000 characters/day (~900k/month, inside Chirp 3 HD's 1M/month free tier -> Rs 0 spend); when Gemini is funded, maps cost <1 cent and ~60 s clips ~$0.02 est.
+Sample pages and fixed guide cues are stored once in Cloud Storage and never billed twice or counted against limits. New speech is capped at 1,500 clips and 33,000 characters/day (~990k in a 30-day month, inside Chirp 3 HD's 1M/month free tier -> Rs 0 spend); when Gemini is funded, maps cost <1 cent and ~60 s clips ~$0.02 est.
 
 ### 16. How do you prevent regressions as the product grows?
 Every push gates deployment on 157 backend tests, 156 real-Chrome overlay checks across 6 widths and 14 samples, and 8 extension checks, followed by 17/17 live smoke checks and a 3-hour `live-watch` smoke alert writing to `qa-reports`.

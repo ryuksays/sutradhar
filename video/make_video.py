@@ -434,7 +434,7 @@ def synthesize_local_draft(text: str, lang: str, out_mp3: Path) -> None:
         tmp_aiff.unlink(missing_ok=True)
 
 
-def step_narrate(force: bool = False, draft_local_voice: bool = False) -> list[dict]:
+def step_narrate(force: bool = False, draft_local_voice: bool = False, silent_on_cap: bool = False) -> list[dict]:
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     scenes = build_scene_plan()
     manifest_path = AUDIO_DIR / "manifest.json"
@@ -450,8 +450,13 @@ def step_narrate(force: bool = False, draft_local_voice: bool = False) -> list[d
         mp3 = AUDIO_DIR / f"{sc['id']}-{key}.mp3"
         sc["audio_path"] = str(mp3)
 
-        if mp3.is_file() and not force and key in manifest:
-            sc["voice_source"] = manifest[key]["source"]
+        if mp3.is_file() and mp3.stat().st_size > 1000 and not force:
+            # The file name carries the hash of this exact text and language, so an existing file is this line's audio,
+            # even if an earlier run stopped before writing the manifest. Reusing it costs no voice allowance.
+            entry = manifest.get(key) or {"scene": sc["id"], "lang": lang, "file": mp3.name, "source": "api/tts (earlier run)"}
+            manifest[key] = entry
+            sc["voice_source"] = entry["source"]
+            manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
             log(f"  cached {sc['id']}: {mp3.name} ({sc['voice_source']})")
             continue
 
@@ -479,6 +484,7 @@ def step_narrate(force: bool = False, draft_local_voice: bool = False) -> list[d
                     manifest[key] = {"scene": sc["id"], "lang": lang, "file": mp3.name, "source": src_label}
                     sc["voice_source"] = src_label
                     log(f"  OK {sc['id']}: {len(data)} B via {src_label}")
+                    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")  # saved per scene
                     got_api = True
                     break
             except urllib.error.HTTPError as e:
@@ -488,6 +494,17 @@ def step_narrate(force: bool = False, draft_local_voice: bool = False) -> list[d
                     continue
         if not got_api:
             code, body = last_err or (500, "unknown")
+            if silent_on_cap and code == 429:
+                # Today's free voice allowance is used up: this scene keeps its on-screen words and music, no voice.
+                secs = max(2.5, len(text) / 14.0)
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono",
+                                "-t", f"{secs:.2f}", "-c:a", "libmp3lame", "-q:a", "9", str(mp3)], check=True)
+                src_label = "silent (daily voice allowance used up)"
+                manifest[key] = {"scene": sc["id"], "lang": lang, "file": mp3.name, "source": src_label}
+                sc["voice_source"] = src_label
+                manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+                log(f"  SILENT {sc['id']}: {secs:.1f} s (daily voice allowance used up)")
+                continue
             if draft_local_voice and code == 503:
                 synthesize_local_draft(text, lang, mp3)
                 src_label = "draft-local-voice (macOS say; /api/tts returned 503)"
@@ -1020,17 +1037,19 @@ def main() -> int:
     ap.add_argument("--scene", default=None, help="For capture: capture only one named scene")
     ap.add_argument("--draft-local-voice", action="store_true",
                     help="Draft mode: try /api/tts first, fall back to macOS `say` ONLY on HTTP 503")
+    ap.add_argument("--silent-on-cap", action="store_true",
+                    help="If today's voice allowance is used up (HTTP 429), give that scene music and on-screen words only")
     args = ap.parse_args()
 
     if args.step == "capture":
         step_capture(force=args.force, only_scene=args.scene)
     elif args.step == "narrate":
-        step_narrate(force=args.force, draft_local_voice=args.draft_local_voice)
+        step_narrate(force=args.force, draft_local_voice=args.draft_local_voice, silent_on_cap=args.silent_on_cap)
     elif args.step == "assemble":
         step_assemble()
     elif args.step == "all":
         step_capture(force=args.force, only_scene=args.scene)
-        scenes = step_narrate(force=args.force, draft_local_voice=args.draft_local_voice)
+        scenes = step_narrate(force=args.force, draft_local_voice=args.draft_local_voice, silent_on_cap=args.silent_on_cap)
         step_assemble(scenes)
     return 0
 

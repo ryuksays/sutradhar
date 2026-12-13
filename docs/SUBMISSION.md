@@ -26,7 +26,7 @@ Web audio is still dictation. Screen readers read menus, ads and comments. Liste
 
 ## Gemini and voice status today (13 Dec 2026)
 - **Design:** `gemini-3.5-flash-lite` (`3.8-flash` fallback) returns verified part IDs — never rewriting words — plus labelled summaries and `gemini-3.8-flash-tts` speech.
-- **Live status:** Gemini is blocked by billing today (Vertex new-account eligibility; AI Studio HTTP 402 zero prepay). Cloud Text-to-Speech is enabled: **Chirp 3 HD (`Kore` in `en-IN`, `hi-IN`, `mr-IN`)** is live, and all sample pages and guide cues are stored in Cloud Storage. New speech is capped at 30,000 chars/day (inside Chirp's 1M/month free tier, Rs 0 spend). Funding Gemini enables smart mode via one setting.
+- **Live status:** Gemini is blocked by billing today (Vertex new-account eligibility; AI Studio HTTP 402 zero prepay). Cloud Text-to-Speech is enabled: **Chirp 3 HD (`Kore` in `en-IN`, `hi-IN`, `mr-IN`)** is live, and all sample pages and guide cues are stored in Cloud Storage. New speech is capped at 33,000 chars/day (inside Chirp's 1M/month free tier, Rs 0 spend). Funding Gemini enables smart mode via one setting.
 
 ## Architecture
 One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves samples, `/read`, `/help`, and one Shadow DOM overlay shared with the extension. Fetches block private IPs and metadata, re-check redirects, and bound size/time. Pasted text is never stored. Daily caps, rate limits, breakers, an offline switch and a 3-hour watchdog guard the server.

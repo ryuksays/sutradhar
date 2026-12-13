@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SAMPLES_DIR = ROOT / "samples"
 WEB_DIR = ROOT / "web"
 MAX_BODY_BYTES = 2_200_000
-TTS_CHAR_UNITS_PER_DAY = 60  # x 500 characters; keeps Chirp HD inside its free monthly tier
+TTS_CHAR_UNITS_PER_DAY = 66  # x 500 characters (33,000/day, under 1M in a 30-day month): keeps Chirp HD inside its free monthly tier
 _SAMPLE_NAME = re.compile(r"^[a-z0-9][a-z0-9\-]{0,40}$")
 _LOCAL_HREF = re.compile(r'href="([a-z0-9][a-z0-9\-]{0,40})\.html"')
 OVERLAY_JS = WEB_DIR / "overlay" / "sutradhar.js"
@@ -464,7 +464,7 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         if not await budget.take("tts"):
             raise daily_cap_reached("tts")
         # Zero-spend guard: Chirp HD is free for the first 1 million characters a month (Google pricing, 13 Dec 2026).
-        # New speech is capped at 60 units of 500 characters a day (30,000/day, about 900,000/month), so the free tier
+        # New speech is capped at 66 units of 500 characters a day (33,000/day, about 990,000 in a 30-day month), so the free tier
         # is never exceeded. Stored clips never reach this line.
         units = min(6, -(-len(text) // 500)) if settings.backend in ("vertex", "apikey") else 0  # real paid voices only
         for _ in range(units):

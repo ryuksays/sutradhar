@@ -165,3 +165,8 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   is the default look and no longer flips tone mid-page; the orb bounces on a first visit with a 3-card tour, then
   wiggles quietly. Full suite 156/156 locally. Note for him: the in-app browser of the Claude app may not allow
   background audio at all (a browser limit); Chrome is the route for screen-off listening.
+- 13 Dec ~20:05 IST (Claude, PR #11, his yes): video narrate hit the daily voice cap (60 x 500 chars) at scene "looks"
+  and lost its progress list. Narrate now reuses hash-named clips on disk, saves per scene, and has --silent-on-cap.
+  With his approval the daily cap is 66 units (33,000 chars/day, about 990,000 in a 30-day month, still inside Chirp
+  HD's 1M/month free tier), so the last three video lines can be voiced today. Note: guide lines built by the guide (not
+  page text) are not stored and each costs a unit; worth storing sample-page guide lines after submission.
