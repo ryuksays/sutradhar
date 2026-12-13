@@ -68,7 +68,7 @@ ONEVOICE_PROBE = """
   HTMLMediaElement.prototype.play = function() {
     hookEl(this);
     const src = this.getAttribute('src') || this.src || '';
-    if (!src.startsWith('data:audio/wav')) {
+    if (!src.startsWith('data:audio/wav') && !this.srcObject) {   // the guide's output bus is the mixer, not a voice
       plays++;
       elements.add(this);
       activeMedia.add(this);
@@ -180,7 +180,10 @@ def tap(page, loc, tries: int = 10) -> None:
 
 
 def run(name: str, fn, *args) -> None:
-    """One flow crashing is recorded as a failure, and the other flows still run."""
+    """One flow crashing is recorded as a failure, and the other flows still run. ONLY=<substring> runs a subset locally."""
+    only = __import__("os").environ.get("ONLY", "")
+    if only and not any(o and o in name for o in only.split(",")):
+        return
     try:
         fn(*args)
     except Exception as exc:  # noqa: BLE001
@@ -1312,6 +1315,7 @@ def lock_60s_flow(browser) -> None:
     wait_state(page_b, "s.phase === 'asking'")
     tap(page_b, page_b.locator("sutradhar-overlay .card .guide-btn"))
     wait_state(page_b, "s.guide && s.guide.kind === 'breathing'")
+    wait_state(page_b, "s.guide && !s.guide.status.startsWith('Getting the voice ready')", 25)   # cues load before the first word
     # First-run lock guidance appears once and dismisses cleanly on breathing
     tip_vis = page_b.locator("sutradhar-overlay .card .lock-tip").is_visible()
     tip_txt = page_b.locator("sutradhar-overlay .card .lock-tip").text_content() or ""
@@ -1350,6 +1354,18 @@ def lock_60s_flow(browser) -> None:
         wait_state(page_w, f"s.guide && s.guide.i === {before + 1}", 5)
     wait_state(page_w, "s.guide && s.guide.run && s.guide.run.type === 'reps'", 20)
 
+    # FIX_ROUND_3 A: every cue is loaded before the first count; then the network drops to Slow 3G and cues must stay on time
+    ready_b = page_b.evaluate(STATE)
+    ready_w = page_w.evaluate(STATE)
+    check("O-cue-ready",
+          ready_b["cuesReady"] >= 5 and ready_w["cuesReady"] >= 5 and ready_b["cuesFailed"] == 0 and ready_w["cuesFailed"] == 0,
+          f"breathing ready={ready_b['cuesReady']} failed={ready_b['cuesFailed']}; workout ready={ready_w['cuesReady']} failed={ready_w['cuesFailed']}")
+    slow3g = {"offline": False, "latency": 400, "downloadThroughput": 50000, "uploadThroughput": 50000}
+    for pg in (page_b, page_w):
+        cdp = pg.context.new_cdp_session(pg)
+        cdp.send("Network.enable")
+        cdp.send("Network.emulateNetworkConditions", slow3g)
+
     # Hide all three tabs simultaneously for 60 seconds
     hide_js = """() => {
         Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
@@ -1385,6 +1401,17 @@ def lock_60s_flow(browser) -> None:
     check("O-lock-guide/workout",
           cw["fired"] >= 4 and len(hidden_w) >= 2 and cw["maxDriftMs"] < 150 and ovw["maxActive"] <= 1,
           f"fired={cw['fired']}, hidden_recent={len(hidden_w)}, maxDriftMs={cw['maxDriftMs']}, bed={cw['bed']}, maxActive={ovw['maxActive']}")
+
+    # FIX_ROUND_3 A checks over the same 60 s (hidden, Slow 3G): no cue late by 40 ms or more, none missed, none cut,
+    # and the guide's sound runs through a playing media element (what keeps phones playing with the screen off).
+    for name, st in (("breathing", sb), ("workout", sw)):
+        ck = st["clock"]
+        check(f"O-cue-timing/{name}", ck["maxLateMs"] < 40 and ck["missed"] == 0 and ck["fired"] >= 4,
+              f"scheduled on the audio clock; late={ck['late']} (max {ck['maxLateMs']} ms), missed={ck['missed']}, fired={ck['fired']}, device-voice cues={ck['deviceCues']}")
+        check(f"O-cue-tail/{name}", ck["cut"] == 0,
+              f"cues cut by another cue: {ck['cut']}; cues dropped to keep a 0.15 s gap: {ck['dropped']}")
+        check(f"O-cue-bus/{name}", ck["onElement"] and ck["bed"],
+              f"output on a playing media element={ck['onElement']}, -60 dB bed={ck['bed']}")
 
     for c in (ctx_r, ctx_b, ctx_w):
         c.close()
