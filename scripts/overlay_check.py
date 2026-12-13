@@ -30,6 +30,22 @@ BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8765").rstrip("/
 OUT = Path(sys.argv[2] if len(sys.argv) > 2 else Path(__file__).resolve().parents[1] / "out" / "overlay")
 OUT.mkdir(parents=True, exist_ok=True)
 VIEWS = {"desktop": {"width": 1280, "height": 800}, "phone": {"width": 390, "height": 844}}
+# A scriptable microphone for FIX_ROUND_3 C: the test says words (interim or final), raises errors, or removes recognition.
+VOICE_STUB = """
+(() => {
+  const st = window.__rec = { starts: 0, inst: null };
+  class StubRec { constructor(){ st.inst = this; }
+    start(){ st.starts++; setTimeout(() => this.onstart && this.onstart(), 30); }
+    abort(){ setTimeout(() => this.onend && this.onend(), 10); } stop(){ this.abort(); } }
+  window.SpeechRecognition = StubRec; window.webkitSpeechRecognition = StubRec;
+  window.__say = (text, final) => { const r = st.inst; if (!r || !r.onresult) return false;
+    const alt = { transcript: text, confidence: 0.9 }; const res = [alt]; res.isFinal = !!final;
+    r.onresult({ resultIndex: 0, results: [res] }); return true; };
+  window.__err = (code) => { const r = st.inst; if (!r) return; r.onerror && r.onerror({ error: code }); setTimeout(() => r.onend && r.onend(), 20); };
+})();
+"""
+NO_SPEECH_API = "(() => { try { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; } catch (_) {} Object.defineProperty(window, 'SpeechRecognition', { value: undefined }); Object.defineProperty(window, 'webkitSpeechRecognition', { value: undefined }); })();"
+
 RESULTS: list[dict] = []
 SHOTS: list[str] = []
 
@@ -1670,6 +1686,62 @@ def own_pages_flow(browser) -> None:
     check("O-pages", not issues, "top bar, tabs, fields and buttons right on /about, /read, /help at 390, 1280, 1440" if not issues else "; ".join(issues[:6]))
 
 
+def voice_input_flow(browser) -> None:
+    """O-voice-input (FIX_ROUND_3 C) with a scripted recognizer: Listening only after the mic opens, live words shown,
+    a final "next" acts, an unknown phrase says what to say, no-speech restarts quietly, network and blocked errors say
+    what happened, and a browser without recognition gets a plain note and the typed box."""
+    ctx, page = new_page(browser, "desktop")
+    ctx.add_init_script(VOICE_STUB)
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Hands-free commands"))
+    opened = wait_state(page, "s.listening && s.micState === 'listening'", 5)
+    why = page.evaluate(STATE)["toast"] or ""
+    idx0 = page.evaluate(STATE)["idx"]
+    page.evaluate("() => window.__say('nex', false)")
+    page.wait_for_timeout(80)
+    live = page.locator("sutradhar-overlay .caption .sub").text_content() or ""
+    page.evaluate("() => window.__say('next', true)")
+    moved = wait_state(page, f"s.idx === {idx0 + 1}", 5)
+    page.evaluate("() => window.__say('banana bread please', true)")
+    page.wait_for_timeout(80)
+    unknown = page.locator("sutradhar-overlay .caption .sub").text_content() or ""
+    starts0 = page.evaluate("() => window.__rec.starts")
+    page.evaluate("() => window.__err('no-speech')")
+    page.wait_for_timeout(500)
+    st = page.evaluate(STATE)
+    restarted = page.evaluate("() => window.__rec.starts") > starts0 and st["listening"]
+    page.evaluate("() => window.__err('network')")
+    page.wait_for_timeout(200)
+    st2 = page.evaluate(STATE)
+    check("O-voice-input/result", opened and "keeps nothing" in why and "nex" in live and moved,
+          f"opened={opened}, why_note={'keeps nothing' in why}, live={live!r}, next_moved={moved}")
+    check("O-voice-input/unknown", "banana bread" in unknown and "Say next" in unknown, f"caption={unknown!r}")
+    check("O-voice-input/no-speech", restarted, f"restarted={restarted}, listening={st['listening']}")
+    check("O-voice-input/error", (not st2["listening"]) and "internet" in (st2["toast"] or ""), f"listening={st2['listening']}, toast={(st2['toast'] or '')[:70]!r}")
+    ctx.close()
+    # A browser with no speech recognition: no mic button, a plain note, and the typed box in cook-along.
+    ctx, page = new_page(browser, "phone")
+    ctx.add_init_script(NO_SPEECH_API)
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'cook'")
+    page.wait_for_timeout(300)
+    card = page.locator("sutradhar-overlay .card").text_content() or ""
+    typed = page.locator("sutradhar-overlay .card .cook-qa-input").count() > 0
+    mic_btn = page.locator("sutradhar-overlay .card button[aria-pressed]").count()
+    check("O-voice-input/unsupported", "can't hear voice commands" in card and typed and mic_btn == 0,
+          f"note={'can' in card}, typed_box={typed}, mic_buttons={mic_btn}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1693,6 +1765,7 @@ def main() -> int:
         run("summary-instant", instant_summary_flow, browser)
         run("read", read_page_flow, browser)
         run("pages", own_pages_flow, browser)
+        run("voice-input", voice_input_flow, browser)
         run("workout-guide", workout_routines_flow, browser)
         run("breathing-teacher", breathing_teacher_flow, browser)
         run("counting-and-bell", counting_and_bell_flow, browser)

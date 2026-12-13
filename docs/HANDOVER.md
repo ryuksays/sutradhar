@@ -142,3 +142,10 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   /about now answers the reviewers' judge questions honestly: who it's for, what built-in readers don't do, Basic vs
   Gemini today, where it works, data flow, safety and limits. Android share target to /read. Pill names Basic/Smart.
   Check O-pages (390, 1280, 1440).
+- 13 Dec ~18:15 IST (Claude, FIX_ROUND_3 C, branch fix3/c-voice, stacked on B): why "Listening shows, nothing happens":
+  "Listening" was shown the moment start() was called (before the mic opened), no words were ever shown (interim off),
+  a phrase that wasn't a command did nothing silently, and every error except "blocked" (network, no mic) ended
+  listening without a word. Now: real states, live words in the caption, "Heard X. Say next, wait, repeat or back",
+  plain messages per error, bounded quiet restarts, and browsers without recognition get a note and the typed box.
+  Checks O-voice-input (scripted recognizer: result, unknown, no-speech, network, unsupported). Real-phone check left
+  for Mohanish: Android Chrome may still beep on each restart (browser behaviour).

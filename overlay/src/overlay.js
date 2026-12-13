@@ -254,7 +254,7 @@ const S = {
   idx: 0, sent: -1, playing: false, ended: false,
   voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, seenLockGuide: false, countAloud: true, soundsOn: true, sleepSound: "rain", sleepSoundVol: 0.4, ambienceByMode: { ...DEFAULT_AMBIENCE }, preset: "off", rawPlan: null,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
-  hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
+  hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "", heardLive: "", heardAt: 0, heardFinal: false, micState: "off", toldMicWhy: false,
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
   cook: null, gen: 0, live: "", kbd: false, routines: [], bookmark: null,
 };
@@ -1356,7 +1356,7 @@ const K_TEXT = {
           quietGap: "Quiet between steps", aDefault: "A default; remembered.", waiting: "Waiting",
           tempo: (d, h, u, def) => `Tempo ${d}–${h}–${u} s (down–hold–up)${def ? ", a default: the page gives none" : ", from the page"}.`,
           breath: (b, def) => `${b} s (in–hold–out)${def ? "; 4 rounds is a default" : ""}.`,
-          listening: "Listening", voiceOff: "Voice off", turnOn: "Turn voice on", turnOff: "Turn voice off", needChrome: "Voice commands need Chrome.",
+          listening: "Listening", voiceOff: "Voice off", turnOn: "Turn voice on", turnOff: "Turn voice off", needChrome: "This browser can't hear voice commands (Chrome and Edge can). Type your question in the box instead.",
           speaking: "Speaking…", say: "Say", timesUp: "Time's up", thenCheck: (c) => `Then check: ${c}`, running: "Timer running", leave: "Leave the guide",
           minimise: "Minimise", openGuide: "Open guide", saveRoutine: "Save this routine", savedRoutine: "Saved on this device",
           suggestedWorkout: "Suggested: 3 sets of 10, 30 s rest", suggestedHoldCue: "Suggested cue: breathe steadily and keep your posture relaxed.",
@@ -1378,7 +1378,7 @@ const K_TEXT = {
           quietGap: "चरणों के बीच शांति", aDefault: "सुझाया मान; याद रहेगा।", waiting: "रुका है",
           tempo: (d, h, u, def) => `गति ${d}–${h}–${u} सेकंड (नीचे–रुकें–ऊपर)${def ? ", सुझाया मान: पन्ने पर नहीं दी गई" : ", पन्ने से"}।`,
           breath: (b, def) => `${b} सेकंड (अंदर–रोकें–बाहर)${def ? "; 4 चक्र सुझाए गए हैं" : ""}।`,
-          listening: "सुन रहा हूँ", voiceOff: "आवाज़ बंद", turnOn: "आवाज़ चालू करें", turnOff: "आवाज़ बंद करें", needChrome: "आवाज़ से निर्देश Chrome में चलते हैं।",
+          listening: "सुन रहा हूँ", voiceOff: "आवाज़ बंद", turnOn: "आवाज़ चालू करें", turnOff: "आवाज़ बंद करें", needChrome: "यह ब्राउज़र आवाज़ नहीं सुन सकता (Chrome और Edge सुन सकते हैं)। नीचे के बॉक्स में लिखिए।",
           speaking: "बोल रहा हूँ…", say: "बोलिए", timesUp: "समय पूरा", thenCheck: (c) => `फिर देखिए: ${c}`, running: "समय चल रहा है", leave: "मार्गदर्शक बंद करें",
           minimise: "छोटा करें", openGuide: "मार्गदर्शक खोलें", saveRoutine: "अभ्यास सहेजें", savedRoutine: "इस उपकरण पर सहेजा गया",
           suggestedWorkout: "सुझाव: 3 सेट, हर सेट में 10 बार, 30 सेकंड आराम", suggestedHoldCue: "सुझाव: धीरे-धीरे साँस लें और शरीर सीधा रखें।",
@@ -1400,7 +1400,7 @@ const K_TEXT = {
           quietGap: "पायऱ्यांमधील शांतता", aDefault: "सुचवलेले मान; लक्षात राहील.", waiting: "थांबले आहे",
           tempo: (d, h, u, def) => `गती ${d}–${h}–${u} सेकंद (खाली–थांबा–वर)${def ? ", सुचवलेले मान: पानावर दिलेली नाही" : ", पानावरून"}.`,
           breath: (b, def) => `${b} सेकंद (आत–थांबा–बाहेर)${def ? "; 4 फेरे सुचवलेले आहेत" : ""}.`,
-          listening: "ऐकतो आहे", voiceOff: "आवाज बंद", turnOn: "आवाज सुरू करा", turnOff: "आवाज बंद करा", needChrome: "आवाजाने सूचना Chrome मध्ये चालतात.",
+          listening: "ऐकतो आहे", voiceOff: "आवाज बंद", turnOn: "आवाज सुरू करा", turnOff: "आवाज बंद करा", needChrome: "हा ब्राउझर आवाज ऐकू शकत नाही (Chrome आणि Edge ऐकू शकतात). खालच्या चौकटीत लिहा.",
           speaking: "बोलतो आहे…", say: "म्हणा", timesUp: "वेळ पूर्ण", thenCheck: (c) => `मग पहा: ${c}`, running: "वेळमोजणी चालू आहे", leave: "मार्गदर्शक बंद करा",
           minimise: "लहान करा", openGuide: "मार्गदर्शक उघडा", saveRoutine: "सराव जतन करा", savedRoutine: "या उपकरणावर जतन केले",
           suggestedWorkout: "सुचवलेले: 3 सेट, प्रत्येकी 10 वेळा, 30 सेकंद विश्रांती", suggestedHoldCue: "सुचवलेले: शांत श्वास घ्या आणि शरीर सरळ ठेवा.",
@@ -3009,45 +3009,105 @@ function matchCommand(heard) {
   for (const [cmd, re] of COMMANDS) if (re.test(t)) return cmd;
   return null;
 }
+// Voice input (FIX_ROUND_3 C). States: off → starting → listening → (heard) → listening …; errors say what happened, why,
+// and what next. "Listening" shows only once the browser confirms the mic is open (onstart), live words show as they're
+// heard, an unrecognised phrase says what to say instead, and browsers without speech recognition get the typed box.
+const MIC_WORDS = {
+  en: { starting: "Opening the microphone…", listening: "Listening", say: "Say next, wait, repeat or back.", unknown: (h) => `Heard “${h}”. Say next, wait, repeat or back.`,
+        blocked: "The microphone is blocked, so voice commands are off. Allow it from the lock icon in the address bar, or use the buttons.",
+        nomic: "No microphone was found, so voice commands are off. Use the buttons or type instead.",
+        network: "Voice commands need the internet (your browser's speech service turns words into text). Use the buttons for now.",
+        unsupported: "This browser can't hear voice commands. Use the buttons, or type your question in the box. Chrome and Edge can listen.",
+        tired: "Voice commands paused after a quiet minute. Tap the microphone to listen again.",
+        why: "Sutradhar listens for short commands like “next”. Your browser's speech service turns them into text; Sutradhar keeps nothing." },
+  hi: { starting: "माइक्रोफ़ोन खुल रहा है…", listening: "सुन रहा हूँ", say: "बोलिए: आगे, रुको, फिर से, पीछे।", unknown: (h) => `सुना: “${h}”। बोलिए: आगे, रुको, फिर से, पीछे।`,
+        blocked: "माइक्रोफ़ोन बंद है, इसलिए आवाज़ से चलाना बंद है। पता-पट्टी के ताले वाले चिह्न से अनुमति दीजिए, या बटन दबाइए।",
+        nomic: "कोई माइक्रोफ़ोन नहीं मिला। बटन दबाइए या लिखिए।",
+        network: "आवाज़ से चलाने के लिए इंटरनेट चाहिए। अभी बटन दबाइए।",
+        unsupported: "यह ब्राउज़र आवाज़ नहीं सुन सकता। बटन दबाइए या लिखिए। Chrome और Edge सुन सकते हैं।",
+        tired: "एक मिनट की चुप्पी के बाद सुनना रुका। फिर से सुनने के लिए माइक दबाइए।",
+        why: "सूत्रधार “आगे” जैसे छोटे आदेश सुनता है। आपका ब्राउज़र उन्हें शब्दों में बदलता है; सूत्रधार कुछ नहीं रखता।" },
+  mr: { starting: "मायक्रोफोन सुरू होत आहे…", listening: "ऐकत आहे", say: "बोला: पुढे, थांबा, पुन्हा, मागे.", unknown: (h) => `ऐकले: “${h}”. बोला: पुढे, थांबा, पुन्हा, मागे.`,
+        blocked: "मायक्रोफोन बंद आहे, म्हणून आवाजाने चालवणे बंद आहे. पत्त्याच्या पट्टीतील कुलूप चिन्हातून परवानगी द्या, किंवा बटणे वापरा.",
+        nomic: "मायक्रोफोन सापडला नाही. बटणे वापरा किंवा लिहा.",
+        network: "आवाजाने चालवण्यासाठी इंटरनेट लागते. आत्ता बटणे वापरा.",
+        unsupported: "हा ब्राउझर आवाज ऐकू शकत नाही. बटणे वापरा किंवा लिहा. Chrome आणि Edge ऐकू शकतात.",
+        tired: "एक मिनिट शांततेनंतर ऐकणे थांबले. पुन्हा ऐकण्यासाठी माइक दाबा.",
+        why: "सूत्रधार “पुढे” सारख्या छोट्या आज्ञा ऐकतो. तुमचा ब्राउझर त्यांचे शब्द करतो; सूत्रधार काहीही ठेवत नाही." },
+};
+const mw = () => MIC_WORDS[(S.plan && S.plan.lang) || "en"] || MIC_WORDS.en;
+let heardTimer = null;
+function showHeard(text, final) {
+  S.heardLive = String(text || "").slice(0, 80);
+  S.heardFinal = !!final;
+  S.heardAt = Date.now();
+  if (final) S.heard = S.heardLive.slice(0, 60);
+  renderCaption();
+  if (S.phase === "cook") renderGuideLive();
+  clearTimeout(heardTimer);
+  heardTimer = setTimeout(() => { S.heardLive = ""; renderCaption(); }, 3500);
+}
 function startListening() {
-  if (!Rec || !S.plan) return;
-  if (rec) { try { rec.abort(); } catch (_) { /* stopped */ } }
+  if (!S.plan) return;
+  if (!Rec) { S.micState = "unsupported"; S.listening = false; notify("info", mw().unsupported); return; }
+  if (rec) { try { rec.onend = null; rec.abort(); } catch (_) { /* stopped */ } }
   rec = new Rec();
   rec.lang = BCP[S.plan.lang] || "en-IN";
   rec.continuous = true;
-  rec.interimResults = false;
+  rec.interimResults = true;                    // live words while the person speaks
+  rec.maxAlternatives = 1;
+  S.listening = true; S.micState = "starting";
+  if (!S.toldMicWhy) { S.toldMicWhy = true; savePrefs(); notify("info", mw().why); }
+  rec.onstart = () => { S.micState = "listening"; recNoSpeech = 0; render(); };
   rec.onresult = (ev) => {
-    const r = ev.results[ev.results.length - 1];
-    const heard = (r && r[0] ? r[0].transcript : "").trim();
+    let interim = "", final = "";
+    for (let i = ev.resultIndex || 0; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      const t = r && r[0] ? r[0].transcript : "";
+      if (r.isFinal) final += t; else interim += t;
+    }
+    if (interim.trim()) showHeard(interim.trim(), false);
+    const heard = final.trim();
     if (!heard) return;
-    S.heard = heard.slice(0, 60);
+    recNoSpeech = 0;
     const cmd = matchCommand(heard);
     const words = heard.split(/\s+/).length;
     // Echo guard: the microphone also hears the narrator. Only short commands count while it speaks.
     const speaking = !audio.paused || (hasBrowserVoice() && speechSynthesis.speaking);
     const echo = (speaking && words > 4) || isEcho(heard);
     if (echo) { render(); return; }
+    showHeard(heard, true);
+    const before = JSON.stringify([S.phase, S.panel, S.idx, S.playing, S.cook && S.cook.i, S.cook && S.cook.paused, S.cook && S.cook.answer]);
     onVoice(cmd, heard);
+    const after = JSON.stringify([S.phase, S.panel, S.idx, S.playing, S.cook && S.cook.i, S.cook && S.cook.paused, S.cook && S.cook.answer]);
+    if (before === after && !cmd) showHeard(mw().unknown(heard.slice(0, 40)), true);   // never a silent miss
   };
   rec.onerror = (ev) => {
-    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
-      S.listening = false; S.mic = false;
-      notify("info", "The microphone is blocked, so voice commands are off. Use the buttons, or allow the microphone in the address bar.");
-    }
+    const e = ev && ev.error;
+    if (e === "no-speech" || e === "aborted") return;                      // quiet room: onend restarts
+    S.listening = false; S.micState = "error";
+    if (e === "not-allowed" || e === "service-not-allowed") { S.mic = false; notify("info", mw().blocked); }
+    else if (e === "audio-capture") notify("info", mw().nomic);
+    else if (e === "network") notify("info", mw().network);
+    else notify("info", `${mw().nomic} (${String(e || "unknown").slice(0, 30)})`);
+    render();
   };
   rec.onend = () => {
-    if (!S.listening) return;
+    if (!S.listening) { S.micState = S.micState === "error" ? "error" : "off"; render(); return; }
     const now = Date.now();
     if (now - recWindow > 60000) { recWindow = now; recRestarts = 0; }
-    if (++recRestarts > 20) { S.listening = false; render(); return; }     // bounded restarts
-    setTimeout(() => { try { if (S.listening && rec) rec.start(); } catch (_) { /* busy */ } }, 300);
+    if (++recRestarts > 20) { S.listening = false; S.micState = "off"; notify("info", mw().tired); render(); return; }   // bounded restarts
+    S.micState = "starting";
+    setTimeout(() => { try { if (S.listening && rec) rec.start(); } catch (_) { /* already started */ } }, 250);
   };
-  try { rec.start(); S.listening = true; S.mic = true; savePrefs(); } catch (_) { S.listening = false; }
+  try { rec.start(); S.mic = true; savePrefs(); }
+  catch (_) { S.listening = false; S.micState = "error"; notify("info", mw().nomic); }
   render();
 }
+let recNoSpeech = 0;
 function stopListening() {
-  S.listening = false;
-  if (rec) { try { rec.abort(); } catch (_) { /* stopped */ } rec = null; }
+  S.listening = false; S.micState = "off";
+  if (rec) { try { rec.onend = null; rec.abort(); } catch (_) { /* stopped */ } rec = null; }
 }
 function onVoice(cmd, heard) {
   if (S.phase === "cook") {
@@ -3305,6 +3365,10 @@ function renderCaption() {
     if (S.plan.result && S.plan.result.mode && S.plan.result.mode !== "saved") sub += ` · ${S.plan.result.mode === "smart" ? w.smart : w.basic}`;
     const vLbl = S.voice === "browser" ? "Browser voice" : (S.voiceLabel || "");
     if (vLbl) sub += ` · ${vLbl}`;
+  }
+  if (S.listening || S.heardLive) {
+    if (S.heardLive && Date.now() - S.heardAt < 3500) sub = `${S.heardFinal ? "✓" : "…"} ${S.heardLive}`;
+    else if (S.micState === "starting") sub = `${sub ? sub + " · " : ""}${mw().starting}`;
   }
   const key = `${main}|${sub}|${lang}`;
   if (captionEl.dataset.key === key) return;
@@ -3761,7 +3825,7 @@ const PANELS = {
       h("div", { class: "row end" },
         h("button", { class: "btn quiet small-btn", type: "button", onclick: saveCurrentRoutine }, c.saved ? u.savedRoutine : u.saveRoutine),
         hasRecognition() ? micToggle(S.listening ? u.turnOff : u.turnOn) : null),
-      hasRecognition() ? h("div", { class: "row end" }, h("span", { class: "listening", "data-on": String(S.listening) }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? u.listening : u.voiceOff)) : h("p", { class: "note" }, u.needChrome),
+      hasRecognition() ? h("div", { class: "row end" }, h("span", { class: "listening", "data-on": String(S.listening && S.micState === "listening") }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? (S.micState === "listening" ? u.listening : mw().starting) : u.voiceOff)) : h("p", { class: "note" }, u.needChrome),
       h("p", { class: "hint", lang }, c.speaking ? u.speaking : (c.status || (CALM.has(c.kind) ? "" : kt().ready))),
       hasRecognition() ? h("p", { class: "hint" }, `${u.say}: ${say}${S.heard ? `  (heard: “${S.heard}”)` : ""}`) : null,
       !S.seenLockGuide ? (() => {
@@ -3779,7 +3843,8 @@ const PANELS = {
 
 function micToggle(label) {
   return h("button", { class: "btn quiet", type: "button", "aria-pressed": String(S.listening), html: ICON.mic,
-    onclick: () => { if (S.listening) { stopListening(); render(); } else startListening(); } }, S.listening && label === "Answer by voice" ? "Listening…" : label);
+    onclick: () => { if (S.listening) { stopListening(); render(); } else startListening(); } },
+    S.listening && label === "Answer by voice" ? (S.micState === "listening" ? `${mw().listening}…` : mw().starting) : label);
 }
 
 // the thread vibrates with the voice (real levels on desktop, a gentle wave on phones)
@@ -3857,7 +3922,7 @@ async function savePrefs() {
   await store.set(KEY_PREFS, {
     dim: S.dim, speedVal: SPEEDS[S.speed], guideSpeeds: S.guideSpeeds,
     auto: S.auto, mic: S.mic, look: S.look, preset: S.preset, keepLocked: S.keepLocked, seenLockGuide: S.seenLockGuide, countAloud: S.countAloud, soundsOn: S.soundsOn,
-    sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol, ambienceByMode: S.ambienceByMode,
+    sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol, toldMicWhy: S.toldMicWhy, ambienceByMode: S.ambienceByMode,
     seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint,
   });
 }
@@ -4051,7 +4116,7 @@ async function mount() {
   }
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = LOOKS.includes(prefs.look) ? prefs.look : "minimal";
   S.preset = PRESETS.includes(prefs.preset) ? prefs.preset : "off";
-  S.keepLocked = prefs.keepLocked !== false; S.seenLockGuide = !!prefs.seenLockGuide; S.countAloud = prefs.countAloud !== false; S.soundsOn = prefs.soundsOn !== false; S.seenMoreHint = !!prefs.seenMoreHint;
+  S.keepLocked = prefs.keepLocked !== false; S.seenLockGuide = !!prefs.seenLockGuide; S.countAloud = prefs.countAloud !== false; S.soundsOn = prefs.soundsOn !== false; S.seenMoreHint = !!prefs.seenMoreHint; S.toldMicWhy = !!prefs.toldMicWhy;
   S.ambienceByMode = { ...DEFAULT_AMBIENCE };
   if (prefs.ambienceByMode && typeof prefs.ambienceByMode === "object") {
     for (const k of Object.keys(DEFAULT_AMBIENCE)) {
@@ -4080,7 +4145,7 @@ async function mount() {
 
 window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(), stop: stopAll,
   _state: () => ({ phase: S.phase, panel: S.panel, idx: S.idx, sent: S.sent, playing: S.playing, ended: S.ended, voice: S.voice,
-                   voiceLabel: S.voiceLabel, rate: currentRate(), speedMode: activeSpeedMode(), preset: S.preset,
+                   voiceLabel: S.voiceLabel, listening: S.listening, micState: S.micState, heard: S.heard, heardLive: S.heardLive, rate: currentRate(), speedMode: activeSpeedMode(), preset: S.preset,
                    firstSpeak: S.plan && S.plan.blocks[0] ? S.plan.blocks[0].speak : "",
                    allSpeak: S.plan ? S.plan.blocks.map((b) => b.speak).join("\n") : "",
                    blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
