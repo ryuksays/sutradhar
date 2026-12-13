@@ -38,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SAMPLES_DIR = ROOT / "samples"
 WEB_DIR = ROOT / "web"
 MAX_BODY_BYTES = 2_200_000
+TTS_CHAR_UNITS_PER_DAY = 60  # x 500 characters; keeps Chirp HD inside its free monthly tier
 _SAMPLE_NAME = re.compile(r"^[a-z0-9][a-z0-9\-]{0,40}$")
 _LOCAL_HREF = re.compile(r'href="([a-z0-9][a-z0-9\-]{0,40})\.html"')
 OVERLAY_JS = WEB_DIR / "overlay" / "sutradhar.js"
@@ -140,7 +141,8 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             raise RuntimeError("SUTRADHAR_BACKEND=fake needs an injected Gemini adapter (tests only)")
         gemini = OfflineGemini() if settings.backend == "offline" else GenAIGemini(settings)
     cache = cache or Cache(settings.cache_bucket)
-    budget = budget or Budget({"map": settings.daily_map_cap, "tts": settings.daily_tts_cap, "suggest": 200},
+    budget = budget or Budget({"map": settings.daily_map_cap, "tts": settings.daily_tts_cap, "suggest": 200,
+                              "tts_chars_500": TTS_CHAR_UNITS_PER_DAY},
                               settings.cache_bucket)
     if cloud_voice is None and settings.backend in ("vertex", "apikey"):
         cloud_voice = ChirpVoice(timeout_s=settings.tts_timeout_s)
@@ -453,6 +455,12 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
             raise tts_unavailable()
         if not await budget.take("tts"):
             raise daily_cap_reached("tts")
+        # Zero-spend guard: Chirp HD is free for the first 1 million characters a month (Google pricing, 13 Dec 2026).
+        # New speech is capped at 60 units of 500 characters a day (30,000/day, about 900,000/month), so the free tier
+        # is never exceeded. Stored clips never reach this line.
+        for _ in range(min(6, -(-len(text) // 500))):
+            if not await budget.take("tts_chars_500"):
+                raise daily_cap_reached("tts")
         audio, ctype, model = b"", "", ""
         if gemini_breaker.allow():
             # Google's eligibility gate on Vertex can refuse a call and accept the next one: one short retry.
