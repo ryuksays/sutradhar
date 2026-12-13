@@ -1,121 +1,121 @@
-ok   en 'Get ready.' model=chirp3-hd cache=miss
-ok   en 'Down' model=chirp3-hd cache=miss
-ok   en 'Up' model=chirp3-hd cache=miss
-ok   en 'Hold' model=chirp3-hd cache=miss
-ok   en 'Last one.' model=chirp3-hd cache=miss
-ok   en 'Breathe in' model=chirp3-hd cache=miss
-ok   en 'Breathe out' model=chirp3-hd cache=miss
-ok   en 'Switch sides.' model=chirp3-hd cache=miss
-ok   en 'Slower.' model=chirp3-hd cache=miss
-ok   en 'Faster.' model=chirp3-hd cache=miss
-ok   hi 'तैयार हो जाइए।' model=chirp3-hd cache=miss
-ok   hi 'नीचे' model=chirp3-hd cache=miss
-ok   hi 'ऊपर' model=chirp3-hd cache=miss
-ok   hi 'रुकिए' model=chirp3-hd cache=miss
-ok   hi 'आख़िरी बार।' model=chirp3-hd cache=miss
-ok   hi 'साँस अंदर' model=chirp3-hd cache=miss
-ok   hi 'साँस बाहर' model=chirp3-hd cache=miss
-ok   hi 'अब दूसरी तरफ़।' model=chirp3-hd cache=miss
-ok   hi 'धीरे।' model=chirp3-hd cache=miss
-ok   hi 'तेज़।' model=chirp3-hd cache=miss
-ok   mr 'तयार व्हा.' model=chirp3-hd cache=miss
-ok   mr 'खाली' model=chirp3-hd cache=miss
-ok   mr 'वर' model=chirp3-hd cache=miss
-ok   mr 'थांबा' model=chirp3-hd cache=miss
-ok   mr 'शेवटचा.' model=chirp3-hd cache=miss
-ok   mr 'श्वास आत' model=chirp3-hd cache=miss
-ok   mr 'श्वास बाहेर' model=chirp3-hd cache=miss
-ok   mr 'आता दुसरी बाजू.' model=chirp3-hd cache=miss
-ok   mr 'हळू.' model=chirp3-hd cache=miss
-ok   mr 'जलद.' model=chirp3-hd cache=miss
-ok   en '1' model=chirp3-hd cache=miss
-ok   en '2' model=chirp3-hd cache=miss
-ok   en '3' model=chirp3-hd cache=miss
-ok   en '4' model=chirp3-hd cache=miss
-ok   en '5' model=chirp3-hd cache=miss
-ok   en '6' model=chirp3-hd cache=miss
-ok   en '7' model=chirp3-hd cache=miss
-ok   en '8' model=chirp3-hd cache=miss
-ok   en '9' model=chirp3-hd cache=miss
-ok   en '10' model=chirp3-hd cache=miss
-ok   en '11' model=chirp3-hd cache=miss
-ok   en '12' model=chirp3-hd cache=miss
-ok   en '13' model=chirp3-hd cache=miss
-ok   en '14' model=chirp3-hd cache=miss
-ok   en '15' model=chirp3-hd cache=miss
-ok   en '16' model=chirp3-hd cache=miss
-ok   en '17' model=chirp3-hd cache=miss
-ok   en '18' model=chirp3-hd cache=miss
-ok   en '19' model=chirp3-hd cache=miss
-ok   en '20' model=chirp3-hd cache=miss
-ok   en '21' model=chirp3-hd cache=miss
-ok   en '22' model=chirp3-hd cache=miss
-ok   en '23' model=chirp3-hd cache=miss
-ok   en '24' model=chirp3-hd cache=miss
-ok   en '25' model=chirp3-hd cache=miss
-ok   en '26' model=chirp3-hd cache=miss
-ok   en '27' model=chirp3-hd cache=miss
-ok   en '28' model=chirp3-hd cache=miss
-ok   en '29' model=chirp3-hd cache=miss
-ok   en '30' model=chirp3-hd cache=miss
-ok   hi '1' model=chirp3-hd cache=miss
-ok   hi '2' model=chirp3-hd cache=miss
-ok   hi '3' model=chirp3-hd cache=miss
-ok   hi '4' model=chirp3-hd cache=miss
-ok   hi '5' model=chirp3-hd cache=miss
-ok   hi '6' model=chirp3-hd cache=miss
-ok   hi '7' model=chirp3-hd cache=miss
-ok   hi '8' model=chirp3-hd cache=miss
-ok   hi '9' model=chirp3-hd cache=miss
-ok   hi '10' model=chirp3-hd cache=miss
-ok   hi '11' model=chirp3-hd cache=miss
-ok   hi '12' model=chirp3-hd cache=miss
-ok   hi '13' model=chirp3-hd cache=miss
-ok   hi '14' model=chirp3-hd cache=miss
-ok   hi '15' model=chirp3-hd cache=miss
-ok   hi '16' model=chirp3-hd cache=miss
-ok   hi '17' model=chirp3-hd cache=miss
-ok   hi '18' model=chirp3-hd cache=miss
-ok   hi '19' model=chirp3-hd cache=miss
-ok   hi '20' model=chirp3-hd cache=miss
-ok   hi '21' model=chirp3-hd cache=miss
-ok   hi '22' model=chirp3-hd cache=miss
-ok   hi '23' model=chirp3-hd cache=miss
-ok   hi '24' model=chirp3-hd cache=miss
-ok   hi '25' model=chirp3-hd cache=miss
-ok   hi '26' model=chirp3-hd cache=miss
-ok   hi '27' model=chirp3-hd cache=miss
-ok   hi '28' model=chirp3-hd cache=miss
-ok   hi '29' model=chirp3-hd cache=miss
-ok   hi '30' model=chirp3-hd cache=miss
-ok   mr '1' model=chirp3-hd cache=miss
-ok   mr '2' model=chirp3-hd cache=miss
-ok   mr '3' model=chirp3-hd cache=miss
-ok   mr '4' model=chirp3-hd cache=miss
-ok   mr '5' model=chirp3-hd cache=miss
-ok   mr '6' model=chirp3-hd cache=miss
-ok   mr '7' model=chirp3-hd cache=miss
-ok   mr '8' model=chirp3-hd cache=miss
-ok   mr '9' model=chirp3-hd cache=miss
-ok   mr '10' model=chirp3-hd cache=miss
-ok   mr '11' model=chirp3-hd cache=miss
-ok   mr '12' model=chirp3-hd cache=miss
-ok   mr '13' model=chirp3-hd cache=miss
-ok   mr '14' model=chirp3-hd cache=miss
-ok   mr '15' model=chirp3-hd cache=miss
-ok   mr '16' model=chirp3-hd cache=miss
-ok   mr '17' model=chirp3-hd cache=miss
-ok   mr '18' model=chirp3-hd cache=miss
-ok   mr '19' model=chirp3-hd cache=miss
-ok   mr '20' model=chirp3-hd cache=miss
-ok   mr '21' model=chirp3-hd cache=miss
-ok   mr '22' model=chirp3-hd cache=miss
-ok   mr '23' model=chirp3-hd cache=miss
-ok   mr '24' model=chirp3-hd cache=miss
-ok   mr '25' model=chirp3-hd cache=miss
-ok   mr '26' model=chirp3-hd cache=miss
-ok   mr '27' model=chirp3-hd cache=miss
-ok   mr '28' model=chirp3-hd cache=miss
-ok   mr '29' model=chirp3-hd cache=miss
-ok   mr '30' model=chirp3-hd cache=miss
+ok   en 'Get ready.' model=chirp3-hd cache=hit
+ok   en 'Down' model=chirp3-hd cache=hit
+ok   en 'Up' model=chirp3-hd cache=hit
+ok   en 'Hold' model=chirp3-hd cache=hit
+ok   en 'Last one.' model=chirp3-hd cache=hit
+ok   en 'Breathe in' model=chirp3-hd cache=hit
+ok   en 'Breathe out' model=chirp3-hd cache=hit
+ok   en 'Switch sides.' model=chirp3-hd cache=hit
+ok   en 'Slower.' model=chirp3-hd cache=hit
+ok   en 'Faster.' model=chirp3-hd cache=hit
+ok   hi 'तैयार हो जाइए।' model=chirp3-hd cache=hit
+ok   hi 'नीचे' model=chirp3-hd cache=hit
+ok   hi 'ऊपर' model=chirp3-hd cache=hit
+ok   hi 'रुकिए' model=chirp3-hd cache=hit
+ok   hi 'आख़िरी बार।' model=chirp3-hd cache=hit
+ok   hi 'साँस अंदर' model=chirp3-hd cache=hit
+ok   hi 'साँस बाहर' model=chirp3-hd cache=hit
+ok   hi 'अब दूसरी तरफ़।' model=chirp3-hd cache=hit
+ok   hi 'धीरे।' model=chirp3-hd cache=hit
+ok   hi 'तेज़।' model=chirp3-hd cache=hit
+ok   mr 'तयार व्हा.' model=chirp3-hd cache=hit
+ok   mr 'खाली' model=chirp3-hd cache=hit
+ok   mr 'वर' model=chirp3-hd cache=hit
+ok   mr 'थांबा' model=chirp3-hd cache=hit
+ok   mr 'शेवटचा.' model=chirp3-hd cache=hit
+ok   mr 'श्वास आत' model=chirp3-hd cache=hit
+ok   mr 'श्वास बाहेर' model=chirp3-hd cache=hit
+ok   mr 'आता दुसरी बाजू.' model=chirp3-hd cache=hit
+ok   mr 'हळू.' model=chirp3-hd cache=hit
+ok   mr 'जलद.' model=chirp3-hd cache=hit
+ok   en '1' model=chirp3-hd cache=hit
+ok   en '2' model=chirp3-hd cache=hit
+ok   en '3' model=chirp3-hd cache=hit
+ok   en '4' model=chirp3-hd cache=hit
+ok   en '5' model=chirp3-hd cache=hit
+ok   en '6' model=chirp3-hd cache=hit
+ok   en '7' model=chirp3-hd cache=hit
+ok   en '8' model=chirp3-hd cache=hit
+ok   en '9' model=chirp3-hd cache=hit
+ok   en '10' model=chirp3-hd cache=hit
+ok   en '11' model=chirp3-hd cache=hit
+ok   en '12' model=chirp3-hd cache=hit
+ok   en '13' model=chirp3-hd cache=hit
+ok   en '14' model=chirp3-hd cache=hit
+ok   en '15' model=chirp3-hd cache=hit
+ok   en '16' model=chirp3-hd cache=hit
+ok   en '17' model=chirp3-hd cache=hit
+ok   en '18' model=chirp3-hd cache=hit
+ok   en '19' model=chirp3-hd cache=hit
+ok   en '20' model=chirp3-hd cache=hit
+ok   en '21' model=chirp3-hd cache=hit
+ok   en '22' model=chirp3-hd cache=hit
+ok   en '23' model=chirp3-hd cache=hit
+ok   en '24' model=chirp3-hd cache=hit
+ok   en '25' model=chirp3-hd cache=hit
+ok   en '26' model=chirp3-hd cache=hit
+ok   en '27' model=chirp3-hd cache=hit
+ok   en '28' model=chirp3-hd cache=hit
+ok   en '29' model=chirp3-hd cache=hit
+ok   en '30' model=chirp3-hd cache=hit
+ok   hi '1' model=chirp3-hd cache=hit
+ok   hi '2' model=chirp3-hd cache=hit
+ok   hi '3' model=chirp3-hd cache=hit
+ok   hi '4' model=chirp3-hd cache=hit
+ok   hi '5' model=chirp3-hd cache=hit
+ok   hi '6' model=chirp3-hd cache=hit
+ok   hi '7' model=chirp3-hd cache=hit
+ok   hi '8' model=chirp3-hd cache=hit
+ok   hi '9' model=chirp3-hd cache=hit
+ok   hi '10' model=chirp3-hd cache=hit
+ok   hi '11' model=chirp3-hd cache=hit
+ok   hi '12' model=chirp3-hd cache=hit
+ok   hi '13' model=chirp3-hd cache=hit
+ok   hi '14' model=chirp3-hd cache=hit
+ok   hi '15' model=chirp3-hd cache=hit
+ok   hi '16' model=chirp3-hd cache=hit
+ok   hi '17' model=chirp3-hd cache=hit
+ok   hi '18' model=chirp3-hd cache=hit
+ok   hi '19' model=chirp3-hd cache=hit
+ok   hi '20' model=chirp3-hd cache=hit
+ok   hi '21' model=chirp3-hd cache=hit
+ok   hi '22' model=chirp3-hd cache=hit
+ok   hi '23' model=chirp3-hd cache=hit
+ok   hi '24' model=chirp3-hd cache=hit
+ok   hi '25' model=chirp3-hd cache=hit
+ok   hi '26' model=chirp3-hd cache=hit
+ok   hi '27' model=chirp3-hd cache=hit
+ok   hi '28' model=chirp3-hd cache=hit
+ok   hi '29' model=chirp3-hd cache=hit
+ok   hi '30' model=chirp3-hd cache=hit
+ok   mr '1' model=chirp3-hd cache=hit
+ok   mr '2' model=chirp3-hd cache=hit
+ok   mr '3' model=chirp3-hd cache=hit
+ok   mr '4' model=chirp3-hd cache=hit
+ok   mr '5' model=chirp3-hd cache=hit
+ok   mr '6' model=chirp3-hd cache=hit
+ok   mr '7' model=chirp3-hd cache=hit
+ok   mr '8' model=chirp3-hd cache=hit
+ok   mr '9' model=chirp3-hd cache=hit
+ok   mr '10' model=chirp3-hd cache=hit
+ok   mr '11' model=chirp3-hd cache=hit
+ok   mr '12' model=chirp3-hd cache=hit
+ok   mr '13' model=chirp3-hd cache=hit
+ok   mr '14' model=chirp3-hd cache=hit
+ok   mr '15' model=chirp3-hd cache=hit
+ok   mr '16' model=chirp3-hd cache=hit
+ok   mr '17' model=chirp3-hd cache=hit
+ok   mr '18' model=chirp3-hd cache=hit
+ok   mr '19' model=chirp3-hd cache=hit
+ok   mr '20' model=chirp3-hd cache=hit
+ok   mr '21' model=chirp3-hd cache=hit
+ok   mr '22' model=chirp3-hd cache=hit
+ok   mr '23' model=chirp3-hd cache=hit
+ok   mr '24' model=chirp3-hd cache=hit
+ok   mr '25' model=chirp3-hd cache=hit
+ok   mr '26' model=chirp3-hd cache=hit
+ok   mr '27' model=chirp3-hd cache=hit
+ok   mr '28' model=chirp3-hd cache=hit
+ok   mr '29' model=chirp3-hd cache=hit
+ok   mr '30' model=chirp3-hd cache=hit
 CUES 120 ready, 0 failed
