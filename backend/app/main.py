@@ -434,10 +434,12 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         # The guide's fixed cues ("Down", "Breathe in", rep numbers) are cached too: they repeat for everyone and carry
         # nothing private. Any other text that is not from a public page is never cached (pasted words stay private).
         cacheable = public or text in GUIDE_CUES
-        place = "audio/sample/v1" if origin == b"sample" else "audio/mem/v1"
+        # Our own sample pages and the guide's fixed cues are public and repeat for everyone: keep them in storage (any voice),
+        # so they survive restarts and are never paid for twice. Everything else stays in memory only.
+        place = "audio/sample/v1" if (origin == b"sample" or text in GUIDE_CUES) else "audio/mem/v1"
         akey = f"{place}/{hashlib.sha256(f'{settings.tts_models[0]}|{voice}|{settings.tts_style}|{text}'.encode()).hexdigest()}.mp3"
         # The Chirp voice depends on the language (a digit "5" is "five" in en-IN, "पाँच" in hi-IN): key it by language.
-        ckey = akey.replace("/v1/", f"/v1/chirp-{req.lang}-", 1).replace("audio/sample/", "audio/mem/", 1)
+        ckey = akey.replace("/v1/", f"/v1/chirp-{req.lang}-", 1)
         if cacheable:
             for key, label in ((akey, "gemini"), (ckey, "chirp3-hd")):
                 hit = await cache.get(key)
