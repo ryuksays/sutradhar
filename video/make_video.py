@@ -231,13 +231,15 @@ def record_scene(browser, name: str, dest: Path) -> None:
             tap(page, page.locator("sutradhar-overlay .orb-btn"))
             if not wait_state(page, "s.phase === 'asking'", 20):
                 raise RuntimeError("looks: timed out waiting for asking state")
-            page.wait_for_timeout(1600)
-            tap(page, page.locator("sutradhar-strip .look-switch button", has_text="Liquid"))
-            page.wait_for_timeout(2600)
-            tap(page, page.locator("sutradhar-strip .look-switch button", has_text="Minimal"))
             page.wait_for_timeout(1400)
             tap(page, page.locator("sutradhar-strip .look-switch button", has_text="Liquid"))
-            page.wait_for_timeout(1800)
+            page.wait_for_timeout(2400)
+            clear_btn = page.locator("sutradhar-strip .look-switch button", has_text="Clear")
+            if clear_btn.count() > 0:
+                tap(page, clear_btn)
+                page.wait_for_timeout(2400)
+            tap(page, page.locator("sutradhar-strip .look-switch button", has_text="Minimal"))
+            page.wait_for_timeout(1400)
 
         else:
             raise ValueError(f"Unknown scene: {name}")
@@ -364,12 +366,12 @@ def build_scene_plan() -> list[dict]:
             "id": "looks",
             "kind": "phone",
             "clip": "looks.webm",
-            "kicker": "06 · MINIMAL OR LIQUID GLASS",
-            "title": "Calm glass that adapts to any page.",
-            "sub": "Every colour pair is WCAG contrast-checked automatically at build time.",
+            "kicker": "06 · THREE WCAG-CHECKED LOOKS",
+            "title": "Minimal, liquid, or clear glass.",
+            "sub": "Every colour pair passes WCAG AA contrast checks across light and dark pages.",
             "lang": "en",
-            "speak": "Minimal or liquid glass. Always readable.",
-            "caption": "Minimal or liquid glass. Always readable, WCAG contrast-checked.",
+            "speak": "Minimal, liquid, or clear glass. Always readable.",
+            "caption": "Minimal, liquid, or clear glass — always readable, WCAG AA contrast-checked.",
             "trim_start": 0.4,
             "min_dur": 9.5,
         },
@@ -618,8 +620,12 @@ def render_plates(scenes: list[dict], plates_dir: Path) -> None:
             if sc["kind"] != "phone":
                 continue
             vsrc = sc.get("voice_source", "")
-            badge_txt = "Voice: Stored Gemini clip" if "gemini" in vsrc else "Live site · Draft voice (pre-billing)"
-            badge_dot = c["mint-300"] if "gemini" in vsrc else c["amber-400"]
+            if "gemini" in vsrc:
+                badge_txt, badge_dot = "Voice: Stored Gemini clip (Kore)", c["mint-300"]
+            elif "chirp3-hd" in vsrc:
+                badge_txt, badge_dot = "Voice: Google Chirp 3 HD (Kore)", c["mint-300"]
+            else:
+                badge_txt, badge_dot = "Live site · Draft voice", c["amber-400"]
             doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>{base_css}
             body {{ background:{c['paper-50']}; position:relative; }}
             </style></head><body>

@@ -1,95 +1,95 @@
 # Sutradhar: Judges' Q&A
 
-Every answer below comes strictly from `docs/FACTS.md`, `docs/DECISIONS.md` and `qa-reports`. Nothing listed as roadmap is claimed as built.
+Every answer below comes strictly from `docs/FACTS.md`, `docs/DECISIONS.md`, `docs/PRODUCT_REVIEW.md` and `qa-reports`. Nothing listed as roadmap is claimed as built.
 
 ---
 
 ## Architecture
 
 ### 1. Isn't this just text-to-speech?
-No: TTS dictates menus, ads and comments from top to bottom. Sutradhar understands the page first, asks what you want, lights each sentence in place, turns multi-page stories, and paces hands-free cooking, workouts and breathing.
+No: TTS dictates menus, ads and comments from top to bottom. Sutradhar understands the page first, asks what you want, lights each sentence in place, turns multi-page stories, and paces hands-free cooking, workouts and breathing from compact sheets.
 
 ### 2. How does one codebase power both the demo sites and the Chrome extension?
-One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves the demo pages and API, while a single Shadow DOM overlay script built from `design/tokens.json` runs on our sites, `/read`, and the Chrome extension with build-time WCAG contrast checks.
+One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves 14 demo sites, `/read`, `/help` and the API, while one Shadow DOM overlay built from `design/tokens.json` runs on web and Chrome extension with build-time WCAG AA contrast checks across Minimal, Liquid and Clear looks.
 
 ### 3. Why doesn't Sutradhar hallucinate or alter page text?
-The server splits HTML into numbered segments and Gemini returns only verified segment IDs, sections and timings. Every reading word comes verbatim from the page; only optional Summary and One-part notes use Gemini's words, clearly labelled.
+The server splits HTML into numbered segments and Gemini returns only verified segment IDs, sections and timings. Every reading word comes verbatim from the page; Quick summary uses verbatim first sentences, and Gemini summaries are explicitly labelled.
 
 ---
 
 ## Gemini (including today's bottleneck and fallback)
 
 ### 4. Which Gemini models do you use, and why not Gemini 2.5 TTS?
-Page mapping uses `gemini-3.5-flash-lite` (fallback `gemini-3.8-flash`) and speech uses `gemini-3.8-flash-tts` (fallback `3.8-flash-lite-tts`). We avoided 2.5 TTS previews because they shut down 18 Dec 2026 during judging; all models are env-configurable.
+Page mapping uses `gemini-3.5-flash-lite` (fallback `gemini-3.8-flash`) and speech targets `gemini-3.8-flash-tts` (fallback `3.8-flash-lite-tts`). We avoided 2.5 TTS previews because they shut down 18 Dec 2026 during judging; all model IDs are env-configurable.
 
-### 5. Why is the live link running in basic mode right now?
-Today's bottleneck is billing access, not code: Vertex AI refuses this new billing account for eligibility, and the AI Studio key returns HTTP 402 (zero prepaid credit; Cloud credits do not fund AI Studio). Funding either route enables smart mode and live voice via one setting.
+### 5. What is live on the judges' link today for Gemini vs voice?
+Gemini calls are currently blocked by billing (Vertex AI new-account eligibility gate; AI Studio HTTP 402 zero prepaid credit), so page mapping runs in basic mode today. Cloud Text-to-Speech is enabled: **Google Chirp 3 HD (`Kore` in `en-IN`, `hi-IN`, `mr-IN`)** is live, and all sample pages and guide cues are pre-stored in Cloud Storage.
 
-### 6. What happens when Gemini is down, rate-limited, or over budget?
-Sutradhar is never silent: page understanding falls back to rule-based basic mode (10/10 real sites passed), and voice follows live Gemini -> stored Gemini clips -> Chirp 3 HD -> device voice, stating every change aloud.
+### 6. What happens when Gemini or a voice service is down or capped?
+Sutradhar is never silent: page mapping falls back to rule-based basic mode (10/10 real sites passed), and speech follows live Gemini -> stored Gemini/Chirp clips -> live Chirp 3 HD (`Kore`) -> device browser voice, naming the active voice clearly in the pill caption.
 
 ---
 
 ## Usefulness (who, which moment, why now)
 
-### 7. Who is this for, and which moments matter most?
-Shanta (68, low vision) reading cluttered news at night; Rahul (34) cooking or working out hands-free; and Priya (27) listening to Hindi or Marathi articles on her commute in her own language.
+### 7. Who is this for, and why build it now?
+For readers: Shanta (68, low vision) reading news at night, Rahul (34) cooking or working out hands-free, and Priya (27) commuting with Hindi or Marathi articles. For writers and site owners: removing the screen roadblock brings readers back so more of their words are heard.
 
 ### 8. Why pick Sutradhar over Chrome Listen, Speechify, or a screen reader?
-Screen readers read ads and menus; Chrome Listen reads whole articles without asking or pacing guides; Speechify costs ~$29/month ($139/year) and is English-first. Sutradhar adds ask-first control, guided modes, and EN/HI/MR support with a free core.
+Screen readers dictate every menu and ad; Chrome Listen is free across 25 languages but reads whole articles without asking or guiding tasks; Speechify costs ~$29/month ($139/year) and is English-first. Sutradhar combines ask-first control, compact guided modes, and EN/HI/MR support with a free core.
 
 ### 9. Why does it ask before reading instead of starting immediately?
-Long pages often have sections you do not need or steps you want paced hands-free. Stating topic, listening time and skipped clutter upfront lets you pick full reading, a summary, one part, or guided mode first.
+Long pages often have sections you do not need or routines you want paced step by step. Stating topic, listening time and skipped clutter upfront lets you pick full reading, an instant summary, one part, or guided mode before committing time.
 
 ---
 
 ## Where it works today vs next
 
 ### 10. Where does Sutradhar work today?
-The web link runs in any modern browser on Android, iPhone, Mac or PC with zero install (samples plus `/read` for any public link or text), and the unpacked Chrome extension puts the orb on any desktop site.
+The web link runs in any modern browser on Android, iPhone, Mac or PC with zero install (14 samples, `/read` for any public link or local-only draft text, `/help` for feedback), and the unpacked Chrome extension puts the orb on any desktop site.
 
 ### 11. How does it reach WhatsApp?
-Today the Chrome extension runs on desktop WhatsApp Web, treated as a private site: nothing is sent and only selected text is read with the device voice. Reading inside the mobile WhatsApp app requires our roadmap Android app (not yet built).
+Today the Chrome extension works on desktop WhatsApp Web, treated as a private site: nothing is sent to any server and only selected text is read with the device voice. Reading over the mobile WhatsApp app requires our roadmap Android app (not yet built).
 
 ### 12. How will it work on iPhone apps?
 Today iPhone users open the web link in Safari or any browser. Because Apple sandboxes third-party apps from floating over other apps, our planned iPhone route (roadmap) is a Safari Web Extension plus an iOS Share-sheet action.
 
 ### 13. Why would a website allow the orb?
-Users install the Chrome extension locally like any accessibility tool, and Shadow DOM keeps it isolated from host CSS. In our planned Sites tier, publishers, government and education portals intentionally embed it for accessibility and audio engagement.
+Individuals install the Chrome extension locally like any accessibility reader, isolated via Shadow DOM. Under our planned Sites tier, writers, publishers, government and education portals intentionally embed one script so visitors who cannot read a screen still hear their words.
 
 ---
 
 ## Scope (built vs roadmap)
 
 ### 14. What is genuinely built and tested vs on the roadmap?
-Built & live: floating orb, confirm card, on-page lighting, page turning, EN/HI/MR reading & voice commands, guided modes, two WCAG looks, Chrome extension, 255 CI checks. Roadmap (not built): Android/iPhone/desktop apps, Gemini Live, on-device Gemma, character voices, OCR, more languages.
+Built & live: orb, ask-first card, in-page lighting, page turning, bookmarks, EN/HI/MR `Kore` voice & commands, compact guides (cook, workout, counted breathing, sleep sounds), 3 WCAG looks, presets, extension, 296 CI checks. Roadmap (not built): Android/iPhone/desktop apps, two-way voice (speak to write), Gemini Live, on-device Gemma, character voices, OCR.
 
 ---
 
 ## Scale and cost
 
-### 15. How do you control AI cost at scale?
-Public pages are understood once and cached by content hash, sample audio and guide cues are reused, and returning IDs keeps outputs tiny. Page maps cost a fraction of a cent and ~60 s clips ~$0.02 est., guarded by daily caps (300 maps / 500 clips -> <= ~$10/day).
+### 15. How do you control AI and voice cost at scale?
+Sample pages and fixed guide cues are stored once in Cloud Storage and never billed twice or counted against limits. New speech is capped at 1,500 clips and 30,000 characters/day (~900k/month, inside Chirp 3 HD's 1M/month free tier -> Rs 0 spend); when Gemini is funded, maps cost <1 cent and ~60 s clips ~$0.02 est.
 
 ### 16. How do you prevent regressions as the product grows?
-Every push gates deployment on 147 backend tests, 100 Chrome overlay checks across 6 widths and 12 samples, and 8 extension checks. Post-deploy smoke tests, 10/10 real-page evals, and narrator QA commit reports to `qa-reports`.
+Every push gates deployment on 156 backend tests, 132 real-Chrome overlay checks across 6 widths and 14 samples, and 8 extension checks, followed by 17/17 live smoke checks and a 3-hour `live-watch` smoke alert writing to `qa-reports`.
 
 ---
 
 ## Privacy and security
 
-### 17. What happens to pages and text a user reads?
-Nothing leaves the page until you tap, and pasted text or extension HTML stays in memory only (never stored). The extension strips scripts and password forms on-device; private sites (WhatsApp Web, mail, banking) send nothing and use the device voice.
+### 17. What happens to pages, bookmarks and text a user reads?
+Nothing leaves the page until tapped; pasted text and extension HTML stay in server memory only (never stored), while bookmarks, saved routines and `/read` drafts stay in device `localStorage` with a Clear button. Private sites (WhatsApp Web, mail, banking) send nothing at all.
 
 ### 18. How do you protect the server from SSRF and abuse on /read?
-Only HTTP/HTTPS on ports 80/443 without credentials is allowed; DNS resolves and verifies every IP is public on every redirect. Private networks and the cloud metadata server (`169.254.169.254`) are blocked and tested on every live smoke run.
+Only HTTP/HTTPS on ports 80/443 without credentials is allowed; DNS resolves and verifies every IP is public on every redirect, blocking private networks and `169.254.169.254` (tested live on every deploy), alongside unsized-upload rejection and real-client-IP rate limits.
 
 ---
 
 ## Business
 
 ### 19. How does Sutradhar make money? *(Plan, to be tested)*
-Core stays free (web link and extension with browser/stored voices). Planned paid tiers: Plus for individuals (storyteller voice everywhere, synced routines/bookmarks, offline voices later) and Sites (per-site embed for publishers, government and education portals).
+Core stays free (web link and extension with stored/browser voices, zero ads, no data selling). Paid hypotheses: **Sites** (publishers, education and government portals pay per site/month so more readers finish their pages) and **Plus** (individuals get storyteller voice everywhere, synced routines/bookmarks, offline voices later).
 
-### 20. Why keep a free core if AI voice costs money?
-The free core relies on rule-based basic mode, cached public page plans, and device or pre-warmed voices, keeping marginal cost near zero. Live storyteller voices and sync sit in Plus and Sites, where caching and daily caps keep costs predictable.
+### 20. Why do unit economics improve as a site gets popular?
+Under the Sites model, a published article is segmented once and its audio is shared across every listener on that site, so cost per listen drops toward zero as readership grows, while Core users carry near-zero marginal cost.

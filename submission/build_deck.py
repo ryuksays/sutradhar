@@ -1229,12 +1229,12 @@ h2 {{
       </div>
       <h1>Sutradhar</h1>
       <div class="amber-rule"></div>
-      <p class="hero-lead">A floating glass orb that reads any web page for you, on the page itself — asks what you want first, then lights each sentence in the page's own words.</p>
+      <p class="hero-lead">A floating glass orb that reads any web page on the page itself — removing the screen roadblock so readers get a calm storyteller and writers get more of their words heard.</p>
       <div class="hero-pill-row">
-        <span class="lang-pill">English</span>
-        <span class="lang-pill">हिन्दी</span>
-        <span class="lang-pill">मराठी</span>
-        <span class="lang-pill">Web + Chrome Extension</span>
+        <span class="lang-pill">English · हिन्दी · मराठी</span>
+        <span class="lang-pill">Chirp 3 HD Kore + Stored Clips</span>
+        <span class="lang-pill">3 WCAG Looks</span>
+        <span class="lang-pill">Web + Extension</span>
       </div>
       <div class="link-box">
         <div>
@@ -1311,33 +1311,33 @@ h2 {{
 <!-- SLIDE 3: TARGET AUDIENCE -->
 <section class="slide">
   <div class="top-meta">
-    <span class="kicker">Who It Is For</span>
-    <span class="badge">Sourced reach + transparent estimate</span>
+    <span class="kicker">Who It Is For · Why We Build It</span>
+    <span class="badge">Readers + Writers &amp; Site Owners</span>
   </div>
-  <h2>Built for accessibility, Indic web users, and busy hands.</h2>
-  <p class="subtitle">One quiet orb serves three overlapping everyday audiences.</p>
-  <div class="cards-3">
-    <div class="stat-card">
+  <h2>Remove the screen roadblock between writers and readers.</h2>
+  <p class="subtitle">Readers get a calm storyteller; writers and site owners get more of their words heard instead of lost at the screen.</p>
+  <div class="cards-3" style="margin-top:18px;">
+    <div class="stat-card" style="padding:22px 24px;">
       <div class="stat-num">2.2B</div>
       <div class="stat-title">Low vision &amp; older readers</div>
       <p class="stat-desc">People globally with near or distance vision impairment, including <strong>826M</strong> with unaddressed presbyopia (reading up close); most are over 50.</p>
       <div class="stat-src">Source: World Health Organization (WHO) Blindness &amp; Vision Impairment Fact Sheet.</div>
     </div>
-    <div class="stat-card dark">
+    <div class="stat-card dark" style="padding:22px 24px;">
       <div class="stat-num">611M</div>
       <div class="stat-title">Hindi &amp; Marathi speakers</div>
       <p class="stat-desc"><strong>528M</strong> native Hindi (43.6%) and <strong>83M</strong> native Marathi (6.9%) speakers in India. <strong>870M</strong> Indians (98% of active users) access the web in Indic languages.</p>
       <div class="stat-src">Sources: Census of India 2011; IAMAI &amp; Kantar Internet in India Report.</div>
     </div>
-    <div class="stat-card">
+    <div class="stat-card" style="padding:22px 24px;">
       <div class="stat-num">~220M</div>
-      <div class="stat-title">Hands-busy daily listeners (India)</div>
+      <div class="stat-title">Hands-busy listeners (India)</div>
       <p class="stat-desc"><strong>Estimate:</strong> 1.09B Indian internet subscribers (TRAI, Mar 2026) × 20% using phones hands-busy while cooking, commuting, or exercising.</p>
       <div class="stat-src">Estimate arithmetic shown; base subscriber count from TRAI Yearly Performance Indicators (Mar 2026).</div>
     </div>
   </div>
   <div class="foot">
-    <span>Every figure sourced or explicitly labelled as an estimate</span>
+    <span>Why we build it: help people who write bring readers through tired eyes, busy hands, and language barriers</span>
     <span>3 / 12</span>
   </div>
 </section>
@@ -1379,28 +1379,28 @@ h2 {{
     <span class="kicker">Guided Mode</span>
     <span class="badge">Hands-free · Built &amp; live</span>
   </div>
-  <h2>Steps, timers and pacing from the page's own words.</h2>
-  <p class="subtitle">Voice commands in English, Hindi and Marathi — with echo guard so it ignores itself.</p>
+  <h2>Compact guided sheets from the page's own words.</h2>
+  <p class="subtitle">Never covers the page (minimises to pill). All fixed guide cues pre-stored in EN, HI, MR.</p>
   <div class="guide-grid">
     <div class="guide-col">
       <div class="phone-frame"><img src="{shots['cook']}" alt="Cook along timer"></div>
       <div class="guide-title">Cook along</div>
-      <div class="guide-sub">Timers + recipe's own "check" cues; screen stays awake.</div>
+      <div class="guide-sub">Compact sheet, timers &amp; recipe's own check cues.</div>
     </div>
     <div class="guide-col">
       <div class="phone-frame"><img src="{shots['workout']}" alt="Workout rep pacer"></div>
       <div class="guide-title">Workout pacer</div>
-      <div class="guide-sub">Counts reps from page tempo; slower/faster remembered.</div>
+      <div class="guide-sub">Counts reps &amp; holds; saves routines on-device.</div>
     </div>
     <div class="guide-col">
       <div class="phone-frame"><img src="{shots['breathing']}" alt="Breathing orb"></div>
       <div class="guide-title">Breathing</div>
-      <div class="guide-sub">4-7-8 rhythm; orb and circle breathe with you.</div>
+      <div class="guide-sub">Counted 4-7-8 rhythm; orb &amp; circle breathe.</div>
     </div>
     <div class="guide-col">
       <div class="phone-frame"><img src="{shots['sleep']}" alt="Sleep wind-down"></div>
       <div class="guide-title">Sleep wind-down</div>
-      <div class="guide-sub">Softer voice, dimmed veil, 15-minute fade-out timer.</div>
+      <div class="guide-sub">Rain/Waves/Bowl sounds &amp; 15-min fade timer.</div>
     </div>
   </div>
   <div class="foot">
@@ -1500,9 +1500,9 @@ h2 {{
     </div>
     <div class="pipe-arrow">→</div>
     <div class="pipe-box accent">
-      <span class="pipe-kicker">4 · Narrate</span>
-      <div class="pipe-title">gemini-3.8-flash-tts</div>
-      <div class="pipe-desc">Fallback: 3.8-flash-lite-tts. Warm voice in EN, HI, MR (48 kbps MP3).</div>
+      <span class="pipe-kicker">4 · Narrate (Live)</span>
+      <div class="pipe-title">Kore Studio Voice</div>
+      <div class="pipe-desc">Targets 3.8-flash-tts; today Chirp 3 HD Kore + stored clips speak EN, HI, MR.</div>
     </div>
   </div>
   <div class="gemini-bottom">
@@ -1510,14 +1510,14 @@ h2 {{
       <h3>Why this design works</h3>
       <ul class="bullet-list">
         <li><strong>No hallucinated reading:</strong> spoken narration is strictly verbatim page text.</li>
-        <li><strong>Summaries labelled:</strong> Gemini's words are always marked as Gemini's summary.</li>
-        <li><strong>Deprecation-safe:</strong> avoided 2.5 TTS previews (retiring 18 Dec 2026); all models are env-configurable.</li>
+        <li><strong>Instant &amp; labelled summaries:</strong> verbatim Quick summary at once; Gemini summary labelled when on.</li>
+        <li><strong>Deprecation-safe:</strong> avoided 2.5 TTS previews (retiring 18 Dec 2026); all models env-configurable.</li>
       </ul>
     </div>
     <div class="honest-box">
       <div>
         <h3>Honest live status (13 Dec 2026)</h3>
-        <p>Vertex AI refuses this new billing account for eligibility, and AI Studio returns HTTP 402 (prepaid credit zero; Cloud credits do not fund AI Studio). Today's live link therefore runs <strong>basic mode + stored Gemini sample clips</strong>. Funding either route flips the same server to live smart mode + voice with one setting.</p>
+        <p>Gemini calls are blocked by billing today (Vertex new-account eligibility; AI Studio HTTP 402 zero prepay). Cloud Text-to-Speech is enabled: <strong>Chirp 3 HD (<code>Kore</code> in en-IN, hi-IN, mr-IN) is live</strong>, and <strong>all 14 samples &amp; guide cues are stored</strong> in Cloud Storage (Rs 0 spend inside a 30k char/day guard). Funding Gemini flips smart mode on via one setting.</p>
       </div>
     </div>
   </div>
@@ -1538,38 +1538,38 @@ h2 {{
   <div class="trust-grid">
     <div class="info-card" style="display:flex;flex-direction:column;justify-content:space-between;">
       <div>
-        <h3>4-step voice chain (each fallback stated aloud)</h3>
+        <h3>4-step voice chain (active voice named in pill)</h3>
         <div class="chain">
-          <div class="chain-step"><span class="chain-num">1</span><div class="chain-txt"><strong>Live Gemini TTS</strong> <span>· storyteller voice (3.8-flash-tts)</span></div></div>
-          <div class="chain-step"><span class="chain-num">2</span><div class="chain-txt"><strong>Stored Gemini clips</strong> <span>· cached sample audio, instant playback</span></div></div>
-          <div class="chain-step"><span class="chain-num">3</span><div class="chain-txt"><strong>Google Chirp 3 HD</strong> <span>· Cloud Text-to-Speech fallback</span></div></div>
-          <div class="chain-step"><span class="chain-num">4</span><div class="chain-txt"><strong>Device browser voice</strong> <span>· always works, even offline</span></div></div>
+          <div class="chain-step"><span class="chain-num">1</span><div class="chain-txt"><strong>Live Gemini TTS</strong> <span>· 3.8-flash-tts (ready on one billing setting)</span></div></div>
+          <div class="chain-step"><span class="chain-num">2</span><div class="chain-txt"><strong>Stored Gemini &amp; Chirp clips</strong> <span>· all 14 samples &amp; guide cues pre-stored</span></div></div>
+          <div class="chain-step"><span class="chain-num">3</span><div class="chain-txt"><strong>Google Chirp 3 HD (Kore)</strong> <span>· live today for new pages (en, hi, mr)</span></div></div>
+          <div class="chain-step"><span class="chain-num">4</span><div class="chain-txt"><strong>Device browser voice</strong> <span>· last fallback, works offline</span></div></div>
         </div>
       </div>
       <div style="margin-top:14px;font-size:13.5px;color:var(--ink-700);line-height:1.45;">
-        <strong>Privacy:</strong> quiet until tapped · pasted text never cached · SSRF &amp; metadata server blocked · private sites (WhatsApp Web, banking) read selection on-device only.
+        <strong>Privacy:</strong> quiet until tapped · pasted text never stored · bookmarks/drafts stay on-device · SSRF blocked · private sites (WhatsApp Web, banking) read selection locally only.
       </div>
     </div>
     <div class="metrics-grid">
       <div class="m-tile">
-        <div class="m-val">147</div>
+        <div class="m-val">156</div>
         <div class="m-lbl">Backend unit &amp; safety tests</div>
       </div>
       <div class="m-tile">
-        <div class="m-val">100</div>
-        <div class="m-lbl">Real-Chrome overlay checks (6 widths)</div>
+        <div class="m-val">132</div>
+        <div class="m-lbl">Chrome overlay checks (6 widths, 3 looks)</div>
       </div>
       <div class="m-tile">
         <div class="m-val">10 / 10</div>
         <div class="m-lbl">Real websites passed in basic mode</div>
       </div>
       <div class="m-tile">
-        <div class="m-val">8 / 8</div>
-        <div class="m-lbl">Chrome extension checks (incl. private)</div>
+        <div class="m-val">8/8 · 17/17</div>
+        <div class="m-lbl">Extension checks · Live smoke + 3h watchdog</div>
       </div>
       <div class="m-tile wide">
-        <div class="m-val">9.68 / 10 · 1.0 fidelity</div>
-        <div class="m-lbl">Narrator QA (Run 1, EN Kore) · Build fails on any WCAG AA contrast miss</div>
+        <div class="m-val">Rs 0 spend · 30k chars/day guard</div>
+        <div class="m-lbl">Inside Chirp 3 HD 1M/mo free tier · Kore QA 9.68/10 (1.0 fidelity) · WCAG AA build gate</div>
       </div>
     </div>
   </div>
@@ -1585,48 +1585,48 @@ h2 {{
     <span class="kicker">Sustainability</span>
     <span class="badge">Plan, to be tested</span>
   </div>
-  <h2>Free core for everyone. Paid tiers where value scales.</h2>
-  <p class="subtitle">Low marginal cost keeps accessibility free while funding live AI voices.</p>
+  <h2>Free core for readers. Paid tiers for sites and power users.</h2>
+  <p class="subtitle">Writers and site owners get more of their words heard — zero ads, zero data selling.</p>
   <div class="tier-grid">
     <div class="tier-card">
       <span class="tier-tag">Always free</span>
       <div class="tier-name">Core</div>
-      <div class="tier-price">$0 · Individuals</div>
+      <div class="tier-price">$0 · Every reader</div>
       <ul class="bullet-list">
         <li>Web link &amp; Chrome extension</li>
         <li>Rule-based &amp; cached page plans</li>
-        <li>Browser &amp; stored sample voices</li>
-        <li>No dark patterns, no page tracking</li>
+        <li>Stored sample/cue &amp; browser voices</li>
+        <li>No dark patterns, no data selling</li>
       </ul>
     </div>
     <div class="tier-card featured">
+      <span class="tier-tag">B2B / Public sector (first pilot)</span>
+      <div class="tier-name">Sites</div>
+      <div class="tier-price">Per-site / month · To be tested</div>
+      <ul class="bullet-list">
+        <li>One-script orb embed for writers &amp; publishers</li>
+        <li>Education &amp; government portals</li>
+        <li>More readers finish pages instead of bouncing</li>
+        <li>Shared cache: cost per listen drops with traffic</li>
+      </ul>
+    </div>
+    <div class="tier-card">
       <span class="tier-tag">Consumer subscription</span>
       <div class="tier-name">Plus</div>
-      <div class="tier-price">Monthly · Pricing to be tested</div>
+      <div class="tier-price">Monthly · After Android app</div>
       <ul class="bullet-list">
         <li>Storyteller voice on any page</li>
-        <li>Saved routines &amp; bookmarks across devices</li>
+        <li>Synced routines &amp; bookmarks across devices</li>
         <li>Offline voices on mobile (later)</li>
         <li>Priority smart summaries &amp; focus</li>
       </ul>
     </div>
-    <div class="tier-card">
-      <span class="tier-tag">B2B / Public sector</span>
-      <div class="tier-name">Sites</div>
-      <div class="tier-price">Per-site licence</div>
-      <ul class="bullet-list">
-        <li>One-script orb embed for publishers</li>
-        <li>Government &amp; education portals</li>
-        <li>WCAG accessibility + audio engagement</li>
-        <li>Shared page-map &amp; audio caching</li>
-      </ul>
-    </div>
   </div>
   <div class="econ-strip">
-    <div class="econ-item"><div class="ek">Page understanding</div><div class="ev">Fraction of a cent</div></div>
-    <div class="econ-item"><div class="ek">Voice clip (~60s / 900 ch)</div><div class="ev">~$0.02 est.</div></div>
-    <div class="econ-item"><div class="ek">Caching strategy</div><div class="ev">Understood once, reused</div></div>
-    <div class="econ-item"><div class="ek">Daily spend guard</div><div class="ev">300 maps · 500 clips (~$10/d)</div></div>
+    <div class="econ-item"><div class="ek">Live demo spend today</div><div class="ev">Rs 0 (30k ch/d guard)</div></div>
+    <div class="econ-item"><div class="ek">Samples &amp; guide cues</div><div class="ev">Stored once, 0 cost</div></div>
+    <div class="econ-item"><div class="ek">Gemini map (when on)</div><div class="ev">Fraction of a cent</div></div>
+    <div class="econ-item"><div class="ek">Gemini 60s clip (est.)</div><div class="ev">~$0.02 · Daily caps</div></div>
   </div>
   <div class="foot">
     <span>Business model explicitly marked <strong>Plan, to be tested</strong> · Cost estimates from docs/DECISIONS.md</span>
@@ -1647,7 +1647,7 @@ h2 {{
       <h3>Today <span class="reach-pill">Built &amp; Live</span></h3>
       <div class="reach-node">
         <strong>Web link — any phone or computer browser</strong>
-        <span>Works on Android, iPhone, Mac &amp; PC with zero install (samples + <code>/read</code> for any public link or pasted text).</span>
+        <span>Android, iPhone, Mac &amp; PC with zero install (14 samples, <code>/read</code> for link or local draft, <code>/help</code> feedback, 3 WCAG looks).</span>
       </div>
       <div class="reach-node">
         <strong>Chrome extension — any desktop site</strong>
@@ -1666,8 +1666,8 @@ h2 {{
         <span>Apple sandboxes apps from floating over other apps; Safari extension + Share sheet is the sanctioned iOS path.</span>
       </div>
       <div class="reach-node">
-        <strong>Desktop apps · Gemini Live · On-device Gemma</strong>
-        <span>Natural back-and-forth, private on-device reading, character voices, image/PDF OCR, more Indian languages.</span>
+        <strong>Two-way voice · Desktop · Gemini Live · On-device Gemma</strong>
+        <span>Speak-to-write (Wispr-style) in the same orb, live back-and-forth, on-device Gemma, character voices, OCR, more languages.</span>
       </div>
     </div>
   </div>
@@ -1755,9 +1755,17 @@ def export_pdf_and_check() -> None:
             if not ok:
                 bad.append(r)
 
-        # Save per-slide PNG previews for visual verification
+        # Save per-slide PNG previews at 100% (1920x1080) and 50% (960x540) zoom for visual verification
         for idx, slide in enumerate(page.locator(".slide").all(), start=1):
-            slide.screenshot(path=str(PREVIEWS_DIR / f"slide-{idx:02d}.png"))
+            slide.screenshot(path=str(PREVIEWS_DIR / f"slide-{idx:02d}-100.png"))
+
+        page50 = browser.new_page(viewport={"width": 1280, "height": 720}, device_scale_factor=0.75)
+        page50.goto(DECK_HTML.as_uri(), wait_until="networkidle")
+        page50.evaluate("() => document.fonts.ready")
+        page50.wait_for_timeout(200)
+        for idx, slide in enumerate(page50.locator(".slide").all(), start=1):
+            slide.screenshot(path=str(PREVIEWS_DIR / f"slide-{idx:02d}-50.png"))
+        page50.close()
 
         page.pdf(
             path=str(DECK_PDF),

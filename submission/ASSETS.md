@@ -13,12 +13,14 @@ Every third-party and generated asset used in `submission/` and `video/` is docu
 - **Licence:** Original work by Team RyuksOne (MIT, same as repo). Zero third-party rights or copyright claims.
 
 ## 3. Screen captures & product visuals
-- **Live phone screenshots (`submission/screenshots/*.png`):** Captured directly by Playwright Chromium from our own live deployment (`https://sutradhar-r4hz5pd4ra-el.a.run.app`) via `submission/build_deck.py`.
-- **Live phone video clips (`video/clips/*.webm`):** Captured directly by Playwright Chromium from our own live deployment (`https://sutradhar-r4hz5pd4ra-el.a.run.app`) via `video/make_video.py capture`.
+- **Live phone screenshots (`submission/screenshots/*.png`):** Captured directly by Playwright Chromium from our live deployment (`https://sutradhar-r4hz5pd4ra-el.a.run.app`) via `submission/build_deck.py`.
+- **Live phone video clips (`video/clips/*.webm`):** Regenerable cache (gitignored per `docs/PRODUCT_REVIEW.md` §3.5), captured directly by Playwright Chromium from `https://sutradhar-r4hz5pd4ra-el.a.run.app` via `video/make_video.py capture`.
 
 ## 4. Narration audio (`video/audio/`)
-- **Hindi sample scene (`hindi`):** Real stored Gemini TTS clip fetched verbatim from `POST https://sutradhar-r4hz5pd4ra-el.a.run.app/api/tts` (`X-Sutradhar-Model: gemini`, `X-Sutradhar-Cache: hit`).
-- **Draft narration lines (`opening`, `news`, `recipe`, `workout`, `breathing`, `looks`, `endcard`):** Local macOS `say` (`Rishi`) draft placeholders generated ONLY because live `/api/tts` returned HTTP 503 tonight (Gemini billing bottleneck). Recorded per file in `video/audio/manifest.json`. Once Gemini billing is active, run `.venv/bin/python video/make_video.py narrate --force && .venv/bin/python video/make_video.py assemble` to replace all draft lines with live Gemini TTS.
+- **All narration & sample lines:** Fetched directly from our live deployment `POST https://sutradhar-r4hz5pd4ra-el.a.run.app/api/tts` (`video/make_video.py narrate`, zero local `say` draft voice):
+  - Sample reading scenes (`news-en`, `article-hi`): real stored `Kore` voice clips (`X-Sutradhar-Model: gemini` / `chirp3-hd`, `X-Sutradhar-Cache: hit`) reading the exact lit words on screen.
+  - Narration lines (`opening`, `recipe`, `workout`, `breathing`, `looks`, `endcard`): live Google Cloud Text-to-Speech **Chirp 3 HD (`Kore`, `en-IN`)** returned by `/api/tts`.
+- Cached locally by SHA-256 hash of `lang|text` (regenerable cache, gitignored per `docs/PRODUCT_REVIEW.md` §3.5).
 
 ## 5. Audience statistics cited on Slide 3 (`submission/deck.html`)
 - **2.2B global vision impairment / 826M unaddressed presbyopia:** World Health Organization (WHO) Blindness and Vision Impairment Fact Sheet.
