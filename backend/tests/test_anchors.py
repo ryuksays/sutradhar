@@ -114,3 +114,13 @@ def test_guide_cues_match_the_overlay_words():
     words = [c for c in GUIDE_CUES if not c.isdigit()]
     missing = [c for c in words if f'"{c}"' not in src]
     assert not missing, missing
+
+
+def test_any_unknown_page_gets_a_real_page_but_the_api_keeps_json(make_client):
+    """FIX_ROUND_3 QA: a mistyped address showed raw JSON ({"detail":"Not Found"}) to people."""
+    client, _ = make_client()
+    r = client.get("/no-such-page")
+    assert r.status_code == 404
+    assert "text/html" in r.headers["content-type"] and "doesn't exist" in r.text and 'href="/read"' in r.text
+    api = client.get("/api/no-such-endpoint")
+    assert api.status_code == 404 and "application/json" in api.headers["content-type"]

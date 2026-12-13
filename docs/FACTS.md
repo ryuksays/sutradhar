@@ -70,7 +70,7 @@ then reads the page's own words aloud while lighting each line, in English, Hind
 ## Engineering (numbers as of 12 Dec 08:30 IST)
 - FastAPI server on Google Cloud Run (Mumbai, asia-south1); one overlay script used by the demo sites, the reader page and the
   Chrome extension (shadow DOM, works under strict page security policies).
-- Every push: 147 server tests + 100 overlay checks + 8 extension checks in real Chrome (phone and desktop: layout at 6 widths, every sample site,
+- Every push (13 Dec): 157 server tests + 156 overlay checks + 8 extension checks in real Chrome (phone and desktop: layout at 6 widths, every sample site,
   reading, page turning, cook-along, workout, breathing, sleep, offline, keyboard, reduced motion, both looks), then deploy,
   then live checks and real-page evals; reports are written back to the repo (branch qa-reports).
 - Design tokens in one file (design/tokens.json); the build fails on any contrast miss.
