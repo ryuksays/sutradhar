@@ -1473,6 +1473,53 @@ def counting_and_bell_flow(browser) -> None:
           f"cheapTones={st_w['clock']['cheapTones']}, breath_bells={cb['bells']}, sounds_toggle={sounds_on0}->{sounds_on1} (saved={saved_off})")
 
 
+def cook_qa_and_timers_flow(browser) -> None:
+    """O-cook/qa-and-timers: ingredients confirm, rule-based Q&A (how much, what's next, repeat, no-guess substitute), multi-pan timers."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Cook along"))
+    wait_state(page, "s.guide && s.guide.kind === 'cook'")
+    # Wait for ingredients confirmation prompt
+    confirmed = wait_state(page, "s.guide && s.guide.status && s.guide.status.includes('Have you got everything')", 15)
+
+    def ask(q: str) -> str:
+        inp = page.locator("sutradhar-overlay .card .cook-qa-input")
+        inp.fill(q)
+        tap(page, page.locator("sutradhar-overlay .card .cook-qa button[type='submit']"))
+        page.wait_for_timeout(200)
+        return page.evaluate(STATE)["guide"]["answer"]
+
+    a_how = ask("how much poha?")
+    a_sub = ask("what can I use instead of curry leaves?")
+    a_next = ask("what's next?")
+    # Advance to step 1 (30s rinse timer), ask "what did you say?", then cook-controlled multi-pan timers
+    tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
+    wait_state(page, "s.guide && s.guide.i === 1 && s.guide.timers && s.guide.timers.length >= 1", 15)
+    a_rep = ask("what did you say?")
+    a_set = ask("set a timer for 4 minutes")
+    t_two = page.evaluate(STATE)["guide"]["timers"]
+    a_pause = ask("pause the timer")
+    t_paused = page.evaluate(STATE)["guide"]["timers"]
+    a_add = ask("add a minute")
+    a_left = ask("how long left?")
+    ok = (
+        confirmed
+        and "2 cups thick poha" in a_how
+        and a_sub == "The recipe doesn't say; I'd rather not guess."
+        and "Rinse the poha" in a_next
+        and "Rinse the poha" in a_rep
+        and len(t_two) >= 2
+        and any(x["total"] == 240 for x in t_two)
+        and any(x["paused"] for x in t_paused)
+        and "left" in a_left.lower()
+    )
+    check("O-cook/qa-and-timers", ok,
+          f"ing_confirm={confirmed}, how={a_how[:32]!r}, sub={a_sub[:32]!r}, timers={len(t_two)}, paused={any(x['paused'] for x in t_paused)}, left={a_left[:42]!r}")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1490,6 +1537,7 @@ def main() -> int:
         run("voice", voice_order_flow, browser)
         run("menu", menu_controls_flow, browser)
         run("guide-sheet", guide_sheet_flow, browser)
+        run("cook-qa-timers", cook_qa_and_timers_flow, browser)
         run("speed", speed_per_mode_flow, browser)
         run("summary-instant", instant_summary_flow, browser)
         run("read", read_page_flow, browser)

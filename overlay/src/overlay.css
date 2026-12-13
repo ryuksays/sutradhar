@@ -347,11 +347,19 @@ svg { display: block; flex: none; }
 
 /* cook-along */
 .step { margin-top: var(--sd-space-2); font-size: var(--sd-font-size-caption); line-height: var(--sd-font-line-body); color: var(--sd-glass-text-primary); }
-.timer { margin-top: var(--sd-space-3); padding: var(--sd-space-3); border-radius: var(--sd-radius-md); border: 1px solid var(--sd-glass-rim); }
+.timer { margin-top: var(--sd-space-2); padding: var(--sd-space-3); border-radius: var(--sd-radius-md); border: 1px solid var(--sd-glass-rim); }
+.timers-wrap { display: flex; flex-direction: column; gap: var(--sd-space-2); margin-top: var(--sd-space-2); }
+.timer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sd-space-2); margin-bottom: var(--sd-space-1); }
+.timer-head .label { margin: 0; }
+.timer-btns { display: inline-flex; align-items: center; gap: var(--sd-space-1); flex: none; }
 .timer .time { font-size: var(--sd-font-size-display); font-weight: var(--sd-font-weight-strong); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .timer .track { height: 4px; border-radius: 2px; background: var(--sd-glass-divider); margin-top: var(--sd-space-2); overflow: hidden; }
 .timer .fill { height: 100%; width: 0; background: var(--sd-glass-accent); transition: width 250ms linear; }
 .timer[data-done="true"] { border-color: var(--sd-glass-accent); }
+.cook-qa-wrap { margin-top: var(--sd-space-2); }
+.cook-qa { margin-top: 0; }
+.cook-qa .field { min-height: 36px; font-size: var(--sd-font-size-supporting); }
+.cook-answer { margin-top: var(--sd-space-2); padding: var(--sd-space-2) var(--sd-space-3); border-radius: var(--sd-radius-sm); background: var(--sd-glass-field); border: 1px solid var(--sd-glass-rim); color: var(--sd-glass-text-primary) !important; font-size: var(--sd-font-size-supporting); }
 .cook-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sd-space-2); margin-top: var(--sd-space-3); }
 .cook-grid .btn { padding-inline: var(--sd-space-2); }
 .cook-grid .btn.wide { grid-column: span 3; }
