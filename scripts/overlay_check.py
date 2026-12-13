@@ -1085,7 +1085,7 @@ def sleep_sounds_flow(browser) -> None:
     g1 = page.evaluate(STATE)["guide"]
     tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='bowl']"))
     g2 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Louder ambience']"))
+    tap(page, page.locator("sutradhar-overlay .card button[data-vol='up']"))
     g3 = page.evaluate(STATE)["guide"]
     tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='off']"))
     g4 = page.evaluate(STATE)["guide"]
@@ -1520,6 +1520,62 @@ def cook_qa_and_timers_flow(browser) -> None:
     ctx.close()
 
 
+def guide_detail_flow(browser) -> None:
+    """O-guide-detail: all guided cards fit at 390px and 1440px, zero overlaps, SVG rings centered on numbers, hi labels native."""
+    for width, height, tag in ((390, 844, "390"), (1440, 900, "1440")):
+        ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=(width < 500), has_touch=(width < 500))
+        ctx.add_init_script(FAKE_MIC % json.dumps("ok"))
+        page = ctx.new_page()
+        issues: list[str] = []
+        for site, mode in (("workout-en", "hold"), ("breathing-en", "breath"), ("sleep-hi", "sleep"), ("recipe-en", "cook")):
+            page.goto(BASE + f"/site/{site}", wait_until="networkidle")
+            tap(page, orb(page))
+            wait_state(page, "s.phase === 'asking'")
+            tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+            wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+            if mode in ("hold", "breath", "cook"):
+                tap(page, card_btn(page, "Next"))
+                if mode == "hold":
+                    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'hold'", 15)
+                elif mode == "breath":
+                    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath'", 15)
+                elif mode == "cook":
+                    page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
+            page.wait_for_timeout(300)
+            shot(page, f"guide-detail-{tag}-{site}")
+            metrics = page.evaluate("""() => {
+                const r = document.querySelector('sutradhar-overlay').shadowRoot;
+                const card = r.querySelector('.card');
+                const bar = r.querySelector('.bar');
+                const cr = card.getBoundingClientRect();
+                const br = bar.getBoundingClientRect();
+                const overlap = !(cr.right <= br.left || br.right <= cr.left || cr.bottom <= br.top || br.bottom <= cr.top);
+                const horiz = card.scrollWidth > card.clientWidth + 2;
+                const off = cr.left < -1 || cr.right > innerWidth + 1 || cr.top < -1 || cr.bottom > innerHeight + 1;
+                let ringErr = 0;
+                const rw = card.querySelector('.ring-wrap');
+                if (rw) {
+                    const sr = rw.querySelector('.ring-svg').getBoundingClientRect();
+                    const nr = rw.querySelector('.ring-center').getBoundingClientRect();
+                    ringErr = Math.max(Math.abs((sr.left + sr.width/2) - (nr.left + nr.width/2)),
+                                       Math.abs((sr.top + sr.height/2) - (nr.top + nr.height/2)));
+                }
+                const btns = [...card.querySelectorAll('button')].filter(b => b.offsetParent !== null).map(b => (b.textContent || '').trim());
+                return { overlap, horiz, off, hasRing: !!rw, ringErr: Math.round(ringErr * 10) / 10, btns };
+            }""")
+            if metrics["overlap"] or metrics["horiz"] or metrics["off"]:
+                issues.append(f"{site}:overlap={metrics['overlap']},horiz={metrics['horiz']},off={metrics['off']}")
+            if mode in ("hold", "cook") and (not metrics["hasRing"] or metrics["ringErr"] > 3):
+                issues.append(f"{site}:ring={metrics['hasRing']},err={metrics['ringErr']}")
+            if mode == "sleep":
+                # On sleep-hi, primary buttons should be Devanagari (not untranslated English words)
+                bad_en = [b for b in metrics["btns"] if b and any(c.isascii() and c.isalpha() for c in b) and "Chrome" not in b and "Safari" not in b]
+                if bad_en:
+                    issues.append(f"sleep-hi-en-btns:{bad_en[:4]}")
+        check(f"O-guide-detail/{tag}", not issues, "all 4 guides clean, rings aligned, native labels" if not issues else "; ".join(issues))
+        ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1538,6 +1594,7 @@ def main() -> int:
         run("menu", menu_controls_flow, browser)
         run("guide-sheet", guide_sheet_flow, browser)
         run("cook-qa-timers", cook_qa_and_timers_flow, browser)
+        run("guide-detail", guide_detail_flow, browser)
         run("speed", speed_per_mode_flow, browser)
         run("summary-instant", instant_summary_flow, browser)
         run("read", read_page_flow, browser)

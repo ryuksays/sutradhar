@@ -285,7 +285,8 @@ svg { display: block; flex: none; }
 .card .lead { color: var(--sd-glass-text-primary); }
 .card .label { font-size: var(--sd-font-size-label); color: var(--sd-glass-text-tertiary); text-transform: uppercase; letter-spacing: 0.06em; margin: 0 0 var(--sd-space-2); }
 .card .note { font-size: var(--sd-font-size-supporting); color: var(--sd-glass-text-tertiary); }
-.card-head { display: flex; align-items: flex-start; gap: var(--sd-space-2); }
+.card-head { display: flex; align-items: center; gap: var(--sd-space-2); }
+.card-head .label { margin: 0; }
 .card-head > :first-child { flex: 1 1 auto; min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--sd-space-1); margin-bottom: var(--sd-space-3); }
 .chip {
@@ -529,6 +530,21 @@ svg { display: block; flex: none; }
 
 /* ---------- guided mode: workout, breathing, meditation, sleep ---------- */
 .g-panel { margin-top: var(--sd-space-3); padding: var(--sd-space-3); border-radius: var(--sd-radius-md); border: 1px solid var(--sd-glass-rim); }
+.g-ring-panel { display: flex; align-items: center; gap: var(--sd-space-3); }
+.g-ring-meta { flex: 1 1 auto; min-width: 0; }
+.ring-wrap { position: relative; width: 92px; height: 92px; flex: none; display: grid; place-items: center; }
+.ring-wrap.ring-sm { width: 68px; height: 68px; }
+.ring-svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--sd-glass-divider); stroke-width: 6; }
+.ring-arc { fill: none; stroke: var(--sd-glass-accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 220ms linear; }
+.ring-center { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; pointer-events: none; }
+.ring-wrap .g-big { font-size: 20px; line-height: 1; }
+.ring-wrap .g-counter { gap: 2px; align-items: baseline; justify-content: center; }
+.ring-wrap .g-count { font-size: 28px; line-height: 1; }
+.ring-wrap .g-of { font-size: var(--sd-font-size-supporting); }
+.ring-wrap.ring-sm .time { font-size: 16px; line-height: 1; }
+.timer-body { display: flex; align-items: center; gap: var(--sd-space-3); margin-top: var(--sd-space-1); }
+.timer-meta { flex: 1 1 auto; min-width: 0; }
 .g-counter { display: flex; align-items: baseline; gap: var(--sd-space-2); }
 .g-count { font-size: 56px; line-height: 1; font-weight: var(--sd-font-weight-strong); font-variant-numeric: tabular-nums; }
 .g-of { font-size: var(--sd-font-size-title); color: var(--sd-glass-text-secondary); }
