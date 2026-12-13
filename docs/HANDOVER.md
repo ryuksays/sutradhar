@@ -134,3 +134,11 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   reading pages alive with the screen off). Return after a suspend pauses and says where to continue. Desktop
   shortcuts: Space play/pause (next step when cooking), arrows next/previous. Checks O-cue-ready, O-cue-timing,
   O-cue-tail, O-cue-bus (60 s hidden, Slow 3G). Reviews from 3 AIs triaged in docs/REVIEWS.md.
+- 13 Dec ~17:30 IST (Claude, FIX_ROUND_3 B, branch fix3/b-pages, stacked on A): root cause of "pages look like plain text":
+  pages.css used role colour names that were never defined (only --sd-* exist), so fills, borders and buttons were blank
+  on /about, /read, /help. Mapped; then a real top bar (Home + Sample sites, Your own link, About, Help us build it; 44 px;
+  current page filled), fields with border, icon, placeholder, count and the primary button under them (disabled until
+  input), desktop column and 3-across samples, 2x2 tabs and 2-across samples on phones, keyboard shortcuts on desktop.
+  /about now answers the reviewers' judge questions honestly: who it's for, what built-in readers don't do, Basic vs
+  Gemini today, where it works, data flow, safety and limits. Android share target to /read. Pill names Basic/Smart.
+  Check O-pages (390, 1280, 1440).

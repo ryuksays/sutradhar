@@ -1603,6 +1603,73 @@ def guide_detail_flow(browser) -> None:
         ctx.close()
 
 
+def own_pages_flow(browser) -> None:
+    """O-pages (FIX_ROUND_3 B): our own pages look and behave like a product at 390, 1280 and 1440 px: a top bar with Home and
+    four tabs (44 px targets, current page marked), real fills and borders (colour tokens resolve), text boxes with a border,
+    icon, placeholder and count, a primary button that stays disabled until there is input, and no sideways scroll."""
+    issues = []
+    for width in (390, 1280, 1440):
+        mobile = width < 600
+        ctx = browser.new_context(viewport={"width": width, "height": 860}, is_mobile=mobile, has_touch=mobile)
+        page = ctx.new_page()
+        for path, current in (("/about", "home"), ("/read", "/read"), ("/help", "/help")):
+            page.goto(BASE + path, wait_until="networkidle")
+            m = page.evaluate("""(current) => {
+                const nav = document.querySelector('.topnav');
+                if (!nav) return { nav: false };
+                const brand = nav.querySelector('.brand');
+                const tabs = [...nav.querySelectorAll('.tab')];
+                const small = [...tabs, brand].filter(a => a.getBoundingClientRect().height < 44).length;
+                const cur = current === 'home' ? brand.getAttribute('aria-current') === 'page'
+                    : tabs.some(t => t.getAttribute('href') === current && t.getAttribute('aria-current') === 'page');
+                const off = tabs.filter(t => { const r = t.getBoundingClientRect(); return r.right > innerWidth + 1 || r.left < -1; }).length;
+                const cs = (el) => getComputedStyle(el);
+                const transparent = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+                const prim = document.querySelector('.btn-plain.primary');
+                const field = document.querySelector('.field input, .field textarea');
+                return {
+                    nav: true, home: /Home/.test(brand.textContent), tabs: tabs.length, small, cur, off,
+                    overflow: document.documentElement.scrollWidth > innerWidth + 1,
+                    primFill: prim ? !transparent(cs(prim).backgroundColor) : null,
+                    fieldBorder: field ? parseFloat(cs(field).borderTopWidth) >= 1 && !transparent(cs(field).borderTopColor) : null,
+                    placeholder: field ? field.placeholder.length > 10 : null,
+                    icon: field ? !!field.parentElement.querySelector('.ic') : null,
+                };
+            }""", current)
+            tag = f"{path}@{width}"
+            if not m.get("nav"):
+                issues.append(f"{tag}: no top bar"); continue
+            if not (m["home"] and m["tabs"] == 4 and m["cur"]): issues.append(f"{tag}: home={m['home']} tabs={m['tabs']} current={m['cur']}")
+            if m["small"] or m["off"]: issues.append(f"{tag}: targets<44={m['small']} off-screen={m['off']}")
+            if m["overflow"]: issues.append(f"{tag}: sideways scroll")
+            if path != "/about" and not (m["primFill"] and m["fieldBorder"] and m["placeholder"] and m["icon"]):
+                issues.append(f"{tag}: fill={m['primFill']} border={m['fieldBorder']} placeholder={m['placeholder']} icon={m['icon']}")
+        # buttons wait for input; Android share target fills /read
+        page.goto(BASE + "/read", wait_until="networkidle")
+        page.evaluate("() => { try { localStorage.removeItem('sutradhar:v1:draft'); } catch (_) {} }")
+        page.goto(BASE + "/read", wait_until="networkidle")
+        before = page.evaluate("() => [document.getElementById('url-go').disabled, document.getElementById('text-go').disabled]")
+        page.fill("#url", "example.com/story")
+        page.fill("#text", "A short line to read.")
+        after = page.evaluate("() => [document.getElementById('url-go').disabled, document.getElementById('text-go').disabled, document.getElementById('url-count').textContent]")
+        if before != [True, True] or after[:2] != [False, False] or not after[2].startswith("17"):
+            issues.append(f"/read@{width}: disabled-until-input before={before} after={after}")
+        page.evaluate("() => { try { localStorage.removeItem('sutradhar:v1:draft'); } catch (_) {} }")
+        page.goto(BASE + "/read?title=Shared&text=" + "Look%20at%20this%20one", wait_until="networkidle")
+        shared = page.evaluate("() => document.getElementById('text').value")
+        if shared != "Look at this one":
+            issues.append(f"/read@{width}: share target text={shared!r}")
+        page.goto(BASE + "/help", wait_until="networkidle")
+        h0 = page.evaluate("() => document.getElementById('s-send').disabled")
+        page.fill("#s-text", "Read PDFs too")
+        h1 = page.evaluate("() => document.getElementById('s-send').disabled")
+        if not (h0 and not h1):
+            issues.append(f"/help@{width}: send disabled before={h0} after={not h1}")
+        page.screenshot(path=str(OUT / f"pages-help-{width}.png"))
+        ctx.close()
+    check("O-pages", not issues, "top bar, tabs, fields and buttons right on /about, /read, /help at 390, 1280, 1440" if not issues else "; ".join(issues[:6]))
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1625,6 +1692,7 @@ def main() -> int:
         run("speed", speed_per_mode_flow, browser)
         run("summary-instant", instant_summary_flow, browser)
         run("read", read_page_flow, browser)
+        run("pages", own_pages_flow, browser)
         run("workout-guide", workout_routines_flow, browser)
         run("breathing-teacher", breathing_teacher_flow, browser)
         run("counting-and-bell", counting_and_bell_flow, browser)

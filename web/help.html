@@ -7,15 +7,20 @@
 <meta name="description" content="Tell us what Sutradhar should do next. Every suggestion is read by the team.">
 <meta name="theme-color" content="#14171C">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/overlay/pages.css">
 </head>
 <body class="plain">
 <header class="plain-top">
-  <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg>Sutradhar</a>
-  <a href="/site/news-en">Sample sites</a>
-  <a href="/read">Your own link</a>
-  <a href="/about">About</a>
-  <a href="/help" aria-current="page">Help us build it</a>
+  <nav class="topnav" aria-label="Sutradhar">
+    <a class="brand" href="/about"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg><span class="brand-name">Sutradhar</span><span class="brand-home">Home</span></a>
+    <ul class="tabs">
+      <li><a class="tab" href="/site/news-en"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span>Sample sites</span></a></li>
+      <li><a class="tab" href="/read"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Your own link</span></a></li>
+      <li><a class="tab" href="/about#how"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>About</span></a></li>
+      <li><a class="tab" href="/help" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Help us build it</span></a></li>
+    </ul>
+  </nav>
 </header>
 <main class="plain-main">
   <h1>Help us build it</h1>
@@ -28,7 +33,7 @@
   </ul>
   <h2>Coming next</h2>
   <ul>
-    <li>An Android app with the orb floating over any app, WhatsApp included.</li>
+    <li>Android: "Share to Sutradhar" from any app (a link or text from WhatsApp, Chrome or news apps), then an Android app; a floating orb over other apps only where Android's rules allow it.</li>
     <li>iPhone (through Safari and the Share menu), desktop apps, and more Indian languages.</li>
     <li>Smart reading and the live storyteller voice with Gemini on every page.</li>
   </ul>
@@ -36,12 +41,12 @@
   <h2 id="form-title">What should Sutradhar do next?</h2>
   <form id="suggest" class="card-plain" aria-labelledby="form-title" novalidate>
     <label for="s-text">Your suggestion</label>
-    <textarea id="s-text" name="text" rows="6" maxlength="1500" required aria-describedby="s-count" placeholder="For example: read PDFs too, or a slower voice for my grandmother."></textarea>
-    <p id="s-count" class="hint">Up to 1,500 characters.</p>
+    <div class="field area"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><textarea id="s-text" name="text" rows="6" maxlength="1500" required aria-describedby="s-count" placeholder="Write what Sutradhar should do next, e.g. read PDFs too, or a slower voice for my grandmother"></textarea></div>
+    <div class="field-foot"><p class="note">The team reads every suggestion.</p><span id="s-count" class="counter">0 / 1,500</span></div>
     <label for="s-name">Your name <small>(optional)</small></label>
-    <input id="s-name" type="text" name="name" maxlength="60" autocomplete="name">
+    <div class="field"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><input id="s-name" type="text" name="name" maxlength="60" autocomplete="name" placeholder="How should we thank you?"></div>
     <p class="hint">We keep your words and the name you give, nothing else. We never show them to anyone outside the team.</p>
-    <button type="submit" id="s-send" class="btn-plain primary">Send suggestion</button>
+    <button type="submit" id="s-send" class="btn-plain primary btn-block" disabled><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 21 4l-7.5 18-2.5-7.5z"/></svg><span>Send suggestion</span></button>
     <p id="s-status" role="status" aria-live="polite"></p>
   </form>
 </main>

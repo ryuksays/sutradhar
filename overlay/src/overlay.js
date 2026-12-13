@@ -3301,6 +3301,8 @@ function renderCaption() {
     sub = S.ended ? w.finished : w.part(S.idx + 1, n);
     if (S.focus) sub += ` · ${S.focus.note || ""}`;
     if (!S.playing && !S.ended) sub += " · Paused";
+    // Always say how this page was understood and who is speaking (reviews A-F2, B-F12): "Basic" = rules, no AI.
+    if (S.plan.result && S.plan.result.mode && S.plan.result.mode !== "saved") sub += ` · ${S.plan.result.mode === "smart" ? w.smart : w.basic}`;
     const vLbl = S.voice === "browser" ? "Browser voice" : (S.voiceLabel || "");
     if (vLbl) sub += ` · ${vLbl}`;
   }
@@ -4021,7 +4023,7 @@ function mountStrip() {
     h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"),
     h("button", { type: "button", "data-look": "clear", "aria-pressed": "false", onclick: () => setLook("clear") }, "Clear"));
   const strip = h("nav", { class: "strip glass strong", "aria-label": "Sutradhar demo" },
-    h("a", { class: "brand", href: "/about", html: BEAD() }, h("span", null, "Sutradhar")),
+    h("a", { class: "brand", href: "/about", "aria-label": "Sutradhar home", html: BEAD() }, h("span", null, "Sutradhar"), h("span", { class: "home" }, "Home")),
     h("span", { class: "where" }, MODE === "reader" ? "Read your own link or text, or pick a sample site." : "A sample site. Tap the orb to hear it."),
     h("div", { class: "sites" }, ...links, h("a", { href: "/read", "aria-current": current === "read" ? "page" : null }, "Your link"), h("a", { href: "/about" }, "About"),
       h("a", { href: "/help" }, "Help us build it")),
