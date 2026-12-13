@@ -47,14 +47,14 @@ Android floating orb over any app (WhatsApp); iPhone Safari extension + Share sh
 ## Links
 - Live: https://sutradhar-r4hz5pd4ra-el.a.run.app (`/about`, `/read`, `/help`)
 - GitHub: https://github.com/ryuksays/sutradhar
-- Demo video (YouTube Unlisted): ⟨TBD: upload submission/sutradhar-demo.mp4⟩
+- Video (YouTube Unlisted): ⟨TBD: upload sutradhar-demo.mp4⟩
 
 ## Demo video script (1:43, live `/api/tts`)
 1. **0:00 Moments:** "Tired eyes at night, flour on your hands, or a crowded train in your own language. I'm Sutradhar. I read the page for you."
-2. **0:13 News (`news-en`):** Tap orb -> asks -> Read it; stored clip reads lit line, skips clutter.
+2. **0:13 News (`news-en`):** Tap orb -> Read it; stored clip reads lit line, skips clutter.
 3. **0:28 Hindi (`article-hi`):** Stored Hindi clip reads lit line ("हिन्दी और मराठी में भी।").
-4. **0:41 Recipe (`recipe-en`):** Compact cook sheet, timer and recipe check cues.
-5. **0:54 Workout (`workout-en`):** Rep pacer, Slower, gap control, saved pace.
-6. **1:09 Breathing (`breathing-en`):** Counted 4-7-8 breathing orb and sleep fade-out.
-7. **1:22 Looks:** Minimal, Liquid and Clear glass, WCAG-checked.
-8. **1:31 End card:** Live link, GitHub, Built with Google Gemini, `<live link>/help`.
+4. **0:41 Recipe (`recipe-en`):** Compact cook sheet, timer, recipe cues.
+5. **0:54 Workout (`workout-en`):** Rep pacer, Slower, gap, saved pace.
+6. **1:09 Breathing (`breathing-en`):** Counted 4-7-8 breathing orb, sleep fade.
+7. **1:22 Looks:** Minimal, Liquid, Clear glass, WCAG-checked.
+8. **1:31 End card:** Live link, GitHub, Built with Google Gemini, `/help`.

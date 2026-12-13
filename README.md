@@ -27,16 +27,15 @@ Team RyuksOne (Mohanish Ingole) · Hack2skill *Build with Google Gemini*.
 
 ## Run locally
 ```bash
-cd backend
-python3 -m venv .venv && . .venv/bin/activate
+cd backend && python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt && pytest
 ```
-Local demo (no key): `python3 scripts/dev_server.py 8765` -> `http://127.0.0.1:8765/site/news-en`.
+Demo (no key): `python3 scripts/dev_server.py 8765` -> `http://127.0.0.1:8765/site/news-en`.
 Extension: `chrome://extensions` -> Developer mode -> Load unpacked -> `extension/`.
 
 ## Tests and docs
-Every push runs **156** backend tests, **132** Chrome overlay checks, **8** extension checks, and **17/17** live smoke checks (plus 3-hour watchdog).
-- Brief: [docs/SUBMISSION.md](docs/SUBMISSION.md) · Facts: [docs/FACTS.md](docs/FACTS.md) · Q&A: [submission/judges-qa.md](submission/judges-qa.md)
+Every push runs **156** backend tests, **132** overlay checks, **8** extension checks, and **17/17** live smoke checks (3h watchdog).
+- [docs/SUBMISSION.md](docs/SUBMISSION.md) · [docs/FACTS.md](docs/FACTS.md) · [submission/judges-qa.md](submission/judges-qa.md)
 
 ## License
 MIT
