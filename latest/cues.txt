@@ -85,8 +85,21 @@ ok   hi '24' model=chirp3-hd cache=miss
 ok   hi '25' model=chirp3-hd cache=miss
 ok   hi '26' model=chirp3-hd cache=miss
 ok   hi '27' model=chirp3-hd cache=miss
-FAIL hi '28': HTTP Error 429: Too Many Requests
-FAIL hi '29': HTTP Error 429: Too Many Requests
-FAIL hi '30': HTTP Error 429: Too Many Requests
+ok   hi '28' model=chirp3-hd cache=miss
+ok   hi '29' model=chirp3-hd cache=miss
+ok   hi '30' model=chirp3-hd cache=miss
+ok   mr '1' model=chirp3-hd cache=miss
+ok   mr '2' model=chirp3-hd cache=miss
+ok   mr '3' model=chirp3-hd cache=miss
+ok   mr '4' model=chirp3-hd cache=miss
+ok   mr '5' model=chirp3-hd cache=miss
+ok   mr '6' model=chirp3-hd cache=miss
+ok   mr '7' model=chirp3-hd cache=miss
+ok   mr '8' model=chirp3-hd cache=miss
+ok   mr '9' model=chirp3-hd cache=miss
+ok   mr '10' model=chirp3-hd cache=miss
+FAIL mr '11': HTTP Error 429: Too Many Requests
+FAIL mr '12': HTTP Error 429: Too Many Requests
+FAIL mr '13': HTTP Error 429: Too Many Requests
 CUES stopped early: 3 failures in a row
-CUES 87 ready, 3 failed
+CUES 100 ready, 3 failed
