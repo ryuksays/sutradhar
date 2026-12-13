@@ -152,8 +152,16 @@ def orb(page):
     return page.locator("sutradhar-overlay .orb-btn")
 
 
+def start_step_timer(page) -> None:
+    """Cook with me: a timed step waits for the cook; tap Start timer (FIX_ROUND_3 D)."""
+    btn = page.locator("sutradhar-overlay .card .start-timer")
+    btn.wait_for(timeout=15000)
+    tap(page, btn)
+
+
 def card_btn(page, text: str):
-    return page.locator("sutradhar-overlay .card button", has_text=text).first
+    # Question chips ("What's next?") are buttons too; they never count as the card's own controls.
+    return page.locator("sutradhar-overlay .card button:not(.ask-chip)", has_text=text).first
 
 
 def new_page(browser, view: str, mic: str = "ok", reduce: bool = False, offline: bool = False):
@@ -393,7 +401,7 @@ def cook_flow(browser, view: str, mic: str) -> None:
     page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
     tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    tap(page, card_btn(page, "Cook along"))
+    tap(page, card_btn(page, "Cook with me"))
     ok = wait_state(page, "s.phase === 'cook'")
     page.wait_for_timeout(900)
     if mic == "blocked":
@@ -406,6 +414,7 @@ def cook_flow(browser, view: str, mic: str) -> None:
     check(f"O-cook/{view}", ok, "cook-along opens with the ingredients")
     tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
     try:
+        start_step_timer(page)
         page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
         page.wait_for_timeout(1500)
         shot(page, f"{view}-13-cook-timer")
@@ -866,9 +875,10 @@ def guide_sheet_flow(browser) -> None:
     page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
     tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    tap(page, card_btn(page, "Cook along"))
+    tap(page, card_btn(page, "Cook with me"))
     wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
     tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
+    start_step_timer(page)
     page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
     box = page.evaluate("""() => {
         const c = document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.card');
@@ -893,7 +903,7 @@ def guide_sheet_flow(browser) -> None:
     page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
     tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    tap(page, card_btn(page, "Cook along"))
+    tap(page, card_btn(page, "Cook with me"))
     wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
     w = page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelector('.card').getBoundingClientRect().width")
     check("O-guide-sheet/desktop", w <= 362, f"desktop guide card width={w:.0f}px (max 360px)")
@@ -1522,7 +1532,7 @@ def cook_qa_and_timers_flow(browser) -> None:
     page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
     tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
-    tap(page, card_btn(page, "Cook along"))
+    tap(page, card_btn(page, "Cook with me"))
     wait_state(page, "s.guide && s.guide.kind === 'cook'")
     # Wait for ingredients confirmation prompt
     confirmed = wait_state(page, "s.guide && s.guide.status && s.guide.status.includes('Have you got everything')", 15)
@@ -1539,6 +1549,8 @@ def cook_qa_and_timers_flow(browser) -> None:
     a_next = ask("what's next?")
     # Advance to step 1 (30s rinse timer), ask "what did you say?", then cook-controlled multi-pan timers
     tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
+    wait_state(page, "s.guide && s.guide.i === 1", 15)
+    start_step_timer(page)
     wait_state(page, "s.guide && s.guide.i === 1 && s.guide.timers && s.guide.timers.length >= 1", 15)
     a_rep = ask("what did you say?")
     a_set = ask("set a timer for 4 minutes")
@@ -1583,6 +1595,7 @@ def guide_detail_flow(browser) -> None:
                 elif mode == "breath":
                     wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath'", 15)
                 elif mode == "cook":
+                    start_step_timer(page)
                     page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
             page.wait_for_timeout(300)
             shot(page, f"guide-detail-{tag}-{site}")
@@ -1742,6 +1755,51 @@ def voice_input_flow(browser) -> None:
     ctx.close()
 
 
+def cook_with_me_flow(browser) -> None:
+    """O-cook/with-me (FIX_ROUND_3 D): ingredients check first, suggestion chips answer from the recipe, a timed step waits
+    until the cook starts it (tap or Space), Space moves to the next step, and the last step ends with a recap."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Cook with me"))
+    ing_first = wait_state(page, "s.guide && s.guide.i === 0 && s.guide.status.includes('Have you got everything')", 20)
+    chips = page.locator("sutradhar-overlay .card .cook-chips .ask-chip")
+    labels = [chips.nth(k).inner_text() for k in range(chips.count())]
+    tap(page, chips.filter(has_text="How much").first)
+    page.wait_for_timeout(200)
+    how = page.evaluate(STATE)["guide"]["answer"]
+    tap(page, chips.filter(has_text="instead of").first)
+    page.wait_for_timeout(200)
+    inst = page.evaluate(STATE)["guide"]["answer"]
+    page.mouse.click(5, 400)                      # focus on the page, not a control
+    page.keyboard.press("Space")                  # Space = next step
+    wait_state(page, "s.guide && s.guide.i === 1", 10)
+    btn = page.locator("sutradhar-overlay .card .start-timer")
+    btn.wait_for(timeout=15000)
+    waited = len(page.evaluate(STATE)["guide"]["timers"]) == 0      # no timer until the cook says so
+    page.mouse.click(5, 400)
+    page.keyboard.press("Space")                  # Space = start the waiting timer
+    started = wait_state(page, "s.guide && s.guide.timers.length === 1", 5)
+    n = page.evaluate("() => window.Sutradhar._state().guide") and page.evaluate("() => document.querySelector('sutradhar-overlay').shadowRoot.querySelectorAll('.card').length")
+    total = 0
+    for _ in range(20):                           # bounded: walk to the last step
+        st = page.evaluate(STATE)["guide"]
+        if "whole recipe" in (st["status"] or ""):
+            break
+        page.mouse.click(5, 400)
+        page.keyboard.press("Space")
+        page.wait_for_timeout(250)
+        total += 1
+    recap = page.evaluate(STATE)["guide"]["status"] or ""
+    check("O-cook/with-me",
+          ing_first and len(labels) >= 4 and how and "rather not guess" not in how and "rather not guess" in inst and waited and started
+          and "whole recipe" in recap,
+          f"ingredients_first={ing_first}, chips={labels}, how={how[:30]!r}, instead={inst[:28]!r}, waited={waited}, started={started}, recap={recap[:50]!r}")
+    shot(page, "desktop-23-cook-with-me")
+    ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1766,6 +1824,7 @@ def main() -> int:
         run("read", read_page_flow, browser)
         run("pages", own_pages_flow, browser)
         run("voice-input", voice_input_flow, browser)
+        run("cook-with-me", cook_with_me_flow, browser)
         run("workout-guide", workout_routines_flow, browser)
         run("breathing-teacher", breathing_teacher_flow, browser)
         run("counting-and-bell", counting_and_bell_flow, browser)

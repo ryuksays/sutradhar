@@ -2,7 +2,7 @@
 
 Rule: claim only what is under "Built and live". Anything else is "In progress" or "Roadmap" and must be labelled so.
 Numbers come only from this file or from report files in the repo (branch `qa-reports`). No invented statistics.
-Updated: 12 Dec 2026, 08:30 IST (Claude). Team: RyuksOne (Mohanish Ingole).
+Updated: 13 Dec 2026, 16:30 IST (Claude; fix round 3). Team: RyuksOne (Mohanish Ingole).
 
 ## Links
 - Live (judges' link): https://sutradhar-r4hz5pd4ra-el.a.run.app (opens a sample news site with the orb on it)
@@ -32,8 +32,11 @@ then reads the page's own words aloud while lighting each line, in English, Hind
    (Chrome): next, wait, repeat, back, summary, and more. The narrator's own voice is ignored by the mic (echo guard).
 6. Guided mode, from the page's own words (the timings are read from the page text; where a page gives none, a default is
    shown as a default and can be changed):
-   - Cook along: one step at a time; when a step says "3 minutes" a timer starts; when it ends: "3 minutes are up. Check: until
-     the onion turns soft", using the recipe's own words. Screen stays awake.
+   - Cook with me: "Have you got everything?" first, then one step at a time, waiting for "next" (voice, tap or Space). When
+     a step says "3 minutes", the cook starts that timer by saying "start" or tapping; when it ends: "3 minutes are up.
+     Check: until the onion turns soft", using the recipe's own words. Question chips ("How much salt?", "What's next?",
+     "Set a timer for 5 minutes", "What can I use instead of ...?") answer only from the recipe; if it doesn't say: "The
+     recipe doesn't say; I'd rather not guess." A recap at the end. Screen stays awake; keeps going with the screen off.
    - Workout: a rep pacer from the page's tempo (e.g. down 2 s, hold 1 s, up 1 s), sets and rest, "last one" with the page's
      form cue. Slower/faster by voice or buttons, and an adjustable gap between reps; your pace is remembered for that exercise.
    - Breathing: in, hold, out from the page (e.g. 4-7-8); the orb and a circle breathe with you; rounds counted.

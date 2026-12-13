@@ -116,8 +116,8 @@ const session = {
 // ===================================================================== words (UI follows the page's language where it speaks to the reader)
 const WORDS = {
   en: {
-    read: "Read it", summary: "Summary", onepart: "One part", cook: "Cook along", notnow: "Not now",
-    guide: { cook: "Cook along", workout: "Work out with me", breathing: "Breathe with me", meditation: "Guide me", sleep: "Wind down with me", steps: "Step by step" },
+    read: "Read it", summary: "Summary", onepart: "One part", cook: "Cook with me", notnow: "Not now",
+    guide: { cook: "Cook with me", workout: "Work out with me", breathing: "Breathe with me", meditation: "Guide me", sleep: "Wind down with me", steps: "Step by step" },
     min: (n) => `About ${n} min`, skip: (n) => `Skipping ${n} bits like menus, ads and comments.`,
     part: (i, n) => `Part ${i} of ${n}`, step: (i, n) => `Step ${i} of ${n}`, ingredients: "Ingredients",
     finished: "Finished", end: "That's the end of this page.", turning: "Turning to the next page…",
@@ -1342,7 +1342,7 @@ function readEverything() {
 // Internally the state keeps its first name, S.cook, and the phase "cook".
 const K_TEXT = {
   en: { need: "Here's what you'll need:", up: (t, c) => `${t} ${t.startsWith("1 ") ? "is" : "are"} up.${c ? ` Check: ${c}.` : ""}`,
-        started: (t) => `I've started a ${t} timer.`, last: "That was the last step.", left: (t) => `${t} left.`, none: "No timer is running.",
+        started: (t) => `I've started a ${t} timer.`, last: "That was the last step.", startAsk: (t) => `This step takes ${t}. Say “start”, or tap Start timer, when it’s on the heat.`, startBtn: (t) => `Start ${t} timer`, recap: (n, k) => `That’s the whole recipe: ${n} steps${k ? `, ${k} timer${k > 1 ? "s" : ""}` : ""}. Enjoy your meal.`, left: (t) => `${t} left.`, none: "No timer is running.",
         added: "Added one more minute.", min: (n) => `${n} minute${n === 1 ? "" : "s"}`, sec: (n) => `${n} second${n === 1 ? "" : "s"}`,
         ready: "Done? Say next when ready.", confirmIng: "Have you got everything? Say yes or tell me what's missing.", noGuess: "The recipe doesn't say; I'd rather not guess.", timerPaused: "Timer paused.", timerResumed: "Timer resumed.", waiting: "Waiting. Say “next” or “repeat” when you're ready.", more: "Say “one more minute” to add time, or “next” to go on.",
         getReady: "Get ready.", readyGo: "Ready… and go.", timeUpWord: "Time.", halfway: "Halfway.", down: "Down", upW: "Up", hold: "Hold", rest: (n) => `Rest ${n} seconds.`, set: (i, n) => `Set ${i} of ${n}.`,
@@ -1365,7 +1365,7 @@ const K_TEXT = {
           cmds: { workout: "next · wait · go · slower · faster · repeat · back · time left", calm: "wait · go · slower · faster · next · back",
                   other: "next · repeat · how much … · what's next · set a timer for … · pause the timer" } } },
   hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का समय लगाया है।`,
-        last: "यह आख़िरी चरण था।", left: (t) => `${t} बाकी हैं।`, none: "कोई समयमापी नहीं चल रही।", added: "एक मिनट और जोड़ दिया।",
+        last: "यह आख़िरी चरण था।", startAsk: (t) => `इस चरण में ${t} लगते हैं। चूल्हे पर रखते ही “शुरू” कहिए या टाइमर शुरू करें दबाइए।`, startBtn: (t) => `${t} का टाइमर शुरू करें`, recap: (n, k) => `पूरी विधि हो गई: ${n} चरण${k ? `, ${k} टाइमर` : ""}। खाने का आनंद लीजिए।`, left: (t) => `${t} बाकी हैं।`, none: "कोई समयमापी नहीं चल रही।", added: "एक मिनट और जोड़ दिया।",
         min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "हो गया? तैयार हों तो “आगे” कहिए।", confirmIng: "क्या आपके पास सब कुछ है? हाँ कहिए या बताइए क्या कम है।", noGuess: "व्यंजन विधि में यह नहीं लिखा है; मैं अंदाज़ा नहीं लगाना चाहूँगा।", timerPaused: "समय रुका है।", timerResumed: "समय फिर चालू।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।",
         getReady: "तैयार हो जाइए।", readyGo: "तैयार… और शुरू।", timeUpWord: "समय पूरा।", halfway: "आधा हो गया।", down: "नीचे", upW: "ऊपर", hold: "रुकिए", rest: (n) => `${n} सेकंड आराम।`, set: (i, n) => `सेट ${i}, कुल ${n}।`,
         lastOne: "आख़िरी बार।", wellDone: (s) => `बहुत बढ़िया। ${s > 1 ? `सारे ${s} सेट पूरे हुए।` : "सेट पूरा हुआ।"}`, in: "साँस अंदर", out: "साँस बाहर",
@@ -1387,7 +1387,7 @@ const K_TEXT = {
           cmds: { workout: "आगे · रुकिए · चलो · धीरे · तेज़ · फिर से · पीछे · कितना समय", calm: "रुकिए · चलो · धीरे · तेज़ · आगे · पीछे",
                   other: "आगे · रुकिए · फिर से · पीछे · कितना समय · एक मिनट और" } } },
   mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}ची वेळमोजणी सुरू केली आहे.`,
-        last: "ही शेवटची पायरी होती.", left: (t) => `${t} उरली आहेत.`, none: "कोणतीही वेळमोजणी चालू नाही.", added: "आणखी एक मिनिट वाढवला.",
+        last: "ही शेवटची पायरी होती.", startAsk: (t) => `या पायरीला ${t} लागतात. गॅसवर ठेवल्यावर “सुरू” म्हणा किंवा टायमर सुरू करा दाबा.`, startBtn: (t) => `${t} टायमर सुरू करा`, recap: (n, k) => `संपूर्ण पाककृती झाली: ${n} पायऱ्या${k ? `, ${k} टायमर` : ""}. जेवणाचा आनंद घ्या.`, left: (t) => `${t} उरली आहेत.`, none: "कोणतीही वेळमोजणी चालू नाही.", added: "आणखी एक मिनिट वाढवला.",
         min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "झाले का? तयार झाल्यावर “पुढे” म्हणा.", confirmIng: "तुमच्याकडे सर्व साहित्य आहे का? हो म्हणा किंवा काय कमी आहे ते सांगा.", noGuess: "पाककृतीत हे दिलेले नाही; मी अंदाज लावणार नाही.", timerPaused: "वेळमोजणी थांबवली.", timerResumed: "वेळमोजणी पुन्हा सुरू.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा.",
         getReady: "तयार व्हा.", readyGo: "तयार… आणि सुरू.", timeUpWord: "वेळ पूर्ण.", halfway: "अर्धे झाले.", down: "खाली", upW: "वर", hold: "थांबा", rest: (n) => `${n} सेकंद विश्रांती.`, set: (i, n) => `सेट ${i}, एकूण ${n}.`,
         lastOne: "शेवटचा.", wellDone: (s) => `छान. ${s > 1 ? `सगळे ${s} सेट पूर्ण झाले.` : "सेट पूर्ण झाला."}`, in: "श्वास आत", out: "श्वास बाहेर",
@@ -1414,7 +1414,7 @@ function spoken(secs) {
   const m = Math.floor(secs / 60), s = secs % 60, t = kt();
   return [m ? t.min(m) : "", s ? t.sec(s) : ""].filter(Boolean).join(" ") || t.sec(0);
 }
-const KIND_LABEL = { cook: "Cook along", workout: "Workout", breathing: "Breathing", meditation: "Meditation", sleep: "Sleep wind-down", steps: "Step by step" };
+const KIND_LABEL = { cook: "Cook with me", workout: "Workout", breathing: "Breathing", meditation: "Meditation", sleep: "Sleep wind-down", steps: "Step by step" };
 const CALM = new Set(["breathing", "meditation", "sleep"]);
 const KEY_PACE = "sutradhar:v1:pace";
 const DEFAULT_QUIET = { meditation: 20, sleep: 25, breathing: 12 };
@@ -2157,7 +2157,7 @@ function prefetchCues(list) { if (!S.plan) return; for (const t of list) ensureC
 /** Every cue a guided session can say, from its steps (bounded). */
 function sessionCueList(c) {
   const t = kt(), words = new Set();
-  if (c.kind === "sleep") return [];
+  if (c.kind === "sleep" || c.kind === "cook") return [];   // cook timers speak lines, not counted cues
   for (const it of c.items) {
     const p = it.plan || {};
     if (p.breath) {
@@ -2387,8 +2387,16 @@ async function cookSpeak() {
   else if (p.pause) done = await runQuiet(c, gen, p.pause, false);
   else if (it.seconds > 0 && !CALM.has(c.kind)) {
     if (!c.timers.some((tm) => tm.step === c.i && !tm.done)) {
-      startCookTimer(it.seconds, it.check, c.i, cookStepName(c, c.i));
-      await say(c, t.started(spoken(it.seconds)));
+      if (c.kind === "cook") {
+        // Cook with me: the cook starts the step's timer (voice "start", tap, or Space) when the pan is really on.
+        c.pendingTimer = c.i;
+        render();
+        await say(c, t.startAsk(spoken(it.seconds)));
+        if (S.cook !== c || S.gen !== gen) return;
+      } else {
+        startCookTimer(it.seconds, it.check, c.i, cookStepName(c, c.i));
+        await say(c, t.started(spoken(it.seconds)));
+      }
     }
   } else if (CALM.has(c.kind) && !it.ing) done = await runQuiet(c, gen, c.pace.quiet, true);
   if (S.cook !== c || S.gen !== gen || !done) return;
@@ -2917,6 +2925,40 @@ function answerCookQuestion(raw) {
   return reply(t.noGuess);
 }
 
+/** Suggestion chips: what you can ask while cooking. Answers come only from the recipe (answerCookQuestion). */
+function cookIngredientWord(c, avoid) {
+  const ings = (S.plan && S.plan.cook && S.plan.cook.ingredients) || [];
+  const words = ings.map((x) => norm(String(x)).toLowerCase()
+    .replace(/\([^)]*\)/g, " ").replace(/^[\d\s½¼¾/.,-]+/, "")
+    .replace(/^(?:cups?|tbsp|tsp|tablespoons?|teaspoons?|grams?|g|kg|ml|l|litres?|liters?|pinch|handful|cloves?|medium|large|small|a|an|of)\b\s*/g, "")
+    .replace(/^(?:cups?|tbsp|tsp|tablespoons?|teaspoons?|grams?|g|kg|ml|of)\b\s*/g, "")
+    .split(/[,;(]/)[0].split(/\s+(?:and|or|to taste|for|as needed)\b/)[0].trim()).filter((w) => w && w.length <= 24 && w !== avoid);
+  return words.find((w) => /\bsalt\b/.test(w)) || words[0] || "";
+}
+const CHIP_WORDS = {
+  en: { much: (x) => `How much ${x}?`, next: "What’s next?", timer: "Set a timer for 5 minutes", repeat: "Repeat that", instead: (x) => `What can I use instead of ${x}?`, label: "You can ask" },
+  hi: { much: (x) => `${x} कितना?`, next: "आगे क्या है?", timer: "5 मिनट का टाइमर", repeat: "फिर से बोलो", instead: (x) => `${x} की जगह क्या?`, label: "आप पूछ सकते हैं" },
+  mr: { much: (x) => `${x} किती?`, next: "पुढे काय?", timer: "5 मिनिटांचा टायमर", repeat: "पुन्हा सांगा", instead: (x) => `${x} ऐवजी काय?`, label: "तुम्ही विचारू शकता" },
+};
+function cookChips(c, lang) {
+  if (!c || c.kind !== "cook") return null;
+  const L = (S.plan && S.plan.lang) || "en";
+  const w = CHIP_WORDS[L] || CHIP_WORDS.en;
+  const a = cookIngredientWord(c, "");
+  const b = cookIngredientWord(c, a) || a;
+  // the question text sent to the rule engine stays English (its patterns are English); the label is the page's language
+  const items = [
+    a ? [w.much(a), `How much ${a}?`] : null,
+    [w.next, "What's next?"],
+    [w.timer, "Set a timer for 5 minutes"],
+    [w.repeat, null],
+    b ? [w.instead(b), `What can I use instead of ${b}?`] : null,
+  ].filter(Boolean);
+  return h("div", { class: "chips cook-chips", role: "group", "aria-label": w.label },
+    ...items.map(([label, q]) => h("button", { class: "chip ask-chip", type: "button", lang,
+      onclick: () => { if (q) answerCookQuestion(q); else { cookCommand("repeat"); render(); } } }, label)));
+}
+
 function cookCommand(cmd) {
   const c = S.cook;
   if (!c) return;
@@ -2926,10 +2968,20 @@ function cookCommand(cmd) {
     stop();
     if (c.run && c.run.type === "reps" && c.run.phase === "rest") { c.skip = true; return; }   // skip the rest, keep the set
     c.skip = true;
-    if (c.i + 1 < c.items.length) { c.i += 1; S.gen++; cookSpeak(); } else { c.status = t.last; speakLine(t.last, S.plan.lang, "say"); }
-  } else if (cmd === "back") { stop(); c.skip = true; if (c.i > 0) c.i -= 1; S.gen++; cookSpeak(); }
+    c.pendingTimer = null;
+    if (c.i + 1 < c.items.length) { c.i += 1; S.gen++; cookSpeak(); }
+    else if (c.kind === "cook") { const n = c.items.length - (c.items[0].ing ? 1 : 0); c.status = t.recap(n, c.timers.length); c.done = true; render(); speakLine(c.status, S.plan.lang, "say"); }
+    else { c.status = t.last; speakLine(t.last, S.plan.lang, "say"); }
+  } else if (cmd === "back") { stop(); c.skip = true; c.pendingTimer = null; if (c.i > 0) c.i -= 1; S.gen++; cookSpeak(); }
   else if (cmd === "repeat") { stop(); c.skip = true; S.gen++; cookSpeak(); }
   else if (cmd === "wait") { stopSound(); AudioClock.stopActiveCues(); AudioClock.ensureBed(false); Ambience.stop(); c.paused = true; c.speaking = false; c.status = t.waiting; updateMedia(); }
+  else if (cmd === "go" && !c.paused && c.kind === "cook" && c.pendingTimer === c.i && c.items[c.i]) {
+    const it = c.items[c.i];
+    c.pendingTimer = null;
+    startCookTimer(it.seconds, it.check, c.i, cookStepName(c, c.i));
+    speakLine(t.started(spoken(it.seconds)), S.plan.lang, "say");
+    render();
+  }
   else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; AudioClock.ctx(); if (S.keepLocked) AudioClock.ensureBed(true); if (c.sound && c.sound !== "off") Ambience.start(c.sound, c.soundVol, c.kind); updateMedia(); if (!c.run) cookSpeak(); } }
   else if (cmd === "slower") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", c.run && c.run.type === "quiet" ? 1 : 1); cue(t.slower); }
   else if (cmd === "faster") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", -1); cue(t.faster); }
@@ -3509,7 +3561,7 @@ function panelKey() {
     const c = S.cook;
     if (!c) return "cook";
     const r = c.run || {};
-    return `cook|${c.kind}|${c.i}|${c.speaking}|${c.paused}|${c.status}|${(c.timers || []).map((x) => `${x.id}:${x.done ? 1 : 0}:${x.paused ? 1 : 0}:${x.total}`).join(",")}|${(c.answer || "").slice(0, 60)}|${S.listening}|${S.heard}`
+    return `cook|${c.kind}|${c.i}|${c.speaking}|${c.paused}|${c.status}|${(c.timers || []).map((x) => `${x.id}:${x.done ? 1 : 0}:${x.paused ? 1 : 0}:${x.total}`).join(",")}|${(c.answer || "").slice(0, 60)}|${S.listening}|${S.heard}|${c.pendingTimer}|${c.done ? 1 : 0}|${S.micState}`
       + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}|${c.saved ? 1 : 0}|${c.sound || "off"}|${c.soundVol || 0}|${S.seenLockGuide ? 1 : 0}`;
   }
   return p;
@@ -3812,12 +3864,16 @@ const PANELS = {
       c.kind === "workout" && !it.ing && (!r.type || (r.type !== "reps" && r.type !== "hold")) && !(it.plan && (it.plan.reps || it.plan.sets))
         ? h("p", { class: "note" }, u.suggestedWorkout) : null,
       widget,
+      c.kind === "cook" && c.pendingTimer === c.i && it.seconds > 0
+        ? h("button", { class: "btn primary start-timer", type: "button", html: ICON.play || "", onclick: () => { cookCommand("go"); render(); } }, kt().startBtn(fmtTime(it.seconds)))
+        : null,
       c.kind === "cook" ? (() => {
         const qaField = h("input", { class: "field cook-qa-input", type: "text", maxlength: "160", "aria-label": u.askPlaceholder, placeholder: u.askPlaceholder, lang });
         return h("div", { class: "cook-qa-wrap" },
           h("form", { class: "row cook-qa", onsubmit: (e) => { e.preventDefault(); const v = qaField.value.trim(); if (v) { qaField.value = ""; answerCookQuestion(v); } } },
             qaField,
             h("button", { class: "btn small-btn", type: "submit" }, u.askBtn)),
+          cookChips(c, lang),
           c.answer ? h("p", { class: "cook-answer", role: "status", "aria-live": "polite", lang }, c.answer) : null);
       })() : null,
       sleepSoundPanel(),
@@ -4000,7 +4056,9 @@ function bind() {
       if (e.key === " " && S.phase === "reading") { e.preventDefault(); unlockAudio(); (S.playing ? pause() : play()); return; }
       if (e.key === " " && S.phase === "cook" && S.cook) {
         e.preventDefault();
-        if (S.cook.paused) cookCommand("go"); else if (S.cook.kind === "cook") cookCommand("next"); else cookCommand("wait");
+        if (S.cook.paused) cookCommand("go");
+        else if (S.cook.kind === "cook") cookCommand(S.cook.pendingTimer === S.cook.i ? "go" : "next");
+        else cookCommand("wait");
         render(); return;
       }
       if (S.phase === "reading" && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.composedPath().includes(hostEl)) {
