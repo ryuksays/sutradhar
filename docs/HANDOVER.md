@@ -160,3 +160,8 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   Q&A (WhatsApp route via Share), FACTS.md counts and Cook with me, video kicker and capture scripts updated.
   Open for Mohanish: merge #5-#9 in order; then on the Mac: capture + assemble the video, rebuild the deck, upload, submit
   (steps in submission/CHECKLIST.md). Parked for his yes: a free-tier Gemini key test (docs/REVIEWS.md P1).
+- 13 Dec ~18:30 IST (Claude, branch fix3/f-alive): after his phone test (everything fixed except screen-lock play being
+  hit-and-miss in normal Chrome and the Claude app browser): keep-alive switched to a looping audio file element; Liquid
+  is the default look and no longer flips tone mid-page; the orb bounces on a first visit with a 3-card tour, then
+  wiggles quietly. Full suite 156/156 locally. Note for him: the in-app browser of the Claude app may not allow
+  background audio at all (a browser limit); Chrome is the route for screen-off listening.
