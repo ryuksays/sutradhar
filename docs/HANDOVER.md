@@ -125,3 +125,12 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   repeated warm-ups before that fix (resets at midnight IST); stored clips still play. Watchdog: live-watch runs the live
   smoke every 3 hours and emails on failure. Open: raise DAILY_TTS_CAP for today only with his yes (auto mode blocked it);
   finish the cue warm-up after the reset (or after the raise).
+- 13 Dec ~16:30 IST (Claude, FIX_ROUND_3 A, branch fix3/a-audio): root cause of his breathing recording found: the pages'
+  connect-src refuses fetch(blob:), so cue clips never decoded on the live site and every count was fetched and played
+  late through the fallback path, which also stopped queued cues. Now: cues decode from the downloaded bytes, are trimmed
+  of silence, all load before the first word ("Getting the voice ready... n of m", bounded 20 s; a failed cue alone uses
+  the device voice), are scheduled only on the audio clock (10 ms in, 40 ms out, 0.15 s gap, never cut), short cues no
+  longer duck the ambience, and the guide's sound plays through a real audio element with a -60 dB bed (what keeps
+  reading pages alive with the screen off). Return after a suspend pauses and says where to continue. Desktop
+  shortcuts: Space play/pause (next step when cooking), arrows next/previous. Checks O-cue-ready, O-cue-timing,
+  O-cue-tail, O-cue-bus (60 s hidden, Slow 3G). Reviews from 3 AIs triaged in docs/REVIEWS.md.

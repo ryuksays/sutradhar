@@ -40,8 +40,8 @@ then reads the page's own words aloud while lighting each line, in English, Hind
    - Held stretches with "switch sides"; meditation pauses.
    - Sleep wind-down: slower, softer voice that gets quieter, a 15-minute sleep timer that fades out, a dimmed screen, and the
      screen is allowed to sleep.
-7. Two looks: Minimal glass and Liquid glass (clear glass with a refracting edge in Chrome; its tint follows the page, light or
-   dark). Every colour pair passes WCAG contrast checks at build time; reduced motion and high-contrast modes are respected.
+7. Three looks: Minimal glass, Liquid glass (clear glass with a refracting edge in Chrome; its tint follows the page, light or
+   dark) and Clear (see-through, text contrast kept at WCAG AA 4.5:1). Every colour pair passes WCAG contrast checks at build time; reduced motion and high-contrast modes are respected.
 8. Never silent. If Gemini is busy, basic mode (fixed rules, no AI) still finds the content. Voice falls back from the Gemini
    voice to a Google Chirp 3 HD voice to the browser's own voice; each change is said on screen in plain words.
 9. Privacy and safety. Nothing leaves the page until you tap. Text you paste is never cached. Pages are fetched safely (private

@@ -77,7 +77,7 @@ async function fetchApi(path, body, timeoutMs, wantAudio) {
   }
   if (!wantAudio) return res.json();
   const blob = await res.blob();
-  return { url: URL.createObjectURL(blob), model: res.headers.get("X-Sutradhar-Model") || "", cache: res.headers.get("X-Sutradhar-Cache") || "" };
+  return { url: URL.createObjectURL(blob), blob, model: res.headers.get("X-Sutradhar-Model") || "", cache: res.headers.get("X-Sutradhar-Cache") || "" };
 }
 
 // Private pages (extension): nothing is ever sent, whatever path asks. Checked at every call.
@@ -98,7 +98,8 @@ async function apiAudio(text, lang) {
       const r = await HOST.api("/api/tts", { text, lang }, { timeoutMs: TTS_TIMEOUT_MS, audio: true });
       if (!r || !r.ok) throw new ApiError((r && r.code) || "NETWORK", (r && r.message) || "Couldn't reach Sutradhar.", r ? r.retryable : true);
       const bytes = Uint8Array.from(atob(r.b64), (c) => c.charCodeAt(0));
-      return { url: URL.createObjectURL(new Blob([bytes], { type: r.type || "audio/mpeg" })), model: r.model || "", cache: r.cache || "" };
+      const blob = new Blob([bytes], { type: r.type || "audio/mpeg" });
+      return { url: URL.createObjectURL(blob), blob, model: r.model || "", cache: r.cache || "" };
     } catch (e) {
       const again = attempt === 0 && (e.code === "NETWORK" || e.code === "TIMEOUT" || String(e.code).startsWith("HTTP_5"));
       if (!again) throw e;
@@ -1484,6 +1485,11 @@ const AudioClock = (() => {
   let bedGain = null;
   let activeNodes = new Set();
   let activeTimelines = new Set();
+  // Output bus: every guide sound (cues, bell, ambience, keep-alive bed) goes through one gain node. While a guided session
+  // runs with "keep going when locked", the bus plays through a real <audio> element (MediaStream), so the phone treats the
+  // guide like music: it keeps playing with the screen off, the same way reading pages already do (FIX_ROUND_3 A3).
+  let busCtx = null, busNode = null, busDest = null, busEl = null, busOnElement = false;
+  let lateCount = 0, missedCount = 0, overlapCount = 0, cutCount = 0, maxLateMs = 0, deviceCueCount = 0;
   const clockLog = [];
   let scheduledCount = 0;
   let firedCount = 0;
@@ -1501,6 +1507,52 @@ const AudioClock = (() => {
       if (sharedCtx.state === "suspended") sharedCtx.resume().catch(() => {});
       return sharedCtx;
     } catch (_) { return null; }
+  }
+
+  function out(c) {
+    if (!c) return null;
+    if (busNode && busCtx === c) return busNode;
+    try {
+      busCtx = c;
+      busNode = c.createGain();
+      busNode.gain.value = 1;
+      busNode.connect(c.destination);
+      busOnElement = false;
+      busDest = null;
+      return busNode;
+    } catch (_) { busNode = null; busCtx = null; return c.destination; }
+  }
+
+  /** Route the bus through a playing <audio> element (on) or straight to the speakers (off). Never both: no double sound. */
+  function routeToElement(on) {
+    const c = ctx();
+    if (!c) return false;
+    const bus = out(c);
+    if (!bus || bus === c.destination) return false;
+    if (on === busOnElement) return busOnElement;
+    try {
+      if (on) {
+        if (typeof c.createMediaStreamDestination !== "function") return false;
+        if (!busDest) busDest = c.createMediaStreamDestination();
+        if (!busEl) { busEl = new Audio(); busEl.dataset.kind = "bus"; busEl.setAttribute("aria-hidden", "true"); }
+        busEl.srcObject = busDest.stream;
+        bus.disconnect();
+        bus.connect(busDest);
+        busOnElement = true;
+        const pr = busEl.play();
+        if (pr && pr.catch) pr.catch(() => { routeToElement(false); });   // play refused: straight to the speakers
+        return true;
+      }
+      bus.disconnect();
+      bus.connect(c.destination);
+      busOnElement = false;
+      if (busEl) { try { busEl.pause(); } catch (_) { /* paused */ } busEl.srcObject = null; }
+      return false;
+    } catch (_) {
+      try { bus.disconnect(); bus.connect(c.destination); } catch (_e) { /* no device */ }
+      busOnElement = false;
+      return false;
+    }
   }
 
   function nowSec() {
@@ -1523,7 +1575,7 @@ const AudioClock = (() => {
       src.loop = true;
       const g = c.createGain();
       g.gain.value = 0.00001;
-      src.connect(g).connect(c.destination);
+      src.connect(g).connect(out(c));
       const t0 = c.currentTime;
       src.start(t0);
       src.stop(t0 + Math.max(0.05, durSec));
@@ -1532,6 +1584,7 @@ const AudioClock = (() => {
   }
 
   function ensureBed(on) {
+    routeToElement(!!on);
     if (!on) {
       if (bedNode) { try { bedNode.stop(); bedNode.disconnect(); } catch (_) { /* stopped */ } bedNode = null; }
       if (bedGain) { try { bedGain.disconnect(); } catch (_) { /* disconnected */ } bedGain = null; }
@@ -1545,8 +1598,8 @@ const AudioClock = (() => {
       src.buffer = getSilentBuf(c);
       src.loop = true;
       const g = c.createGain();
-      g.gain.value = 0.00015;  // near-silent keep-alive bed (~-76 dBFS) so mobile OS keeps audio session alive
-      src.connect(g).connect(c.destination);
+      g.gain.value = 0.001;  // keep-alive bed at -60 dBFS (inaudible over any room) so the phone keeps the audio session alive
+      src.connect(g).connect(out(c));
       src.start();
       bedNode = src;
       bedGain = g;
@@ -1596,7 +1649,7 @@ const AudioClock = (() => {
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.linearRampToValueAtTime(Math.max(0.0002, v * gain), t0 + 0.04);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.54);
-      o.connect(g).connect(c.destination);
+      o.connect(g).connect(out(c));
       o.start(t0);
       o.stop(t0 + 1.58);
       if (!lead) lead = o; else extras.push(o);
@@ -1621,18 +1674,22 @@ const AudioClock = (() => {
     const entry = cues.get(key);
     if (!entry || !entry.buffer) return false;
     const t0 = Math.max(c.currentTime + 0.005, when);
+    const lateMs = Math.max(0, Math.round((t0 - when) * 1000));
+    if (lateMs > 5) { lateCount++; if (lateMs > maxLateMs) maxLateMs = lateMs; }
     const src = c.createBufferSource();
     src.buffer = entry.buffer;
     const g = c.createGain();
     const peak = Math.min(0.88, Math.max(0.05, vol != null ? vol : 0.85));
-    const dur = Math.max(0.05, entry.buffer.duration);
+    const dur = Math.max(0.06, entry.buffer.duration);
+    // 10 ms fade-in, 40 ms fade-out on the clip's own tail (the clip is trimmed of silence, never cut short)
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(peak, t0 + Math.min(0.02, dur * 0.25));
-    g.gain.setValueAtTime(peak, t0 + Math.max(0.02, dur - 0.015));
+    g.gain.linearRampToValueAtTime(peak, t0 + 0.01);
+    g.gain.setValueAtTime(peak, t0 + Math.max(0.011, dur - 0.04));
     g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
-    src.connect(g).connect(c.destination);
+    src.connect(g).connect(out(c));
     src.start(t0);
-    if (typeof Ambience !== "undefined") Ambience.duckWindow(t0, dur);
+    // Counts and short words stay over a constant ambience; only longer spoken lines duck it (FIX_ROUND_3 A4)
+    if (typeof Ambience !== "undefined" && dur >= 1.2) Ambience.duckWindow(t0, dur);
     scheduledCount++;
     noteSaid(text);
     const item = trackNode(src, [g]);
@@ -1645,16 +1702,21 @@ const AudioClock = (() => {
 
   /** Guarantee no two vocal cue events are ever squeezed closer than MIN_CUE_SPACING_SEC (0.8 s). */
   function spaceCues(events) {
-    const out = [];
+    const kept = [];
     let lastCueOff = -999;
+    let lastCueEnd = -999;
     for (const ev of [...events].sort((a, b) => a.offset - b.offset)) {
       if (ev.kind === "cue") {
         if (ev.offset - lastCueOff < MIN_CUE_SPACING_SEC - 0.001) continue;
+        if (ev.offset < lastCueEnd + 0.15 - 0.001) { overlapCount++; continue; }   // never cut or overlap a cue: drop this one
         lastCueOff = ev.offset;
+        const lang = ev.lang || (S.plan && S.plan.lang) || "en";
+        const entry = typeof cues !== "undefined" ? cues.get(`${lang}|${ev.text}`) : null;
+        lastCueEnd = ev.offset + (entry && entry.buffer ? entry.buffer.duration : 0.6);
       }
-      out.push(ev);
+      kept.push(ev);
     }
-    return out;
+    return kept;
   }
 
   /** Run a timed sequence of cues/bells/callbacks on AudioContext.currentTime with a 10 s look-ahead window. */
@@ -1727,11 +1789,14 @@ const AudioClock = (() => {
               ev._sched = true;
               ev._item = item;
             } else if (elapsed >= ev.offset - 0.04) {
-              // Buffer wasn't decoded yet; trigger live cue right at fire time and record drift
+              // No decoded clip at its moment. A clip that failed to load is said once by the device voice (that cue only);
+              // one still loading is skipped, never played late, and nothing already scheduled is stopped.
               ev._sched = true;
               ev._fired = true;
-              if (!Speaker.isSpeakingLine()) cue(ev.text, ev.vol);
-              recordFire(ev.label || ev.text, targetCtx, nowSec());
+              const lang = ev.lang || (S.plan && S.plan.lang) || "en";
+              const entry = cues.get(`${lang}|${ev.text}`);
+              if (entry && entry.failed && !Speaker.isSpeakingLine()) { deviceCueCount++; deviceCue(ev.text, ev.vol); }
+              else missedCount++;
             }
           }
         }
@@ -1778,6 +1843,7 @@ const AudioClock = (() => {
     firedCount = 0;
     bellCount = 0;
     maxDriftMs = 0;
+    lateCount = 0; missedCount = 0; overlapCount = 0; cutCount = 0; maxLateMs = 0; deviceCueCount = 0;
   }
 
   function stats() {
@@ -1792,11 +1858,18 @@ const AudioClock = (() => {
       bells: bellCount,
       cheapTones: 0,
       maxDriftMs,
+      late: lateCount,
+      maxLateMs,
+      missed: missedCount,
+      dropped: overlapCount,
+      cut: cutCount,
+      deviceCues: deviceCueCount,
+      onElement: busOnElement,
       recent: clockLog.slice(-20),
     };
   }
 
-  return { ctx, nowSec, silentPulse, ensureBed, scheduleBellAt, scheduleCueAt, stopActiveCues, spaceCues, runTimeline, cancelAll, resetLog, stats };
+  return { ctx, out, routeToElement, noteCut: () => { cutCount++; }, nowSec, silentPulse, ensureBed, scheduleBellAt, scheduleCueAt, stopActiveCues, spaceCues, runTimeline, cancelAll, resetLog, stats };
 })();
 
 // --- sounds: soft bell only (gentle 40 ms attack, 1.5 s decay, >= 12 dB under voice) for start/end only.
@@ -1884,7 +1957,7 @@ const Ambience = (() => {
     duckNode.gain.setValueAtTime(ducked ? DUCK_GAIN : 1, ctx.currentTime);
     master.gain.setValueAtTime(0.0001, ctx.currentTime);
     master.gain.linearRampToValueAtTime(curVol * BASE_GAIN, ctx.currentTime + 0.5);
-    master.connect(duckNode).connect(ctx.destination);
+    master.connect(duckNode).connect(AudioClock.out(ctx));
     if (kind === "rain") {
       const src = ctx.createBufferSource();
       src.buffer = makeNoiseBuffer(ctx, 2.5, false);
@@ -2004,53 +2077,140 @@ function stepSleepSoundVol(dir) {
   render();
 }
 
-// --- short spoken cues (counts, "down", "breathe in"): fetched once, decoded for Web Audio clock, single-voice guarded
+// --- short spoken cues (counts, "down", "breathe in"): fetched and decoded BEFORE the guide starts (FIX_ROUND_3 A1),
+// trimmed of leading/trailing silence so every count lands on its beat, played only on the Web Audio clock.
 const cues = new Map();
+const CUE_PREP_TIMEOUT_MS = 20000;     // bound on the whole "getting the voice ready" wait
+const CUE_MAX = 48;                    // bound on how many cues one session may load
+
+/** Trim silence (threshold -50 dBFS) keeping 15 ms before the first sound and 60 ms after the last. */
+function trimCueBuffer(c, buf) {
+  try {
+    const ch = buf.getChannelData(0), n = ch.length, thr = 0.0032;
+    let a = 0, b = n - 1;
+    while (a < n && Math.abs(ch[a]) < thr) a++;
+    while (b > a && Math.abs(ch[b]) < thr) b--;
+    if (a >= b) return buf;
+    const sr = buf.sampleRate;
+    a = Math.max(0, a - Math.round(0.015 * sr));
+    b = Math.min(n - 1, b + Math.round(0.06 * sr));
+    const len = b - a + 1;
+    if (len >= n - 4) return buf;
+    const out = c.createBuffer(buf.numberOfChannels, len, sr);
+    for (let k = 0; k < buf.numberOfChannels; k++) out.copyToChannel(buf.getChannelData(k).subarray(a, b + 1), k);
+    return out;
+  } catch (_) { return buf; }
+}
 function decodeCueEntry(entry) {
-  if (!entry || !entry.url || entry.buffer || entry.decoding) return;
+  if (!entry || !(entry.blob || entry.url) || entry.buffer) return Promise.resolve(!!(entry && entry.buffer));
+  if (entry.decoding) return entry.decoding;
   const c = AudioClock.ctx();
-  if (!c) return;
-  entry.decoding = true;
-  fetch(entry.url)
-    .then((r) => r.arrayBuffer())
+  if (!c) { entry.failed = true; return Promise.resolve(false); }
+  // Decode from the bytes already downloaded. Never fetch(blob:): page security policies (connect-src) refuse it, which is
+  // why cues used to fall back to late, per-cue playback on the live site (FIX_ROUND_3 A, root cause).
+  const bytes = entry.blob && entry.blob.arrayBuffer ? entry.blob.arrayBuffer() : fetch(entry.url).then((r) => r.arrayBuffer());
+  entry.decoding = Promise.resolve(bytes)
     .then((ab) => c.decodeAudioData(ab.slice(0)))
-    .then((buf) => { entry.buffer = buf; entry.decoding = false; }, () => { entry.decoding = false; });
+    .then((buf) => { entry.buffer = trimCueBuffer(c, buf); entry.decoding = null; return true; },
+          (e) => { entry.failed = true; entry.error = `decode: ${e && e.message || e}`; entry.decoding = null; return false; });
+  return entry.decoding;
 }
 function ensureCue(text, lang) {
   const l = lang || (S.plan && S.plan.lang) || "en";
   const key = `${l}|${text}`;
-  if (!cues.has(key)) {
-    const entry = { url: "", buffer: null, decoding: false };
+  let entry = cues.get(key);
+  if (!entry) {
+    entry = { url: "", buffer: null, decoding: null, failed: false, ready: null };
     cues.set(key, entry);
-    if (!privatePage() && !S.privateReading) {
-      apiAudio(text, l).then((c) => { entry.url = c.url; decodeCueEntry(entry); }, () => { entry.failed = true; });
-    }
+    if (privatePage() || S.privateReading) { entry.failed = true; entry.ready = Promise.resolve(false); return entry; }
+    entry.ready = apiAudio(text, l).then((r) => { entry.url = r.url; entry.blob = r.blob || null; return decodeCueEntry(entry); },
+                                         (e) => { entry.failed = true; entry.error = `fetch: ${e && (e.code || e.message) || e}`; return false; });
     return entry;
   }
-  const entry = cues.get(key);
-  if (entry.url && !entry.buffer && !entry.decoding) decodeCueEntry(entry);
+  if (entry.url && !entry.buffer && !entry.decoding && !entry.failed) entry.ready = decodeCueEntry(entry);
   return entry;
+}
+/** The device's own voice says one cue (only when that cue's clip could not load). */
+function deviceCue(text, volumeMult) {
+  if (!hasBrowserVoice()) return;
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    const v = pickVoice(S.plan ? S.plan.lang : "en");
+    if (v) u.voice = v;
+    u.lang = (v && v.lang) || BCP[S.plan ? S.plan.lang : "en"] || "";
+    u.volume = Math.min(1, Math.max(0.1, volumeMult != null ? volumeMult : 0.8));
+    noteSaid(text);
+    speechSynthesis.speak(u);
+  } catch (_) { /* no device voice: the screen still shows the count */ }
 }
 function cue(text, volumeMult) {
   if (!S.plan) return;
   const entry = ensureCue(text, S.plan.lang);
-  // Never talk over a full line that is speaking; replace only silence or an earlier cue.
+  // Never talk over a full line, and never stop cues already scheduled on the clock.
   if (S.cook && !S.cook.paused && !Speaker.isSpeakingLine()) {
     const vol = Math.min(0.88, Math.max(0.05, S.cook.volume * (volumeMult != null ? volumeMult : 1)));
     const c = AudioClock.ctx();
     if (entry.buffer && c && c.state === "running") {
-      AudioClock.stopActiveCues();
       AudioClock.scheduleCueAt(S.plan.lang, text, c.currentTime + 0.005, vol, text);
       return;
     }
-    if (entry.url) {
-      noteSaid(text);
-      const sp = Speaker.claim("cue");
-      Speaker.playUrl(sp, entry.url, { kind: "cue", volume: vol, rate: 1 }).catch(() => {});
-    }
+    if (entry.failed) deviceCue(text, vol);
+    else if (entry.ready) entry.ready.then((ok) => { if (ok && S.cook && !S.cook.paused) { const cc = AudioClock.ctx(); if (cc) AudioClock.scheduleCueAt(S.plan.lang, text, cc.currentTime + 0.005, vol, text); } });
   }
 }
 function prefetchCues(list) { if (!S.plan) return; for (const t of list) ensureCue(t, S.plan.lang); }
+
+/** Every cue a guided session can say, from its steps (bounded). */
+function sessionCueList(c) {
+  const t = kt(), words = new Set();
+  if (c.kind === "sleep") return [];
+  for (const it of c.items) {
+    const p = it.plan || {};
+    if (p.breath) {
+      [t.in, t.out, t.hold].forEach((w) => words.add(w));
+      const mx = Math.min(20, Math.max(p.breath.in || 4, p.breath.hold || 0, p.breath.out || 4, p.breath.hold2 || 0, 4));
+      for (let k = 2; k <= mx; k++) words.add(String(k));
+    } else if (p.reps || p.sets) {
+      [t.readyGo, t.timeUpWord, t.down, t.upW, t.lastOne].forEach((w) => words.add(w));
+      for (let k = 1; k <= Math.min(20, Math.max(p.reps || 5, 5)); k++) words.add(String(k));
+    } else if (p.hold || it.seconds) {
+      const d = p.hold || it.seconds;
+      if (c.kind === "workout") { words.add(t.readyGo); words.add(t.timeUpWord); }
+      if (d > 10) { words.add(t.halfway); for (let k = 1; k <= 5; k++) words.add(String(k)); }
+      else for (let k = 1; k <= d; k += 2) words.add(String(k));
+    }
+  }
+  return [...words].filter(Boolean).slice(0, CUE_MAX);
+}
+const PREP_WORDS = {
+  en: { prep: (a, b) => `Getting the voice ready… ${a} of ${b}`, failed: "A few spoken counts couldn't load, so your phone's own voice says those." },
+  hi: { prep: (a, b) => `आवाज़ तैयार हो रही है… ${b} में से ${a}`, failed: "कुछ गिनती की आवाज़ें नहीं आ सकीं, इसलिए वे फ़ोन की अपनी आवाज़ में बोली जाएँगी।" },
+  mr: { prep: (a, b) => `आवाज तयार होत आहे… ${b} पैकी ${a}`, failed: "काही मोजणीचे आवाज आले नाहीत, म्हणून ते फोनच्या आवाजात बोलले जातील." },
+};
+/** Load and decode the session's cues before the first one is due; progress on screen; bounded wait. */
+async function prepareGuideCues(c, gen) {
+  const list = sessionCueList(c);
+  if (!list.length || !S.plan) return true;
+  const w = PREP_WORDS[S.plan.lang] || PREP_WORDS.en;
+  let done = 0;
+  const show = () => { if (S.cook === c) { c.status = w.prep(done, list.length); renderGuideLive(); } };
+  show();
+  const all = list.map((text) => {
+    const e = ensureCue(text, S.plan.lang);
+    return Promise.resolve(e.ready).then((ok) => { done++; show(); return ok; }, () => { done++; show(); return false; });
+  });
+  let timer = null;
+  const timeout = new Promise((r) => { timer = setTimeout(() => r("timeout"), CUE_PREP_TIMEOUT_MS); });
+  const res = await Promise.race([Promise.all(all), timeout]);
+  clearTimeout(timer);
+  if (S.cook !== c || S.gen !== gen) return false;
+  if (res === "timeout") for (const text of list) { const e = cues.get(`${S.plan.lang}|${text}`); if (e && !e.buffer) e.failed = true; }
+  const failed = list.filter((text) => { const e = cues.get(`${S.plan.lang}|${text}`); return !e || !e.buffer; }).length;
+  c.status = "";
+  if (failed) notify("info", w.failed);
+  renderGuideLive();
+  return true;
+}
 
 /** Speak a line in the guide's voice: slower and softer for calm kinds, never louder than the guide's volume. */
 async function say(c, text) {
@@ -2180,7 +2340,8 @@ function startCook() {
   render();
   updateMedia();
   if (!CALM.has(kind) && (S.mic || hasRecognition())) startListening();
-  cookSpeak();
+  const c0 = S.cook, g0 = S.gen;
+  prepareGuideCues(c0, g0).then((ok) => { if (ok && S.cook === c0 && S.gen === g0) cookSpeak(); });
 }
 
 function markCookStep() {
@@ -3770,8 +3931,22 @@ function bind() {
       if (S.hint) { S.hint = false; savePrefs(); render(); }
       return;
     }
-    if (["PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Home", "End"].includes(e.key) && !e.composedPath().includes(hostEl)) userScrolled();
     const origin = e.composedPath()[0];
+    // Desktop shortcuts (shown on /about and /read): Space plays/pauses (next step when cooking), arrows move by a part.
+    // Never when typing, on a focused control (Space presses it), or with a modifier key.
+    const typing = origin && (/^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(origin.tagName) || origin.isContentEditable);
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === " " && S.phase === "reading") { e.preventDefault(); unlockAudio(); (S.playing ? pause() : play()); return; }
+      if (e.key === " " && S.phase === "cook" && S.cook) {
+        e.preventDefault();
+        if (S.cook.paused) cookCommand("go"); else if (S.cook.kind === "cook") cookCommand("next"); else cookCommand("wait");
+        render(); return;
+      }
+      if (S.phase === "reading" && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.composedPath().includes(hostEl)) {
+        e.preventDefault(); jump(S.idx + (e.key === "ArrowRight" ? 1 : -1)); return;
+      }
+    }
+    if (["PageDown", "PageUp", "ArrowDown", "ArrowUp", " ", "Home", "End"].includes(e.key) && !e.composedPath().includes(hostEl)) userScrolled();
     if (e.composedPath().includes(hostEl) && S.phase === "reading" && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !(origin && origin.tagName === "INPUT")) {
       e.preventDefault(); jump(S.idx + (e.key === "ArrowRight" ? 1 : -1));
     }
@@ -3798,9 +3973,22 @@ function bind() {
         }
       }
     } else if (S.keepLocked) {
-      AudioClock.ctx();
+      const c = AudioClock.ctx();
+      // If the phone suspended the audio anyway, say so and pause cleanly: never silent, never lost (FIX_ROUND_3 A3).
+      const c0 = S.cook;
+      setTimeout(() => {
+        if (!c || c.state === "running" || S.phase !== "cook" || S.cook !== c0 || !c0 || c0.paused) return;
+        const where = c0.run && c0.run.type === "breath" ? `round ${c0.run.cycle}` : (c0.run && c0.run.type === "reps" ? `set ${c0.run.set}` : `step ${c0.i + 1}`);
+        cookCommand("wait");
+        notify("info", `Your phone paused the session. Tap play to continue from ${where}.`);
+        render();
+      }, 400);
     }
   });
+  // Any tap or key wakes a suspended audio clock during a guide (browsers only allow resume from a gesture).
+  const wake = () => { if (S.phase === "cook" && S.cook && !S.cook.paused) AudioClock.ctx(); };
+  document.addEventListener("pointerdown", wake, { capture: true, passive: true });
+  document.addEventListener("keydown", wake, { capture: true, passive: true });
   window.addEventListener("resize", () => render(), { passive: true });
   window.addEventListener("online", () => { if (S.problem && S.problem.kind === "offline") notify("ok", "You're back online. Tap the orb to try again."); });
   window.addEventListener("pagehide", () => { stopSound(); AudioClock.cancelAll(); AudioClock.ensureBed(false); SleepSound.stop(); undim(); clearMarks(); document.documentElement.removeAttribute("data-sutradhar-warm"); });
@@ -3900,7 +4088,7 @@ window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(),
                    firstSpeak: S.plan && S.plan.blocks[0] ? S.plan.blocks[0].speak : "",
                    allSpeak: S.plan ? S.plan.blocks.map((b) => b.speak).join("\n") : "",
                    blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
-                   seenLockGuide: S.seenLockGuide, soundsOn: S.soundsOn, clock: AudioClock.stats(), ambience: Ambience.state(), ambienceByMode: { ...S.ambienceByMode },
+                   seenLockGuide: S.seenLockGuide, soundsOn: S.soundsOn, clock: AudioClock.stats(), cuesReady: [...cues.values()].filter((e) => e.buffer).length, cuesFailed: [...cues.values()].filter((e) => e.failed).length, cueErrors: [...new Set([...cues.values()].map((e) => e.error).filter(Boolean))].slice(0, 3), ambience: Ambience.state(), ambienceByMode: { ...S.ambienceByMode },
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
                                      scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd, sleepSound: S.cook.sound, sleepSoundVol: S.cook.soundVol,
                                      answer: S.cook.answer || "", status: S.cook.status || "",
