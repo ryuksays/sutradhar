@@ -1,7 +1,7 @@
 ok   en 'Get ready.' model=chirp3-hd cache=hit
-ok   en 'Ready… and go.' model=chirp3-hd cache=miss
-ok   en 'Time.' model=chirp3-hd cache=miss
-ok   en 'Halfway.' model=chirp3-hd cache=miss
+ok   en 'Ready… and go.' model=chirp3-hd cache=hit
+ok   en 'Time.' model=chirp3-hd cache=hit
+ok   en 'Halfway.' model=chirp3-hd cache=hit
 ok   en 'Down' model=chirp3-hd cache=hit
 ok   en 'Up' model=chirp3-hd cache=hit
 ok   en 'Hold' model=chirp3-hd cache=hit
@@ -12,22 +12,22 @@ ok   en 'Switch sides.' model=chirp3-hd cache=hit
 ok   en 'Slower.' model=chirp3-hd cache=hit
 ok   en 'Faster.' model=chirp3-hd cache=hit
 ok   hi 'तैयार हो जाइए।' model=chirp3-hd cache=hit
-ok   hi 'तैयार… और शुरू।' model=chirp3-hd cache=miss
-ok   hi 'समय पूरा।' model=chirp3-hd cache=miss
-ok   hi 'आधा हो गया।' model=chirp3-hd cache=miss
+ok   hi 'तैयार… और शुरू।' model=chirp3-hd cache=hit
+ok   hi 'समय पूरा।' model=chirp3-hd cache=hit
+ok   hi 'आधा हो गया।' model=chirp3-hd cache=hit
 ok   hi 'नीचे' model=chirp3-hd cache=hit
 ok   hi 'ऊपर' model=chirp3-hd cache=hit
 ok   hi 'रुकिए' model=chirp3-hd cache=hit
-ok   mr 'आख़िरी बार।' model=chirp3-hd cache=miss
-ok   mr 'साँस अंदर' model=chirp3-hd cache=miss
-ok   mr 'साँस बाहर' model=chirp3-hd cache=miss
-ok   mr 'अब दूसरी तरफ़।' model=chirp3-hd cache=miss
-ok   mr 'धीरे।' model=chirp3-hd cache=miss
-ok   mr 'तेज़।' model=chirp3-hd cache=miss
+ok   mr 'आख़िरी बार।' model=chirp3-hd cache=hit
+ok   mr 'साँस अंदर' model=chirp3-hd cache=hit
+ok   mr 'साँस बाहर' model=chirp3-hd cache=hit
+ok   mr 'अब दूसरी तरफ़।' model=chirp3-hd cache=hit
+ok   mr 'धीरे।' model=chirp3-hd cache=hit
+ok   mr 'तेज़।' model=chirp3-hd cache=hit
 ok   mr 'तयार व्हा.' model=chirp3-hd cache=hit
-ok   mr 'तयार… आणि सुरू.' model=chirp3-hd cache=miss
-ok   mr 'वेळ पूर्ण.' model=chirp3-hd cache=miss
-ok   mr 'अर्धे झाले.' model=chirp3-hd cache=miss
+ok   mr 'तयार… आणि सुरू.' model=chirp3-hd cache=hit
+ok   mr 'वेळ पूर्ण.' model=chirp3-hd cache=hit
+ok   mr 'अर्धे झाले.' model=chirp3-hd cache=hit
 ok   mr 'खाली' model=chirp3-hd cache=hit
 ok   mr 'वर' model=chirp3-hd cache=hit
 ok   mr 'थांबा' model=chirp3-hd cache=hit
