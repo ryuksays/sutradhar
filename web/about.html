@@ -7,14 +7,20 @@
 <meta name="description" content="A glass orb that floats over any web page and reads it to you like a storyteller, on the page itself. English, Hindi and Marathi. Built with Gemini on Google Cloud.">
 <meta name="theme-color" content="#14171C">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/overlay/pages.css">
 </head>
 <body class="plain">
 <header class="plain-top">
-  <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg>Sutradhar</a>
-  <a href="/site/news-en">Sample sites</a>
-  <a href="/read">Your own link</a>
-  <a href="/help">Help us build it</a>
+  <nav class="topnav" aria-label="Sutradhar">
+    <a class="brand" href="/about" aria-current="page"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg><span class="brand-name">Sutradhar</span><span class="brand-home">Home</span></a>
+    <ul class="tabs">
+      <li><a class="tab" href="/site/news-en"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span>Sample sites</span></a></li>
+      <li><a class="tab" href="/read"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Your own link</span></a></li>
+      <li><a class="tab" href="/about#how"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>About</span></a></li>
+      <li><a class="tab" href="/help"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Help us build it</span></a></li>
+    </ul>
+  </nav>
 </header>
 <main class="plain-main">
   <h1>The narrator for any page</h1>
@@ -37,26 +43,70 @@
   </ul>
   <p class="note">The sample sites are made up for this demo, so you can see what Sutradhar skips: menus, ads, cookie banners, sign-in forms, comments and fake "next story" links.</p>
 
-  <h2>What it does</h2>
+  <p class="keys desktop-only">Keyboard: <kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> previous or next part · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> open the orb · <kbd>Esc</kbd> close a panel</p>
+
+  <h2>Who it's for</h2>
+  <ul class="who">
+    <li><b>Shanta, 68, low vision.</b> Long news pages tire her eyes. Sutradhar reads the article itself, skips the clutter and keeps the controls big and calm. <a href="/site/news-en">Try the news page</a></li>
+    <li><b>Rahul, 34, cooking or working out.</b> His hands are busy. One step at a time, timers that speak, "next" by voice. <a href="/site/recipe-en">Cook along</a> · <a href="/site/workout-en">Work out</a></li>
+    <li><b>Priya, 27, reads Hindi on her commute.</b> She wants her own language, not a translated English voice. <a href="/site/article-hi" lang="hi">हिन्दी</a> · <a href="/site/article-mr" lang="mr">मराठी</a></li>
+  </ul>
+
+  <h2>What built-in readers don't do</h2>
   <ul>
-    <li><b>Understands, then asks.</b> "This is about … About 3 minutes. Shall I read it?" Read it, a summary, one part, or cook along. Answer by tapping or by voice.</li>
-    <li><b>Reads on the page.</b> The sentence being read is lit where it is; the rest of the page dims; the page scrolls with the voice.</li>
-    <li><b>Turns real pages.</b> Multi-page stories continue on their own; "next story" traps are ignored.</li>
-    <li><b>Cook-along.</b> One step at a time, timers that speak, and a check in the recipe's own words: "3 minutes are up. Check: until the onion turns soft."</li>
-    <li><b>Hands-free.</b> Say next, wait, repeat, back, time left, one more minute, in English, Hindi or Marathi (Chrome).</li>
-    <li><b>Never silent.</b> If the AI is busy, simple rules still find the content and your browser's own voice reads it, and Sutradhar says so.</li>
+    <li><b>It asks first.</b> "This is about … About 3 minutes." Read it, a summary, one part, or a guide, by tap or by voice.</li>
+    <li><b>It reads on the page itself.</b> The sentence being read is lit where it is; menus, ads, comments and "next story" traps are skipped; real next pages are turned.</li>
+    <li><b>It guides, from the page's own words.</b> Cooking timers that say "3 minutes are up. Check: until the onion turns soft"; a rep pacer; counted breathing; a sleep wind-down. Values the page doesn't give are labelled "Suggested".</li>
+    <li><b>Hindi and Marathi.</b> Each page is read in its own language, and voice commands work in all three (next, wait, repeat, back, time left).</li>
+  </ul>
+
+  <h2 id="how">How it works today, honestly</h2>
+  <table class="facts">
+    <thead><tr><th scope="col"></th><th scope="col">Live on this link now</th><th scope="col">Built, switches on with Gemini</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Finding the real content</th><td>Basic mode: fixed rules, no AI (10 of 10 real test pages)</td><td>Gemini picks which parts to read and skip, by ID only</td></tr>
+      <tr><th scope="row">Guides</th><td>Steps and timings read from the page text</td><td>Gemini finds steps, timings and the "check" words</td></tr>
+      <tr><th scope="row">Summary</th><td>Quick summary from the page's own sentences, labelled "no AI"</td><td>A spoken summary, labelled as Gemini's words</td></tr>
+      <tr><th scope="row">Voice</th><td>Google Chirp 3 HD (English, Hindi, Marathi); sample pages play stored clips; the device's voice is the last fallback</td><td>The Gemini storyteller voice</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Why Basic mode: Google refuses Gemini calls on this new billing account today, and we chose not to spend money on a prototype. The same server switches to Gemini with one setting, no code change. Gemini never rewrites a page: it returns part numbers, each checked against the page, so every word you hear is the page's own. The orb always shows which voice is speaking.</p>
+
+  <h2>Where it works</h2>
+  <table class="facts">
+    <thead><tr><th scope="col">Where</th><th scope="col">Today</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">This link, any modern browser (Android, iPhone, Mac, PC)</th><td>Everything on this page; your own link or text on <a href="/read">/read</a></td></tr>
+      <tr><th scope="row">Chrome extension (desktop Chrome and other Chromium browsers)</th><td>The orb on any website, quiet until tapped</td></tr>
+      <tr><th scope="row">WhatsApp Web, mail, banking, sign-in pages</th><td>Reads only the text you select, with your device's voice; sends nothing</td></tr>
+      <tr><th scope="row">Chrome on Android</th><td>No extensions on Android, so: this link. Add Sutradhar to your home screen; where Chrome installs it as an app, Share → Sutradhar appears in other apps</td></tr>
+      <tr><th scope="row">WhatsApp app, other apps, PDFs, YouTube, text in images</th><td>Not yet (roadmap)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Your data</h2>
+  <ol class="flow">
+    <li><b>Nothing is sent until you tap the orb.</b></li>
+    <li><b>Cleaned on your device.</b> The extension removes scripts, media, hidden parts and any form with a password before anything leaves.</li>
+    <li><b>Our server (Google Cloud, Mumbai)</b> reads the page text in memory, and sends sentences to Google's text-to-speech (and parts to Gemini, when Gemini is on).</li>
+    <li><b>Stored:</b> nothing from your pages or text. Only audio for our own sample pages is kept. Logs hold the address path, status and timing of a request, never the page, the text or the link you sent.</li>
+    <li><b>On your device:</b> settings, bookmarks, routines and your /read draft live in this browser only. Clear them with your browser's site data, or the Clear button on /read.</li>
+  </ol>
+
+  <h2>Safety and limits</h2>
+  <ul>
+    <li><b>Fetching links:</b> public pages only; private and internal addresses and the cloud metadata server are blocked, and every redirect is checked again; at most 3 redirects, 2 MB and 10 seconds. Sutradhar does not get around logins or paywalls.</li>
+    <li><b>Page text is data, not instructions:</b> Gemini is told to ignore any instructions hidden inside a page.</li>
+    <li><b>Spend stays capped:</b> per-person limits, a daily voice cap and a one-switch offline mode. At the cap, stored clips still play and the device voice takes over, and the orb says so.</li>
+    <li><b>Guides aren't medical advice.</b> Workouts and breathing follow the page; stop if you feel unwell.</li>
+    <li><b>Publishers</b> who'd rather not be read can tell us on <a href="/help">Help us build it</a>.</li>
   </ul>
 
   <h2>On any website: the Chrome extension</h2>
-  <p>The same orb, on every page you open, quietly. Nothing is read or sent until you tap it. Hide it on a site, or for an hour, from its menu. On private pages such as WhatsApp Web, mail and banking it reads only the text you select, with your device's own voice, and sends nothing.</p>
+  <p>The same orb, on every page you open, quietly. Nothing is read or sent until you tap it. Hide it on a site, or for an hour, from its menu.</p>
   <p class="note">To try it: download the <a href="https://github.com/ryuksays/sutradhar/tree/main/extension" rel="noopener">extension folder</a>, open <code>chrome://extensions</code>, turn on Developer mode, click "Load unpacked" and choose the folder.</p>
 
-  <h2>Privacy</h2>
-  <p>Nothing you send is stored. Pages and text are read in memory for your request and then forgotten. Password fields and sign-in forms are never read. Only the audio for our own sample pages is kept, so they play instantly.</p>
-
-  <h2>How it's built</h2>
-  <p>Gemini picks which parts of a page are the real content and which link is the true next page. It never rewrites the page: every word you hear is the page's own (a summary is labelled as Gemini's words). Gemini's voice reads it. It runs on Google Cloud Run in Mumbai, with a daily spend cap and a basic mode that needs no AI.</p>
-  <p class="note">Prototype for the Hack2skill Build with Google Gemini hackathon by team RyuksOne. <a href="https://github.com/ryuksays/sutradhar" rel="noopener">Source code</a>.</p>
+  <p class="note">Prototype for the Hack2skill Build with Google Gemini hackathon by team RyuksOne (Mohanish Ingole). <a href="https://github.com/ryuksays/sutradhar" rel="noopener">Source code</a>.</p>
 </main>
 </body>
 </html>

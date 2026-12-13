@@ -13,6 +13,15 @@
     $("text-count").textContent = `${val.length.toLocaleString()} / ${MAX_TEXT.toLocaleString()}`;
     const clr = $("clear-text");
     if (clr) clr.disabled = !val.length;
+    const go = $("text-go");
+    if (go) go.disabled = !val.trim();
+  }
+  function syncLinkUi() {
+    const val = $("url").value;
+    const cnt = $("url-count");
+    if (cnt) cnt.textContent = `${val.length.toLocaleString()} / 2,048`;
+    const go = $("url-go");
+    if (go) go.disabled = !val.trim();
   }
   function saveDraft(val) {
     try {
@@ -90,6 +99,7 @@
     showError("url-error", "");
     start({ source: "url", url });
   });
+  $("url").addEventListener("input", () => { showError("url-error", ""); syncLinkUi(); });
   $("text").addEventListener("input", () => {
     saveDraft($("text").value);
     syncDraftUi();
@@ -121,6 +131,15 @@
     $("url").focus();
   });
 
-  const fromLink = new URLSearchParams(location.search).get("url");
-  if (fromLink && /^https?:\/\//i.test(fromLink)) { request = { source: "url", url: fromLink }; window.SutradharReader.autostart = true; }
+  // Links arrive as ?url= (our own links) or, from Android's Share menu, as ?url= / ?text= / ?title= (PWA share_target).
+  const q = new URLSearchParams(location.search);
+  const shared = [q.get("url"), q.get("text"), q.get("title")].filter(Boolean).join(" ").slice(0, 70000);
+  const found = shared.match(/https?:\/\/[^\s<>"]+/i);
+  if (found) {
+    request = { source: "url", url: found[0] }; window.SutradharReader.autostart = true;
+    $("url").value = found[0];
+  } else if (q.get("text")) {
+    $("text").value = q.get("text").slice(0, MAX_TEXT); saveDraft($("text").value); syncDraftUi();
+  }
+  syncLinkUi();
 })();

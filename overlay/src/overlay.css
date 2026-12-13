@@ -495,6 +495,7 @@ svg { display: block; flex: none; }
 }
 .strip .brand { display: inline-flex; align-items: center; gap: var(--sd-space-2); font-weight: var(--sd-font-weight-strong); white-space: nowrap; }
 .strip .brand .bead { width: 18px; height: 18px; }
+.strip .brand .home { font-size: 12px; font-weight: var(--sd-font-weight-medium); padding: 1px 8px; border-radius: var(--sd-radius-full); border: 1px solid color-mix(in srgb, currentColor 40%, transparent); color: var(--sd-glass-text-secondary); }
 .strip .where { color: var(--sd-glass-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .strip .sites { display: flex; gap: 2px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
 .strip .sites::-webkit-scrollbar { display: none; }

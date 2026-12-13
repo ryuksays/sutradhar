@@ -7,37 +7,44 @@
 <meta name="description" content="Paste a link or text. Sutradhar keeps the real content, asks before reading, and reads it to you in English, Hindi or Marathi.">
 <meta name="theme-color" content="#14171C">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/overlay/pages.css">
 </head>
 <body class="plain">
 <header class="plain-top">
-  <a class="brand" href="/about"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg>Sutradhar</a>
-  <a href="/site/news-en">Sample sites</a>
-  <a href="/about">About</a>
-  <a href="/help">Help us build it</a>
+  <nav class="topnav" aria-label="Sutradhar">
+    <a class="brand" href="/about"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="thread" d="M2 12 Q 7 9.8 12 12 T 22 12"/><circle class="ball" cx="12" cy="12" r="3.6"/></svg><span class="brand-name">Sutradhar</span><span class="brand-home">Home</span></a>
+    <ul class="tabs">
+      <li><a class="tab" href="/site/news-en"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg><span>Sample sites</span></a></li>
+      <li><a class="tab" href="/read" aria-current="page"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Your own link</span></a></li>
+      <li><a class="tab" href="/about#how"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>About</span></a></li>
+      <li><a class="tab" href="/help"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Help us build it</span></a></li>
+    </ul>
+  </nav>
 </header>
 <main class="plain-main">
   <section id="ask">
     <h1>Read your own link or text</h1>
     <p class="lead">Paste a link to a public article or story, or paste the text itself. Sutradhar keeps the real content, tells you what it's about, and reads it here, lighting each sentence as it goes.</p>
-    <form id="f-link" class="card-plain" novalidate>
-      <label for="url">Web address</label>
-      <input id="url" name="url" type="url" inputmode="url" autocomplete="url" maxlength="2048" placeholder="https://example.com/a-story" aria-describedby="url-help url-error">
-      <p id="url-help" class="note">Public pages only. Pages behind a login can't be fetched here; the Chrome extension reads those in your own browser.</p>
+    <form id="f-link" class="card-plain form" novalidate>
+      <label for="url">Read a web page</label>
+      <div class="field"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><input id="url" name="url" type="url" inputmode="url" autocomplete="url" maxlength="2048" placeholder="Paste a link, e.g. https://www.bbc.com/hindi" aria-describedby="url-help url-count url-error"></div>
+      <div class="field-foot"><p id="url-help" class="note">Public pages only. Pages behind a login can't be fetched here; the Chrome extension reads those in your own browser.</p><span id="url-count" class="counter">0 / 2,048</span></div>
       <p id="url-error" class="error" role="alert" hidden></p>
-      <div class="row-plain"><button class="btn-plain primary" type="submit">Read this link</button></div>
+      <button id="url-go" class="btn-plain primary btn-block" type="submit" disabled><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Read this link</span></button>
     </form>
-    <form id="f-text" class="card-plain" novalidate>
-      <label for="text">Or paste text</label>
-      <textarea id="text" name="text" maxlength="60000" aria-describedby="draft-note text-count text-error" lang=""></textarea>
-      <p id="draft-note" class="note">Kept on this device only. Our server reads it and keeps nothing.</p>
+    <p class="or" aria-hidden="true"><span>or</span></p>
+    <form id="f-text" class="card-plain form" novalidate>
+      <label for="text">Read your own text</label>
+      <div class="field area"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><textarea id="text" name="text" maxlength="60000" placeholder="Paste or type any text, up to 60,000 characters" aria-describedby="draft-note text-count text-error" lang=""></textarea></div>
+      <div class="field-foot"><p id="draft-note" class="note">Kept on this device only. Our server reads it and keeps nothing.</p><span id="text-count" class="counter">0 / 60,000</span></div>
       <p id="text-error" class="error" role="alert" hidden></p>
       <div class="row-plain">
-        <button class="btn-plain primary" type="submit">Read this text</button>
+        <button id="text-go" class="btn-plain primary btn-block" type="submit" disabled><svg class="ic fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><span>Read this text</span></button>
         <button id="clear-text" class="btn-plain" type="button">Clear</button>
-        <span id="text-count" class="counter">0 / 60,000</span>
       </div>
     </form>
+    <p class="keys desktop-only">Keyboard: <kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> previous or next part · <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> open the orb · <kbd>Esc</kbd> close a panel</p>
     <p class="note">Nothing you send is stored. Pages and text are read in memory for your request and then forgotten.</p>
   </section>
   <article id="sutradhar-reader" hidden></article>
