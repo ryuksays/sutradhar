@@ -49,7 +49,7 @@ Long pages often have sections you do not need or routines you want paced step b
 The web link runs in any modern browser on Android, iPhone, Mac or PC with zero install (14 samples, `/read` for any public link or local-only draft text, `/help` for feedback), and the unpacked Chrome extension puts the orb on any desktop site.
 
 ### 11. How does it reach WhatsApp?
-Today the Chrome extension works on desktop WhatsApp Web, treated as a private site: nothing is sent to any server and only selected text is read with the device voice. On Android the first route is the Share menu: share a link or text from WhatsApp to Sutradhar and it opens in `/read` (the web app registers as a share target once Chrome installs it). A floating orb over other apps is a later step, and only within what Android and Play policy allow for accessibility tools; we will not build on reading other apps' screens without that.
+Today the Chrome extension works on desktop WhatsApp Web, treated as a private site: nothing is sent to any server and only selected text is read with the device voice. On Android, Share → Sutradhar from WhatsApp opens the link or text in `/read`; an orb over other apps comes later, within Play policy.
 
 ### 12. How will it work on iPhone apps?
 Today iPhone users open the web link in Safari or any browser. Because Apple sandboxes third-party apps from floating over other apps, our planned iPhone route (roadmap) is a Safari Web Extension plus an iOS Share-sheet action.
