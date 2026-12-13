@@ -67,4 +67,5 @@ Check this list on every update. Each row: what can break → how we'd notice �
 
 ## Polish pass (13 Dec)
 - BP56 Web Audio look-ahead clock (`AudioClock`, 10 s window, 1 s visible / 3.5 s audio-clock hidden refill, near-silent keep-alive bed, decoded cue buffers) and first-run screen-off guidance (`lockHelpInfo`, `.lock-tip`, `More > Screen-off help`): touches `overlay/src/overlay.js`, `overlay/src/overlay.css`. Could break: leaked AudioBufferSourceNodes on pause/skip/exit, Web Audio cues overlapping `Speaker.el`, or `.lock-tip` pushing phone guide sheet over 40vh. Check: O-lock-read, O-lock-guide/breathing, O-lock-guide/workout, O-lock/help, O-onevoice, O-guide-sheet/phone.
+- BP57 Smoother counting (`buildHoldCues`, `spaceCues` >= 0.8 s), `"Ready… and go."` + `"Time."` on timed workout efforts only, soft bell only (removed cheap rising/falling/tick tones, `Sounds` setting), sleep zero-cues while timer runs: touches `overlay/src/overlay.js`, `backend/app/main.py`. Could break: `test_guide_cues_match_the_overlay_words`, workout rep start latency, or sleep timer playing a bell. Check: O-counting, O-bell-only, `test_guide_cues_match_the_overlay_words`.
 

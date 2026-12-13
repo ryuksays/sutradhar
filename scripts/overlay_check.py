@@ -1352,6 +1352,89 @@ def lock_60s_flow(browser) -> None:
         c.close()
 
 
+def counting_and_bell_flow(browser) -> None:
+    """O-counting & O-bell-only: Ready..and go only on timed workout efforts, soft bell only (0 cheap tones), Sounds toggle, sleep silent."""
+    # 1. Workout hold: Ready... and go + soft start bell + 0.8s min cue spacing + 0 cheap tones
+    ctx, page = new_page(browser, "desktop")
+    spoken_w: list[str] = []
+    def track_w(route):
+        try:
+            spoken_w.append(json.loads(route.request.post_data or "{}").get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+    page.route("**/api/tts", track_w)
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    tap(page, card_btn(page, "Next"))
+    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'hold'", 15)
+    page.wait_for_timeout(1500)
+    st_w = page.evaluate(STATE)
+    has_ready_go = any("Ready… and go." in x for x in spoken_w)
+    has_half = "Halfway." in spoken_w
+    # Verify Sounds setting in More menu toggles and persists
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    sounds_on0 = st_w["soundsOn"]
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Sounds"))
+    page.wait_for_timeout(150)
+    sounds_on1 = page.evaluate(STATE)["soundsOn"]
+    saved_off = '"soundsOn":false' in page.evaluate("() => localStorage.getItem('sutradhar:v1:prefs') || ''")
+    ctx.close()
+
+    # 2. Breathing: NO "Ready... and go.", soft bell at round 1, 0 cheap tones
+    ctx, page = new_page(browser, "desktop")
+    spoken_b: list[str] = []
+    def track_b(route):
+        try:
+            spoken_b.append(json.loads(route.request.post_data or "{}").get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+    page.route("**/api/tts", track_b)
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    tap(page, card_btn(page, "Next"))
+    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath'", 15)
+    page.wait_for_timeout(1800)
+    cb = page.evaluate(STATE)["clock"]
+    no_ready_b = not any("Ready" in x for x in spoken_b)
+    ctx.close()
+
+    # 3. Sleep: NO Ready..and go, ZERO bells, ZERO countdown cues while sleep timer runs
+    ctx, page = new_page(browser, "desktop")
+    spoken_s: list[str] = []
+    def track_s(route):
+        try:
+            spoken_s.append(json.loads(route.request.post_data or "{}").get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+    page.route("**/api/tts", track_s)
+    page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'sleep' && s.guide.sleepEnd > 0")
+    page.wait_for_timeout(1200)
+    cs = page.evaluate(STATE)["clock"]
+    no_ready_s = not any("तैयार… और शुरू" in x or "Ready" in x for x in spoken_s)
+    ctx.close()
+
+    check("O-counting",
+          has_ready_go and has_half and st_w["clock"]["minCueSpacingSec"] == 0.8 and no_ready_b and no_ready_s and cs["bells"] == 0,
+          f"workout_ready={has_ready_go}, half={has_half}, spacing={st_w['clock']['minCueSpacingSec']}, breath_no_ready={no_ready_b}, sleep_silent=(no_ready={no_ready_s}, bells={cs['bells']})")
+    check("O-bell-only",
+          st_w["clock"]["cheapTones"] == 0 and cb["cheapTones"] == 0 and cb["bells"] >= 1 and sounds_on0 and (not sounds_on1) and saved_off,
+          f"cheapTones={st_w['clock']['cheapTones']}, breath_bells={cb['bells']}, sounds_toggle={sounds_on0}->{sounds_on1} (saved={saved_off})")
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1374,6 +1457,7 @@ def main() -> int:
         run("read", read_page_flow, browser)
         run("workout-guide", workout_routines_flow, browser)
         run("breathing-teacher", breathing_teacher_flow, browser)
+        run("counting-and-bell", counting_and_bell_flow, browser)
         run("sleep-sound", sleep_sounds_flow, browser)
         run("bookmark", bookmark_resume_flow, browser)
         run("short-turn", short_turn_flow, browser)

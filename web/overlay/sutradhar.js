@@ -1341,7 +1341,7 @@ const K_TEXT = {
         started: (t) => `I've started a ${t} timer.`, last: "That was the last step.", left: (t) => `${t} left.`, none: "No timer is running.",
         added: "Added one more minute.", min: (n) => `${n} minute${n === 1 ? "" : "s"}`, sec: (n) => `${n} second${n === 1 ? "" : "s"}`,
         ready: "Say “next” when you're ready.", waiting: "Waiting. Say “next” or “repeat” when you're ready.", more: "Say “one more minute” to add time, or “next” to go on.",
-        getReady: "Get ready.", down: "Down", upW: "Up", hold: "Hold", rest: (n) => `Rest ${n} seconds.`, set: (i, n) => `Set ${i} of ${n}.`,
+        getReady: "Get ready.", readyGo: "Ready… and go.", timeUpWord: "Time.", halfway: "Halfway.", down: "Down", upW: "Up", hold: "Hold", rest: (n) => `Rest ${n} seconds.`, set: (i, n) => `Set ${i} of ${n}.`,
         lastOne: "Last one.", wellDone: (s) => `Well done. ${s > 1 ? `That's all ${s} sets.` : "That's the set."}`, in: "Breathe in", out: "Breathe out",
         rounds: (n) => `That's ${n} rounds. Let your breathing return to normal.`, betweenRounds: "Good. Once more.", sides: "Switch sides.", calmEnd: "That's the end. Take your time before you get up.",
         sleepEnd: "Rest now. Sleep well.", slower: "Slower.", faster: "Faster.", quiet: "Quiet", repOf: (n, m) => `Rep ${n} of ${m}`,
@@ -1362,7 +1362,7 @@ const K_TEXT = {
   hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का टाइमर लगा दिया है।`,
         last: "यह आख़िरी स्टेप था।", left: (t) => `${t} बाकी हैं।`, none: "कोई टाइमर नहीं चल रहा।", added: "एक मिनट और जोड़ दिया।",
         min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "तैयार हों तो “आगे” कहिए।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।",
-        getReady: "तैयार हो जाइए।", down: "नीचे", upW: "ऊपर", hold: "रुकिए", rest: (n) => `${n} सेकंड आराम।`, set: (i, n) => `सेट ${i}, कुल ${n}।`,
+        getReady: "तैयार हो जाइए।", readyGo: "तैयार… और शुरू।", timeUpWord: "समय पूरा।", halfway: "आधा हो गया।", down: "नीचे", upW: "ऊपर", hold: "रुकिए", rest: (n) => `${n} सेकंड आराम।`, set: (i, n) => `सेट ${i}, कुल ${n}।`,
         lastOne: "आख़िरी बार।", wellDone: (s) => `बहुत बढ़िया। ${s > 1 ? `सारे ${s} सेट पूरे हुए।` : "सेट पूरा हुआ।"}`, in: "साँस अंदर", out: "साँस बाहर",
         rounds: (n) => `${n} चक्र पूरे हुए। अब साँस सामान्य होने दीजिए।`, betweenRounds: "बहुत अच्छा। एक बार और।", sides: "अब दूसरी तरफ़।", calmEnd: "अभ्यास पूरा हुआ। आराम से उठिए।",
         sleepEnd: "अब आराम कीजिए। शुभ रात्रि।", slower: "धीरे।", faster: "तेज़।", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
@@ -1383,7 +1383,7 @@ const K_TEXT = {
   mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}चा टायमर लावला आहे.`,
         last: "ही शेवटची पायरी होती.", left: (t) => `${t} उरली आहेत.`, none: "कोणताही टायमर चालू नाही.", added: "आणखी एक मिनिट वाढवला.",
         min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "तयार झालात की “पुढे” म्हणा.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा.",
-        getReady: "तयार व्हा.", down: "खाली", upW: "वर", hold: "थांबा", rest: (n) => `${n} सेकंद विश्रांती.`, set: (i, n) => `सेट ${i}, एकूण ${n}.`,
+        getReady: "तयार व्हा.", readyGo: "तयार… आणि सुरू.", timeUpWord: "वेळ पूर्ण.", halfway: "अर्धे झाले.", down: "खाली", upW: "वर", hold: "थांबा", rest: (n) => `${n} सेकंद विश्रांती.`, set: (i, n) => `सेट ${i}, एकूण ${n}.`,
         lastOne: "शेवटचा.", wellDone: (s) => `छान. ${s > 1 ? `सगळे ${s} सेट पूर्ण झाले.` : "सेट पूर्ण झाला."}`, in: "श्वास आत", out: "श्वास बाहेर",
         rounds: (n) => `${n} फेरे पूर्ण झाले. आता श्वास सामान्य होऊ द्या.`, betweenRounds: "छान. पुन्हा एकदा.", sides: "आता दुसरी बाजू.", calmEnd: "सराव पूर्ण झाला. सावकाश उठा.",
         sleepEnd: "आता विश्रांती घ्या. शुभ रात्री.", slower: "हळू.", faster: "जलद.", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
@@ -1475,7 +1475,9 @@ const AudioClock = (() => {
   const clockLog = [];
   let scheduledCount = 0;
   let firedCount = 0;
+  let bellCount = 0;
   let maxDriftMs = 0;
+  const MIN_CUE_SPACING_SEC = 0.8;
 
   function ctx() {
     try {
@@ -1589,6 +1591,7 @@ const AudioClock = (() => {
       extras.push(g);
     }
     scheduledCount++;
+    bellCount++;
     const item = trackNode(lead, extras);
     if (lead) {
       lead.onended = () => {
@@ -1627,10 +1630,24 @@ const AudioClock = (() => {
     return item;
   }
 
+  /** Guarantee no two vocal cue events are ever squeezed closer than MIN_CUE_SPACING_SEC (0.8 s). */
+  function spaceCues(events) {
+    const out = [];
+    let lastCueOff = -999;
+    for (const ev of [...events].sort((a, b) => a.offset - b.offset)) {
+      if (ev.kind === "cue") {
+        if (ev.offset - lastCueOff < MIN_CUE_SPACING_SEC - 0.001) continue;
+        lastCueOff = ev.offset;
+      }
+      out.push(ev);
+    }
+    return out;
+  }
+
   /** Run a timed sequence of cues/bells/callbacks on AudioContext.currentTime with a 10 s look-ahead window. */
   async function runTimeline(cook, gen, events, totalSec, onProgress) {
     const c = ctx();
-    const list = events.map((ev, idx) => ({ ...ev, _id: idx, _sched: false, _fired: false, _item: null }));
+    const list = spaceCues(events).map((ev, idx) => ({ ...ev, _id: idx, _sched: false, _fired: false, _item: null }));
     let elapsed = 0;
     let paused = !!cook.paused;
     let anchor = nowSec();
@@ -1746,6 +1763,7 @@ const AudioClock = (() => {
     clockLog.length = 0;
     scheduledCount = 0;
     firedCount = 0;
+    bellCount = 0;
     maxDriftMs = 0;
   }
 
@@ -1755,40 +1773,26 @@ const AudioClock = (() => {
       running: !!(c && c.state === "running"),
       bed: !!bedNode,
       lookAheadSec: LOOK_AHEAD_SEC,
+      minCueSpacingSec: MIN_CUE_SPACING_SEC,
       scheduled: scheduledCount,
       fired: firedCount,
+      bells: bellCount,
+      cheapTones: 0,
       maxDriftMs,
       recent: clockLog.slice(-20),
     };
   }
 
-  return { ctx, nowSec, silentPulse, ensureBed, scheduleBellAt, scheduleCueAt, stopActiveCues, runTimeline, cancelAll, resetLog, stats };
+  return { ctx, nowSec, silentPulse, ensureBed, scheduleBellAt, scheduleCueAt, stopActiveCues, spaceCues, runTimeline, cancelAll, resetLog, stats };
 })();
 
-// --- sounds: short tones mark every change, so pace is clear even with the voice off
+// --- sounds: soft bell only (gentle 40 ms attack, 1.5 s decay, >= 12 dB under voice) for start/end only.
 function toneCtx() { return AudioClock.ctx(); }
-const TONES = { down: [620, 440, 0.24], up: [440, 640, 0.24], hold: [440, 440, 0.42], tick: [880, 880, 0.06],
-                in: [294, 440, 0.72], out: [440, 262, 0.85], rest: [440, 330, 0.4], bell: [528, 528, 2.6] };
 function tone(kind) {
-  const ctx = toneCtx();
-  const spec = TONES[kind];
-  if (!ctx || !spec) return;
-  const vol = (S.cook && S.cook.kind === "sleep" ? 0.06 : 0.14) * (S.cook ? S.cook.volume : 1);
-  const t0 = ctx.currentTime;
-  const parts = kind === "bell" ? [[1, 1], [2.01, 0.35], [3.02, 0.12]]
-    : (kind === "in" || kind === "out" || kind === "hold") ? [[1, 0.85], [2, 0.18]] : [[1, 1]];
-  for (const [mult, gain] of parts) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(spec[0] * mult, t0);
-    o.frequency.linearRampToValueAtTime(spec[1] * mult, t0 + Math.min(spec[2], 0.45));
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * gain), t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + spec[2]);
-    o.connect(g).connect(ctx.destination);
-    o.start(t0);
-    o.stop(t0 + spec[2] + 0.05);
-  }
+  if (kind !== "bell") return;
+  if (S.cook && S.cook.kind === "sleep") return;
+  const vol = 0.12 * (S.cook ? S.cook.volume : 1);
+  AudioClock.scheduleBellAt(AudioClock.nowSec(), vol, "bell");
 }
 
 const SLEEP_SOUNDS = [["off", "Off"], ["rain", "Rain"], ["waves", "Waves"], ["bowl", "Singing bowl"]];
@@ -2115,7 +2119,7 @@ async function cookSpeak() {
   c.paused = false; c.skip = false; c.status = ""; c.run = null;
   if (c.kind === "sleep") c.volume = Math.max(0.55, 1 - c.i * 0.08);       // the voice softens as you settle
   render(); markCookStep();
-  if (CALM.has(c.kind) && c.i === 0) tone("bell");
+  if (c.kind === "meditation" && c.i === 0) tone("bell");
   await say(c, it.text);
   if (S.cook !== c || S.gen !== gen || c.paused) return;
   const p = it.plan || {};
@@ -2147,25 +2151,23 @@ async function runSets(c, gen, it) {
   c.pace = await loadPace(c, c.i);
   const tempo = { down: (p.tempo && p.tempo.down) || 2, hold: (p.tempo && p.tempo.hold) || 0, up: (p.tempo && p.tempo.up) || 1 };
   const sets = p.sets || 1, reps = p.reps, rest = p.rest || 60;
-  c.run = { type: "reps", n: 0, of: reps, set: 1, sets, phase: "ready", left: 0, tempo, tempoDefault: !p.tempo, restDefault: !p.rest };
-  prefetchCues([t.down, t.upW, t.lastOne, ...Array.from({ length: Math.max(reps, 5) }, (_, k) => String(k + 1))]);
+  c.run = { type: "reps", n: 0, of: reps, set: 1, sets, phase: "ready", left: 0, tempo, tempoDefault: !p.tempo, restDefault: !p.rest, startedEffort: false };
+  prefetchCues([t.readyGo, t.timeUpWord, t.down, t.upW, t.lastOne, ...Array.from({ length: Math.max(reps, 5) }, (_, k) => String(k + 1))]);
   render();
-  await say(c, t.getReady);
-  if (S.cook !== c || S.gen !== gen || c.skip) return false;
-  const readyEv = [];
-  for (let k = 3; k >= 1; k--) {
-    const off = 3 - k;
-    readyEv.push({ offset: off, onAt: () => { c.run.phase = "ready"; c.run.left = k; renderGuideLive(); } });
-    readyEv.push({ offset: off, kind: "cue", text: String(k), vol: 0.72, label: `ready-${k}` });
-  }
-  if (!(await AudioClock.runTimeline(c, gen, readyEv, 3, (el) => { c.run.left = Math.max(0, 3 - el); renderGuideLive(); }))) return false;
   for (let set = 1; set <= sets; set++) {
     c.run.set = set;
+    c.run.phase = "ready";
+    c.run.startedEffort = false;
+    renderGuideLive();
+    await say(c, t.readyGo);
+    if (S.cook !== c || S.gen !== gen || c.skip) return false;
+    c.run.startedEffort = true;
+    AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, `set-${set}-start`);
     for (let n = 1; n <= reps; n++) {
       c.run.n = n;
       const phases = [["down", tempo.down], ["hold", tempo.hold], ["up", tempo.up]].filter(([, s]) => s > 0);
       const scale = c.pace.scale;
-      const gap = n < reps ? c.pace.gap : 0;
+      const gap = n < reps ? Math.max(0.8, c.pace.gap) : 0;
       const evs = [];
       let cur = 0;
       const segs = [];
@@ -2173,8 +2175,8 @@ async function runSets(c, gen, it) {
       for (const [ph, secs] of phases) {
         const dur = Math.max(0.8, secs * scale);
         const segStart = cur, segEnd = cur + dur;
-        segs.push({ ph, start: segStart, end: segEnd });
-        evs.push({ offset: segStart, onAt: () => { c.run.phase = ph; c.run.left = dur; renderGuideLive(); } });
+        segs.push({ ph, start: segStart, end: segEnd, total: dur });
+        evs.push({ offset: segStart, onAt: () => { c.run.phase = ph; c.run.left = dur; c.run.segTotal = dur; renderGuideLive(); } });
         if (n === 1 && set === 1 && ph !== "hold") {
           evs.push({ offset: segStart, kind: "cue", text: ph === "down" ? t.down : t.upW, vol: 0.85, label: ph });
         }
@@ -2183,25 +2185,27 @@ async function runSets(c, gen, it) {
       evs.push({ offset: cur, kind: "cue", text: String(n), vol: 0.85, label: `rep-${n}` });
       if (gap > 0) {
         const gapStart = cur, gapEnd = cur + gap;
-        segs.push({ ph: "gap", start: gapStart, end: gapEnd });
-        evs.push({ offset: gapStart, onAt: () => { c.run.phase = "gap"; c.run.left = gap; renderGuideLive(); } });
+        segs.push({ ph: "gap", start: gapStart, end: gapEnd, total: gap });
+        evs.push({ offset: gapStart, onAt: () => { c.run.phase = "gap"; c.run.left = gap; c.run.segTotal = gap; renderGuideLive(); } });
         cur = gapEnd;
       }
       const okRep = await AudioClock.runTimeline(c, gen, evs, cur, (el) => {
         const seg = segs.find((s) => el >= s.start && el <= s.end) || segs[segs.length - 1];
-        if (seg) { c.run.phase = seg.ph; c.run.left = Math.max(0, seg.end - el); }
+        if (seg) { c.run.phase = seg.ph; c.run.left = Math.max(0, seg.end - el); c.run.segTotal = seg.total; }
         renderGuideLive();
       });
       if (!okRep) return false;
     }
+    AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, `set-${set}-end`);
     if (set < sets) {
       c.run.phase = "rest";
       c.run.left = rest;
+      c.run.restTotal = rest;
       render();
-      await say(c, t.rest(rest));
+      await say(c, `${t.timeUpWord} ${t.rest(rest)} ${t.ui.nextUp(t.set(set + 1, sets))}`);
       if (S.cook !== c || S.gen !== gen) return false;
       const restEv = [];
-      for (let s = Math.min(5, rest); s >= 1; s--) {
+      for (let s = Math.min(3, rest); s >= 1; s--) {
         restEv.push({ offset: Math.max(0, rest - s), kind: "cue", text: String(s), vol: 0.72, label: `rest-${s}` });
       }
       const ok = await AudioClock.runTimeline(c, gen, restEv, rest, (_el, left) => {
@@ -2214,9 +2218,8 @@ async function runSets(c, gen, it) {
     }
   }
   c.run.phase = "done";
-  AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "workout-done");
   const nxt = nextStepHint(c);
-  await say(c, nxt ? `${t.wellDone(sets)} ${t.ui.nextUp(nxt)}` : t.wellDone(sets));
+  await say(c, nxt ? `${t.timeUpWord} ${t.wellDone(sets)} ${t.ui.nextUp(nxt)}` : `${t.timeUpWord} ${t.wellDone(sets)}`);
   return true;
 }
 
@@ -2226,8 +2229,9 @@ async function runBreath(c, gen, it) {
   const b = { in: p.breath.in || 4, hold: p.breath.hold || 0, out: p.breath.out || p.breath.in || 4, hold2: p.breath.hold2 || 0 };
   const cycles = p.cycles || 4;
   const maxBeat = Math.min(20, Math.max(b.in, b.hold, b.out, b.hold2, 8));
+  const sleepSilent = c.kind === "sleep" && !!c.sleepEnd;
   c.run = { type: "breath", phase: "in", left: b.in, cycle: 1, cycles, cyclesDefault: !p.cycles, b };
-  prefetchCues([t.in, t.out, t.hold, ...Array.from({ length: maxBeat }, (_, k) => String(k + 1))]);
+  if (!sleepSilent) prefetchCues([t.in, t.out, t.hold, ...Array.from({ length: maxBeat }, (_, k) => String(k + 1))]);
   render();
   for (let k = 1; k <= cycles; k++) {
     c.run.cycle = k;
@@ -2235,19 +2239,19 @@ async function runBreath(c, gen, it) {
     const evs = [];
     const segs = [];
     let cur = 0;
-    if (k === 1) evs.push({ offset: 0, kind: "bell", vol: 0.11, label: "breath-start" });
+    // Breathing gets ONLY a soft bell at the first round (never in sleep, never "Ready... and go")
+    if (k === 1 && !sleepSilent && c.kind === "breathing") evs.push({ offset: 0, kind: "bell", vol: 0.11, label: "breath-start" });
     for (const ph of ["in", "hold", "out", "hold2"]) {
       const secs = b[ph];
       if (!secs) continue;
       const dur = secs * scale;
       const beats = Math.max(1, Math.round(secs));
-      const beatSec = Math.max(0.8, dur / beats);
       const segStart = cur;
       const segEnd = cur + dur;
       segs.push({ ph, start: segStart, end: segEnd, dur });
       evs.push({ offset: segStart, onAt: () => { c.run.phase = ph; c.run.left = dur; setBreath(ph, dur); renderGuideLive(); } });
-      const word = ph === "in" ? t.in : ph === "out" ? t.out : t.hold;
-      if (c.sayEvery) {
+      if (!sleepSilent && c.sayEvery) {
+        const word = ph === "in" ? t.in : ph === "out" ? t.out : t.hold;
         evs.push({ offset: segStart, kind: "cue", text: word, vol: 0.78, label: `breath-${k}-${ph}` });
         let lastCueAt = segStart;
         for (let bt = 2; bt <= beats; bt++) {
@@ -2271,14 +2275,34 @@ async function runBreath(c, gen, it) {
     if (!ok) { setBreath(null, 0); return false; }
     if (k < cycles) {
       setBreath(null, 0);
-      if (c.sayEvery && t.betweenRounds) await say(c, t.betweenRounds);
+      if (!sleepSilent && c.sayEvery && t.betweenRounds) await say(c, t.betweenRounds);
       if (S.cook !== c || S.gen !== gen || c.skip) return false;
       if (!(await holdFor(350, c, gen))) return false;
     }
   }
   setBreath(null, 0);
-  await say(c, t.rounds(cycles));
+  if (!sleepSilent) await say(c, t.rounds(cycles));
   return true;
+}
+
+/** Build smooth counting cues for a hold/timer: <=10s counts every 2s (1,3,5...); >10s gives halfway + soft 5..1. */
+function buildHoldCues(dur, t, silent) {
+  const evs = [];
+  if (silent) return evs;
+  if (dur <= 10) {
+    for (let s = 1; s <= dur; s += 2) {
+      evs.push({ offset: Math.max(0, s - 1), kind: "cue", text: String(s), vol: 0.72, label: `hold-step-${s}` });
+    }
+  } else {
+    const half = Math.floor(dur / 2);
+    if (dur >= 14 && half > 5) {
+      evs.push({ offset: half, kind: "cue", text: t.halfway, vol: 0.76, label: "hold-halfway" });
+    }
+    for (let s = 5; s >= 1; s--) {
+      if (dur - s > 0) evs.push({ offset: dur - s, kind: "cue", text: String(s), vol: 0.70, label: `hold-end-${s}` });
+    }
+  }
+  return evs;
 }
 
 async function runHold(c, gen, it) {
@@ -2287,37 +2311,43 @@ async function runHold(c, gen, it) {
   const dur = p.hold || it.seconds || 30;
   const pageCue = norm(it.text || "");
   const hasPageSets = !!(p.sets || p.reps);
-  prefetchCues(["5", "4", "3", "2", "1"]);
+  const isWorkout = c.kind === "workout";
+  const sleepSilent = c.kind === "sleep" && !!c.sleepEnd;
+  if (!sleepSilent) {
+    prefetchCues([t.readyGo, t.timeUpWord, t.halfway, "5", "4", "3", "2", "1", "3", "7", "9"]);
+  }
   for (let side = 1; side <= sides; side++) {
-    if (side > 1) await say(c, t.sides);
-    if (!pageCue) await say(c, t.ui.suggestedHoldCue);
+    if (side > 1 && !sleepSilent) await say(c, t.sides);
+    if (!pageCue && !sleepSilent) await say(c, t.ui.suggestedHoldCue);
     if (S.cook !== c || S.gen !== gen || c.skip) return false;
     c.run = {
-      type: "hold", side, sides, left: dur, total: dur,
+      type: "hold", side, sides, left: dur, total: dur, startedEffort: false,
       instruction: pageCue || t.ui.suggestedHoldCue,
-      suggested: c.kind === "workout" && !hasPageSets ? t.ui.suggestedWorkout : "",
+      suggested: isWorkout && !hasPageSets ? t.ui.suggestedWorkout : "",
       nextLine: nextStepHint(c),
     };
     render();
-    const evs = [];
-    if (dur <= 10) {
-      for (let s = 1; s <= dur; s += 2) {
-        evs.push({ offset: Math.max(0, s - 1), kind: "cue", text: String(s), vol: 0.72, label: `hold-${s}` });
-      }
+    if (isWorkout) {
+      await say(c, dur > 10 ? `${spoken(dur)}. ${t.readyGo}` : t.readyGo);
+      if (S.cook !== c || S.gen !== gen || c.skip) return false;
+      c.run.startedEffort = true;
+      AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "hold-start");
     } else {
-      for (let s = 5; s >= 1; s--) {
-        evs.push({ offset: Math.max(0, dur - s), kind: "cue", text: String(s), vol: 0.72, label: `hold-end-${s}` });
-      }
+      c.run.startedEffort = true;
     }
+    const evs = buildHoldCues(dur, t, sleepSilent);
     const ok = await AudioClock.runTimeline(c, gen, evs, dur, (_el, left) => {
       c.run.left = left;
       renderGuideLive();
     });
     if (!ok) return false;
-    AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "hold-done");
+    if (isWorkout) {
+      AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "hold-done");
+      await say(c, t.timeUpWord);
+    }
   }
   const nxt = nextStepHint(c);
-  if (nxt) await say(c, t.ui.nextUp(nxt));
+  if (nxt && !sleepSilent) await say(c, t.ui.nextUp(nxt));
   return true;
 }
 
@@ -2330,7 +2360,8 @@ async function runQuiet(c, gen, seconds, isDefault) {
 async function finishCalm(c, gen) {
   const t = kt();
   c.run = { type: "end" };
-  tone("bell");
+  if (c.kind === "meditation") tone("bell");
+  if (c.kind === "sleep" && c.sleepEnd) { c.status = t.last; render(); return; }
   await say(c, c.kind === "sleep" ? t.sleepEnd : t.calmEnd);
   if (S.cook !== c || S.gen !== gen) return;
   c.status = t.last;
@@ -2409,17 +2440,7 @@ async function timeUp(t) {
   if (S.cook === c) { c.status = kt().more; render(); }
 }
 function chime() {
-  try {
-    const ctx = toneCtx();
-    if (!ctx) return;
-    [0, 0.35, 0.7].forEach((at) => {
-      const o = ctx.createOscillator(), gn = ctx.createGain();
-      o.frequency.value = 880;
-      gn.gain.setValueAtTime(0.18, ctx.currentTime + at);
-      gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.25);
-      o.connect(gn).connect(ctx.destination); o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.26);
-    });
-  } catch (_) { /* no sound device: the words still say time is up */ }
+  AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "cook-timer-done");
 }
 
 function cookCommand(cmd) {
@@ -2809,7 +2830,7 @@ function phaseText(c) {
   const r = c.run, t = kt();
   if (!r) return "";
   const left = Math.max(0, Math.ceil(r.left || 0));
-  if (r.phase === "ready") return `${t.getReady} ${left}`;
+  if (r.phase === "ready") return left > 0 ? `${t.getReady} ${left}` : t.readyGo;
   if (r.phase === "rest") return `${t.restLabel} · ${fmtTime(left)}`;
   if (r.phase === "gap") return t.nextRep;
   if (r.phase === "done") return t.wellDone(r.sets);
@@ -2823,7 +2844,7 @@ function guideStatus(c) {
   if (!r) return "";
   const left = Math.max(0, Math.ceil(r.left || 0));
   if (r.type === "reps") {
-    if (r.phase === "ready") return `${t.getReady} ${left}`;
+    if (r.phase === "ready") return left > 0 ? `${t.getReady} ${left}` : t.readyGo;
     if (r.phase === "rest") return `${t.restLabel} · ${fmtTime(left)} · ${t.setOf(Math.min(r.set + 1, r.sets), r.sets)}`;
     if (r.phase === "done") return t.wellDone(r.sets);
     const ph = r.phase === "down" ? t.down : r.phase === "up" ? t.upW : r.phase === "hold" ? t.hold : "";
