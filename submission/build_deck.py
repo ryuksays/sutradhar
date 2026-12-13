@@ -499,6 +499,7 @@ a {{ color:inherit; text-decoration:none; }}
       <ul class="big">
         <li><b>PDFs and research papers for students.</b> Read a paper aloud section by section, and ask what a part means.</li>
         <li><b>Android app.</b> The orb over any app. iPhone through a Safari extension and the Share sheet.</li>
+        <li><b>A voice that acts.</b> Beyond reading: pause a video, summarise, scroll, take a snapshot, dial a number, across apps.</li>
         <li><b>Sites plan.</b> Writers and publishers add the orb with one script. To be tested.</li>
       </ul>
     </div>

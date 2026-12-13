@@ -54,10 +54,10 @@ Maps every requirement from the Hack2skill email (11 Dec) to our verified files 
    0:00 Why: someone wrote this for you
    0:13 Shanta: tap the orb, it asks first, then reads the page itself
    0:28 Priya: Hindi in its own voice
-   0:41 Rahul: Cook with me, hands-free
-   0:55 Workout rep pacer
-   1:10 Breathing and sleep
-   1:23 Try it, and what's next (PDFs for students, roadmap)
+   0:40 Rahul: Cook with me, hands-free
+   0:54 Workout rep pacer
+   1:09 Breathing and sleep
+   1:22 Try it, and what's next (PDFs for students, roadmap)
 
    Team RyuksOne (Mohanish Ingole) · Hack2skill Build with Google Gemini (Dec 2026)
    ```
