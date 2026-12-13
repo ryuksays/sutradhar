@@ -429,8 +429,6 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         voice = req.voice or settings.tts_voices.get(req.lang) or settings.tts_voices["other"]
         if voice not in ALLOWED_VOICES:
             raise bad_input("That voice isn't available.")
-        if not limiter.allow("tts", _client_ip(request)):
-            raise rate_limited()
         origin = public_text.get(_hash(text))
         public = origin is not None
         # The guide's fixed cues ("Down", "Breathe in", rep numbers) are cached too: they repeat for everyone and carry
@@ -446,6 +444,9 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
                 if hit:
                     return Response(hit, media_type="audio/mpeg",
                                     headers={"X-Sutradhar-Cache": "hit", "X-Sutradhar-Model": label})
+        # Stored clips cost nothing, so only new speech counts against the per-address limit.
+        if not limiter.allow("tts", _client_ip(request)):
+            raise rate_limited()
         if settings.backend == "offline":
             raise tts_unavailable()
         if not await budget.take("tts"):
