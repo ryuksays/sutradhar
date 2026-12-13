@@ -1,0 +1,20 @@
+# Watchdog: every 3 hours, the live smoke test runs against the judges' link. A failure turns this workflow red,
+# and GitHub emails the repository owner, so a break is noticed even when nobody is looking. Free (GitHub Actions).
+name: live-watch
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - name: Live smoke (no warm-up, so it never uses the daily voice allowance for new clips)
+        run: |
+          URL="$(grep -E '^SERVICE_URL=' deploy/gcp.env | cut -d= -f2-)"
+          URL="${URL:-https://sutradhar-r4hz5pd4ra-el.a.run.app}"
+          python3 scripts/smoke_live.py "$URL"
