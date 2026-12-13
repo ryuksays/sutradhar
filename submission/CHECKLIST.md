@@ -40,7 +40,7 @@ Maps every requirement from the Hack2skill email (11 Dec) to our verified files 
    ```
 4. Paste the **Description** below:
    ```
-   Sutradhar is a floating glass orb that reads any web page aloud on the page itself: tap the orb, it asks what you want first, then lights each sentence in the page's own words — in English, Hindi and Marathi. Built to remove the screen roadblock between writers and readers.
+   People write for readers. Sutradhar brings the readers back. A small glass orb that reads any web page aloud, on the page itself: tap it, it asks what you want first, then reads the page's own words and lights each line. English, Hindi and Marathi.
 
    Try the live prototype (no install):
    https://sutradhar-r4hz5pd4ra-el.a.run.app
@@ -50,15 +50,14 @@ Maps every requirement from the Hack2skill email (11 Dec) to our verified files 
    Tell us what to build next: https://sutradhar-r4hz5pd4ra-el.a.run.app/help
    Public GitHub repo: https://github.com/ryuksays/sutradhar
 
-   What is shown (all built & live, narrated by Sutradhar's live /api/tts Kore voice):
-   0:00 Everyday moments (tired eyes, busy hands, Hindi/Marathi commuters)
-   0:13 News sample — asks first, skips clutter, lights each line on the page
-   0:28 Hindi sample — native Hindi narration on the page
-   0:41 Cook with me — ingredients check, one step at a time, timers and recipe check cues
-   0:54 Workout — rep pacer with adjustable speed, gap and saved routines
-   1:09 Breathing & Sleep — counted 4-7-8 breathing orb and 15-minute sleep fade-out
-   1:22 Minimal, Liquid & Clear glass looks — WCAG AA contrast-checked
-   1:31 Links & Built with Google Gemini
+   What is shown (real screen recordings of the live link, narrated by Google Chirp 3 HD):
+   0:00 Why: someone wrote this for you
+   0:13 Shanta: tap the orb, it asks first, then reads the page itself
+   0:28 Priya: Hindi in its own voice
+   0:41 Rahul: Cook with me, hands-free
+   0:55 Workout rep pacer
+   1:10 Breathing and sleep
+   1:23 Try it, and what's next (PDFs for students, roadmap)
 
    Team RyuksOne (Mohanish Ingole) · Hack2skill Build with Google Gemini (Dec 2026)
    ```

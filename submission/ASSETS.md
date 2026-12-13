@@ -27,3 +27,6 @@ Every third-party and generated asset used in `submission/` and `video/` is docu
 - **528M Hindi (43.6%) & 83M Marathi (6.9%) native speakers:** Census of India 2011.
 - **870M Indic-language internet users (98% of active users):** IAMAI & Kantar *Internet in India* Report.
 - **1.09B Indian internet subscribers (base for ~220M hands-busy estimate at 20%):** TRAI Yearly Performance Indicators (March 2026); arithmetic explicitly labelled as an estimate on Slide 3.
+
+## Added 13 Dec 2026 (rework)
+- Fraunces (variable, roman and italic) by The Fraunces Project Authors, SIL Open Font License 1.1 (`video/fonts/OFL-Fraunces.txt`), from github.com/google/fonts. Used for headlines in the deck and video plates.

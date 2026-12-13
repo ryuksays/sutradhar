@@ -47,7 +47,24 @@ TOKENS_PATH = ROOT / "design" / "tokens.json"
 
 BASE = "https://sutradhar-r4hz5pd4ra-el.a.run.app"
 PHONE_VP = {"width": 390, "height": 844}
-RECORD_SIZE = {"width": 390, "height": 844}
+# Recorded at device pixels (2x) so the zoomed view stays sharp; the page layout is the same 390x844 phone.
+RECORD_SIZE = {"width": 780, "height": 1688}
+
+# Zoomed screen panel (13 Dec rework: "zoomed-in app usage, not a small phone frame").
+# The phone screen is scaled 2.2x and shown through a tall window that pans to where the action is.
+ZOOM_W, ZOOM_H = 858, 1856            # 390x844 css px * 2.2 (even numbers for x264)
+PANEL_W, PANEL_H = 858, 1016          # window onto the zoomed screen (about 55% of the screen height)
+PANEL_X, PANEL_Y = 982, 32            # right side of the 1920x1080 frame
+PAN_TRAVEL = ZOOM_H - PANEL_H         # 840 px of vertical travel
+# Per scene: (scene time s, view position 0 = top of screen, 1 = bottom). Moves ease between points over 0.8 s.
+# Measured on the 13 Dec 18:00 cut: the ask card and guide sheets sit low, lit lines sit high once reading starts.
+PAN_KEYS = {
+    "news": [(0.0, 1.0), (5.6, 1.0), (6.4, 0.32), (10.8, 0.32), (11.6, 0.45)],
+    "hindi": [(0.0, 1.0), (4.6, 1.0), (5.4, 0.30), (9.8, 0.30), (10.6, 0.42)],
+    "recipe": [(0.0, 0.35), (1.0, 0.35), (1.8, 0.72)],
+    "workout": [(0.0, 0.72)],
+    "breathing": [(0.0, 0.40), (1.2, 0.40), (2.0, 0.84)],
+}
 STATE_EXPR = "window.Sutradhar ? window.Sutradhar._state() : null"
 
 HIT_JS = """(el) => {
@@ -58,7 +75,28 @@ HIT_JS = """(el) => {
   return { x, y, ok: !!hit && (hit === el || el.contains(hit)) };
 }"""
 
-LIVE_SCENES = ("news", "hindi", "recipe", "workout", "breathing", "looks")
+# "looks" (three glass looks) was cut from the 13 Dec rework: design detail, not what the tool does. Its capture code stays.
+LIVE_SCENES = ("news", "hindi", "recipe", "workout", "breathing")
+
+
+def pan_expr(sid: str) -> str:
+    """ffmpeg crop y-expression (in zoomed px) that eases between PAN_KEYS points with smoothstep over 0.8 s."""
+    keys = PAN_KEYS.get(sid) or [(0.0, 0.7)]
+    for t, f in keys:
+        if not (0.0 <= f <= 1.0) or t < 0:
+            raise ValueError(f"bad pan key for {sid}: {(t, f)}")
+    y = lambda f: f"{f * PAN_TRAVEL:.1f}"
+    expr = y(keys[0][1])
+    # Build from the first key forward: after each later key's start, blend from the previous value to the new one.
+    for (t0, f0), (t1, f1) in zip(keys, keys[1:]):
+        if f0 == f1:
+            continue
+        start = max(t0, t1 - 0.8)
+        dur = max(0.2, t1 - start)
+        s = f"clip((t-{start:.2f})/{dur:.2f}\\,0\\,1)"
+        smooth = f"({s}*{s}*(3-2*{s}))"
+        expr = f"if(lt(t\\,{start:.2f})\\,{expr}\\,{y(f0)}+({y(f1)}-{y(f0)})*{smooth})"
+    return expr
 
 
 def log(msg: str) -> None:
@@ -287,29 +325,31 @@ def build_scene_plan() -> list[dict]:
     news_line = news_map["blocks"][0]["speak"]
     hi_line = hi_map["blocks"][0]["speak"]
 
+    # Narration ("speak") is unchanged from the 13 Dec 18:00 cut, so `narrate` reuses every stored clip (no new voice units).
+    # On-screen words were rewritten for the 13 Dec rework: shorter, plainer, one idea per scene.
     scenes = [
         {
             "id": "opening",
             "kind": "opening",
-            "kicker": "EVERYDAY MOMENTS",
-            "title": "When reading a screen gets hard.",
-            "sub": "Tired eyes at night · Flour on your hands · A crowded train",
+            "kicker": "",
+            "title": "",
+            "sub": "",
             "lang": "en",
             "speak": "Some of us can't read a screen easily. Tired eyes at night, flour on your hands, or a crowded train in your own language. I'm Sutradhar. I read the page for you.",
-            "caption": "Tired eyes at night · Hands busy · Not your language. Meet Sutradhar.",
+            "caption": "",
             "min_dur": 13.5,
         },
         {
             "id": "news",
             "kind": "phone",
             "clip": "news.webm",
-            "kicker": "01 · ASKS FIRST, READS IN PLACE",
-            "title": "Tap the orb. It asks before reading.",
-            "sub": "Lights each sentence on the real page. Skips ads, menus and comments.",
+            "kicker": "Shanta, 68 · the news at night",
+            "title": "Tap the orb. It asks first.",
+            "sub": "Then it reads the page itself, one lit line at a time. Menus, ads and comments are skipped.",
             "lang": "en",
             "sample_prime": "news-en",
             "speak": news_line,
-            "caption": "It asks first, then reads the page itself — skipping ads and comments.",
+            "caption": "Now reading the article's own words, aloud.",
             "trim_start": 0.3,
             "min_dur": 15.0,
         },
@@ -317,13 +357,13 @@ def build_scene_plan() -> list[dict]:
             "id": "hindi",
             "kind": "phone",
             "clip": "hindi.webm",
-            "kicker": "02 · ENGLISH, HINDI & MARATHI",
-            "title": "Your language, not translated English.",
-            "sub": "Reads and takes Chrome voice commands in English, Hindi and Marathi.",
+            "kicker": "Priya, 27 · a crowded train",
+            "title": "हिन्दी, मराठी, English.",
+            "sub": "Her language, read in its own voice. Not English turned into Hindi.",
             "lang": "hi",
             "sample_prime": "article-hi",
             "speak": hi_line,
-            "caption": "हिन्दी और मराठी में भी। · Hindi and Marathi too.",
+            "caption": "हिन्दी लेख, अपनी आवाज़ में।",
             "trim_start": 0.3,
             "min_dur": 13.0,
         },
@@ -331,12 +371,12 @@ def build_scene_plan() -> list[dict]:
             "id": "recipe",
             "kind": "phone",
             "clip": "recipe.webm",
-            "kicker": "03 · COOK WITH ME, HANDS-FREE",
-            "title": "Timers and cues from the recipe itself.",
-            "sub": "Say start, next or repeat, or ask \"how much salt?\". Answers come from the recipe.",
+            "kicker": "Rahul, 34 · flour on his hands",
+            "title": "Say “next”. It waits for you.",
+            "sub": "One step at a time. Timers start when you say so. Checks come from the recipe's own words.",
             "lang": "en",
             "speak": "Hands busy? Say next, wait or repeat. I keep time, and tell you what to check, in the recipe's own words.",
-            "caption": "Hands busy? Say next, wait or repeat. Keeps time and reads what to check.",
+            "caption": "“Hands busy? Say next, wait or repeat.”",
             "trim_start": 0.4,
             "min_dur": 14.0,
         },
@@ -344,12 +384,12 @@ def build_scene_plan() -> list[dict]:
             "id": "workout",
             "kind": "phone",
             "clip": "workout.webm",
-            "kicker": "04 · WORKOUT REP PACER",
-            "title": "Paces every rep. Remembers your speed.",
-            "sub": "Reads tempo from the page. Say slower or widen the gap between reps.",
+            "kicker": "Same page, mid-workout",
+            "title": "It counts the reps for you.",
+            "sub": "Tempo comes from the page. Too fast? Say “slower”. It remembers your pace.",
             "lang": "en",
             "speak": "Working out? I pace every rep from the page. Too fast? Say slower, or widen the gap between reps. I remember your pace.",
-            "caption": "Paces every rep from the page. Say slower or widen the gap — remembered next time.",
+            "caption": "“Too fast? Say slower.”",
             "trim_start": 3.5,
             "min_dur": 15.5,
         },
@@ -357,27 +397,14 @@ def build_scene_plan() -> list[dict]:
             "id": "breathing",
             "kind": "phone",
             "clip": "breathing.webm",
-            "kicker": "05 · BREATHING & SLEEP",
-            "title": "A breathing orb and a gentle fade-out.",
-            "sub": "4-7-8 rhythm with round counts, plus a 15-minute sleep wind-down timer.",
+            "kicker": "Late at night",
+            "title": "Breathe with it. Then sleep.",
+            "sub": "A counted 4-7-8 rhythm, a softer voice, and a sleep timer that fades out.",
             "lang": "en",
             "speak": "Breathing and sleep get a calmer voice, a breathing orb, and a sleep timer that fades out.",
-            "caption": "Breathing and sleep get a calmer voice, a breathing orb, and a sleep timer.",
+            "caption": "“A calmer voice, a breathing orb, a sleep timer.”",
             "trim_start": 1.2,
             "min_dur": 13.0,
-        },
-        {
-            "id": "looks",
-            "kind": "phone",
-            "clip": "looks.webm",
-            "kicker": "06 · THREE WCAG-CHECKED LOOKS",
-            "title": "Minimal, liquid, or clear glass.",
-            "sub": "Every colour pair passes WCAG AA contrast checks across light and dark pages.",
-            "lang": "en",
-            "speak": "Minimal, liquid, or clear glass. Always readable.",
-            "caption": "Minimal, liquid, or clear glass — always readable, WCAG AA contrast-checked.",
-            "trim_start": 0.4,
-            "min_dur": 9.5,
         },
     ]
 
@@ -405,10 +432,10 @@ def build_scene_plan() -> list[dict]:
             "kind": "endcard",
             "kicker": "BUILT WITH GOOGLE GEMINI",
             "title": "Sutradhar",
-            "sub": "Gemini finds what matters. Sutradhar reads the page's own words.",
+            "sub": "People write for readers. Sutradhar brings the readers back.",
             "lang": "en",
             "speak": "Gemini finds what matters. I read the page's own words. Try me at the link below.",
-            "caption": "Gemini finds what matters. I read the page's own words. Try it live below.",
+            "caption": "",
             "min_dur": 12.0,
         }
     )
@@ -535,228 +562,147 @@ def b64_font(name: str) -> str:
 
 
 def render_plates(scenes: list[dict], plates_dir: Path) -> None:
-    """Render 1920x1080 PNG overlays & cards using Chromium + Noto Sans / Devanagari for flawless shaping."""
+    """Render 1920x1080 plates (13 Dec rework): editorial type (Fraunces + Noto Sans), one accent, no badges or glows.
+
+    Phone scenes: text on the left, a zoomed window onto the real screen recording on the right (PANEL_* constants);
+    panel-mask.png rounds the window's corners and draws its edge over the video.
+    """
     plates_dir.mkdir(parents=True, exist_ok=True)
     tokens = json.loads(TOKENS_PATH.read_text(encoding="utf-8"))
     c = tokens["global"]["color"]
+    paper, ink, ink2, mute, rule = c["paper-50"], c["ink-950"], c["ink-700"], c["ink-500"], c["ink-100"]
+    accent, accent_lt = c["amber-600"], c["amber-400"]
 
     f_reg = b64_font("NotoSans-Regular.ttf")
     f_semi = b64_font("NotoSans-SemiBold.ttf")
     f_dreg = b64_font("NotoSansDevanagari-Regular.ttf")
     f_dsemi = b64_font("NotoSansDevanagari-SemiBold.ttf")
+    f_serif = b64_font("Fraunces-VF.ttf")
+    f_serif_i = b64_font("Fraunces-Italic-VF.ttf")
 
     base_css = f"""
     @font-face {{ font-family:'Noto Sans'; font-weight:400; src:url('{f_reg}') format('truetype'); }}
     @font-face {{ font-family:'Noto Sans'; font-weight:600; src:url('{f_semi}') format('truetype'); }}
     @font-face {{ font-family:'Noto Sans Devanagari'; font-weight:400; src:url('{f_dreg}') format('truetype'); }}
     @font-face {{ font-family:'Noto Sans Devanagari'; font-weight:600; src:url('{f_dsemi}') format('truetype'); }}
+    @font-face {{ font-family:'Fraunces'; font-weight:100 900; font-style:normal; src:url('{f_serif}') format('truetype'); }}
+    @font-face {{ font-family:'Fraunces'; font-weight:100 900; font-style:italic; src:url('{f_serif_i}') format('truetype'); }}
     * {{ box-sizing:border-box; margin:0; padding:0; }}
-    html, body {{
-      width:1920px; height:1080px; overflow:hidden;
-      font-family:'Noto Sans','Noto Sans Devanagari',sans-serif;
-      color:{c['ink-950']};
-    }}
+    html, body {{ width:1920px; height:1080px; overflow:hidden;
+      font-family:'Noto Sans','Noto Sans Devanagari',sans-serif; color:{ink}; }}
+    .serif {{ font-family:'Fraunces','Noto Sans Devanagari',serif; font-variation-settings:'SOFT' 50, 'WONK' 0;
+      font-optical-sizing:auto; letter-spacing:-0.015em; }}
+    .orb {{ border-radius:50%; background:radial-gradient(circle at 35% 30%,#3A404B,#121418 70%);
+      border:2px solid rgba(242,181,68,0.85); display:flex; align-items:center; justify-content:center; }}
+    .orb i {{ display:block; border-radius:50%; background:{accent_lt}; }}
+    .sub {{ position:absolute; left:0; right:0; bottom:64px; text-align:center; }}
+    .sub span {{ display:inline-block; background:rgba(11,13,16,0.78); color:#fff; font-size:30px; line-height:1.4;
+      padding:10px 26px; border-radius:10px; }}
     """
 
-    def caption_html(text: str) -> str:
-        return f"""
-        <div style="position:absolute;left:120px;right:120px;bottom:42px;display:flex;justify-content:center;">
-          <div style="background:rgba(18,20,24,0.92);color:#FFFFFF;border:1px solid rgba(255,255,255,0.16);
-                      border-radius:18px;padding:18px 34px;font-size:30px;line-height:1.45;font-weight:600;
-                      box-shadow:0 16px 38px rgba(11,13,16,0.28);text-align:center;max-width:1620px;">
-            {html.escape(text)}
-          </div>
-        </div>"""
+    def subtitle(text: str) -> str:
+        return f'<div class="sub"><span>{html.escape(text)}</span></div>' if text else ""
+
+    def shot(page, doc: str, out: Path) -> None:
+        page.set_content(doc, wait_until="load")
+        page.evaluate("() => document.fonts.ready")
+        page.screenshot(path=str(out))
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
 
-        # Opening 3-beat kinetic cards + hero reveal (rendered as 4 crisp 1920x1080 stills)
+        # Opening: four beats, each timed to one spoken phrase; the subtitle is the spoken words.
         opening_beats = [
-            (
-                "opening-0.png",
-                "SHANTA · 68 · LOW VISION",
-                "Squinting at a cluttered news page at night.",
-                "Tiny text, bright pop-ups, menus read aloud before the story.",
-                "Some of us can't read a screen easily.",
-            ),
-            (
-                "opening-1.png",
-                "RAHUL · 34 · HANDS BUSY",
-                "Flour on his hands. Mid-workout.",
-                "Can't touch the phone to scroll a recipe or count reps.",
-                "Tired eyes at night, flour on your hands,",
-            ),
-            (
-                "opening-2.png",
-                "PRIYA · 27 · COMMUTER",
-                "On a crowded train, wanting her own language.",
-                "हिन्दी और मराठी — natural narration, not translated English.",
-                "or a crowded train in your own language.",
-            ),
-            (
-                "opening-3.png",
-                "MEET SUTRADHAR",
-                "One glass orb. Reads any page, on the page itself.",
-                "Asks what you want first · Lights every line · English, हिन्दी, मराठी",
-                "I'm Sutradhar. I read the page for you.",
-            ),
+            ("opening-0.png", True, "", "Someone wrote this<br>for you.",
+             "Not everyone can read it off a screen.", "Some of us can't read a screen easily."),
+            ("opening-1.png", False, "Shanta, 68 &nbsp;·&nbsp; Rahul, 34", "Tired eyes.<br>Busy hands.",
+             "The news at night. A recipe with flour on his fingers.", "Tired eyes at night, flour on your hands,"),
+            ("opening-2.png", False, "Priya, 27", "Her own language,<br>on a crowded train.",
+             "हिन्दी &nbsp;·&nbsp; मराठी &nbsp;·&nbsp; English", "or a crowded train in your own language."),
+            ("opening-3.png", True, "", "Sutradhar",
+             "The storyteller for any web page.", "I'm Sutradhar. I read the page for you."),
         ]
-        for fname, kicker, headline, sub, cap in opening_beats:
-            is_dark = fname in ("opening-0.png", "opening-3.png")
-            bg = c["ink-950"] if is_dark else c["paper-50"]
-            fg = c["white"] if is_dark else c["ink-950"]
-            sub_c = c["ink-200"] if is_dark else c["ink-500"]
-            orb_html = ""
-            if fname == "opening-3.png":
-                orb_html = """<div style="width:92px;height:92px;border-radius:50%;margin:0 auto 30px auto;
-                  background:radial-gradient(circle at 35% 30%,#3A404B,#121418 70%);
-                  border:2.5px solid rgba(242,181,68,0.8);
-                  box-shadow:0 0 0 14px rgba(242,181,68,0.14),0 18px 40px rgba(0,0,0,0.45);
-                  display:flex;align-items:center;justify-content:center;">
-                  <div style="width:24px;height:24px;border-radius:50%;background:#F2B544;"></div></div>"""
+        for fname, dark, kicker, headline, line, spoken in opening_beats:
+            bg, fg, sc = (ink, "#FFFFFF", c["ink-300"]) if dark else (paper, ink, mute)
+            orb = ('<div class="orb" style="width:96px;height:96px;margin:0 auto 40px auto;"><i style="width:26px;height:26px;"></i></div>'
+                   if fname == "opening-3.png" else "")
+            kick = (f'<div style="font-size:26px;color:{accent if not dark else accent_lt};margin-bottom:28px;">{kicker}</div>'
+                    if kicker else "")
             doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>{base_css}
-            body {{ background:{bg}; position:relative; display:flex; align-items:center; justify-content:center; }}
-            .glow {{ position:absolute; width:900px; height:900px; border-radius:50%;
-              background:radial-gradient(circle, rgba(242,181,68,{0.18 if is_dark else 0.14}) 0%, rgba(242,181,68,0) 68%); }}
+            body {{ background:{bg}; display:flex; align-items:center; justify-content:center; }}
             </style></head><body>
-              <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{c['amber-600']},{c['amber-400']},rgba(242,181,68,0.1));"></div>
-              <div class="glow"></div>
-              <div style="position:relative;z-index:2;text-align:center;max-width:1440px;padding:0 80px 90px 80px;">
-                {orb_html}
-                <div style="font-size:22px;font-weight:600;letter-spacing:0.14em;color:{c['amber-400'] if is_dark else c['amber-600']};margin-bottom:22px;">{html.escape(kicker)}</div>
-                <div style="font-size:74px;font-weight:600;line-height:1.12;letter-spacing:-0.025em;color:{fg};margin-bottom:24px;">{html.escape(headline)}</div>
-                <div style="font-size:32px;line-height:1.45;color:{sub_c};">{html.escape(sub)}</div>
+              <div style="text-align:center;max-width:1500px;margin-top:-60px;">
+                {orb}{kick}
+                <div class="serif" style="font-size:{124 if fname == 'opening-3.png' else 104}px;font-weight:420;line-height:1.06;color:{fg};margin-bottom:30px;">{headline}</div>
+                <div style="font-size:34px;line-height:1.45;color:{sc};">{line}</div>
               </div>
-              {caption_html(cap)}
+              {subtitle(spoken)}
             </body></html>"""
-            page.set_content(doc, wait_until="load")
-            page.evaluate("() => document.fonts.ready")
-            page.screenshot(path=str(plates_dir / fname))
+            shot(page, doc, plates_dir / fname)
 
-        # Phone-scene plates: full 1920x1080 backdrop with bezel frame at exact coordinates (x=1220, y=68, w=388, h=840)
-        # Phone video overlays cleanly inside at x=1232, y=80, w=364, h=788 (exact 390:844 aspect ratio!)
+        # Phone scenes: words left, zoomed live screen right.
         for sc in scenes:
             if sc["kind"] != "phone":
                 continue
-            vsrc = sc.get("voice_source", "")
-            if "gemini" in vsrc:
-                badge_txt, badge_dot = "Voice: Stored Gemini clip (Kore)", c["mint-300"]
-            elif "chirp3-hd" in vsrc:
-                badge_txt, badge_dot = "Voice: Google Chirp 3 HD (Kore)", c["mint-300"]
-            else:
-                badge_txt, badge_dot = "Live site · Draft voice", c["amber-400"]
             doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>{base_css}
-            body {{ background:{c['paper-50']}; position:relative; }}
+            body {{ background:{paper}; position:relative; }}
             </style></head><body>
-              <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{c['amber-600']},{c['amber-400']},rgba(242,181,68,0.12));"></div>
-              <div style="position:absolute;left:1100px;top:140px;width:640px;height:640px;border-radius:50%;
-                          background:radial-gradient(circle, rgba(242,181,68,0.20) 0%, rgba(242,181,68,0) 70%);"></div>
-
-              <!-- Editorial left stage -->
-              <div style="position:absolute;left:110px;top:160px;width:960px;">
-                <div style="display:inline-flex;align-items:center;gap:14px;margin-bottom:34px;">
-                  <div style="width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3A404B,#121418 70%);
-                              border:2px solid rgba(242,181,68,0.75);display:flex;align-items:center;justify-content:center;">
-                    <div style="width:12px;height:12px;border-radius:50%;background:{c['amber-400']};"></div>
-                  </div>
-                  <span style="font-size:22px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:{c['ink-500']};">Sutradhar</span>
-                </div>
-                <div style="font-size:22px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:{c['amber-600']};margin-bottom:18px;">
-                  {html.escape(sc['kicker'])}
-                </div>
-                <div style="font-size:62px;font-weight:600;line-height:1.12;letter-spacing:-0.025em;color:{c['ink-950']};margin-bottom:24px;">
-                  {html.escape(sc['title'])}
-                </div>
-                <div style="width:78px;height:5px;border-radius:99px;background:{c['amber-600']};margin-bottom:26px;"></div>
-                <div style="font-size:30px;line-height:1.48;color:{c['ink-700']};max-width:860px;margin-bottom:36px;">
-                  {html.escape(sc['sub'])}
-                </div>
-                <div style="display:inline-flex;align-items:center;gap:12px;background:rgba(18,20,24,0.90);color:#FFFFFF;
-                            padding:12px 24px;border-radius:999px;font-size:21px;font-weight:600;border:1px solid rgba(255,255,255,0.16);">
-                  <span style="width:10px;height:10px;border-radius:50%;background:{badge_dot};"></span>
-                  {html.escape(badge_txt)}
-                </div>
+              <div style="position:absolute;left:96px;top:72px;display:flex;align-items:center;gap:14px;">
+                <div class="orb" style="width:36px;height:36px;"><i style="width:10px;height:10px;"></i></div>
+                <span class="serif" style="font-size:30px;font-weight:500;color:{ink};">Sutradhar</span>
               </div>
-
-              <!-- Phone bezel housing (video sits at x=1232, y=80, w=364, h=788) -->
-              <div style="position:absolute;left:1218px;top:66px;width:392px;height:816px;border-radius:42px;
-                          background:#0B0D10;box-shadow:0 30px 64px rgba(11,13,16,0.24),0 6px 18px rgba(11,13,16,0.14);
-                          border:2px solid rgba(255,255,255,0.16);"></div>
-
-              {caption_html(sc['caption'])}
+              <div style="position:absolute;left:96px;top:290px;width:800px;">
+                <div style="font-size:26px;color:{accent};margin-bottom:22px;">{html.escape(sc['kicker'])}</div>
+                <div class="serif" style="font-size:80px;font-weight:440;line-height:1.06;color:{ink};margin-bottom:34px;">{html.escape(sc['title'])}</div>
+                <div style="font-size:31px;line-height:1.5;color:{ink2};max-width:760px;">{html.escape(sc['sub'])}</div>
+              </div>
+              <div style="position:absolute;left:96px;bottom:150px;width:800px;border-top:1.5px solid {rule};padding-top:26px;">
+                <div class="serif" style="font-style:italic;font-size:36px;font-weight:400;line-height:1.35;color:{ink};">{html.escape(sc['caption'])}</div>
+              </div>
+              <div style="position:absolute;left:96px;bottom:72px;font-size:21px;color:{mute};">Real screen recording &nbsp;·&nbsp; live link, sample page</div>
+              <div style="position:absolute;left:{PANEL_X}px;top:{PANEL_Y}px;width:{PANEL_W}px;height:{PANEL_H}px;border-radius:28px;
+                          box-shadow:0 24px 60px rgba(11,13,16,0.16),0 4px 14px rgba(11,13,16,0.08);background:#fff;"></div>
             </body></html>"""
-            page.set_content(doc, wait_until="load")
-            page.evaluate("() => document.fonts.ready")
-            page.screenshot(path=str(plates_dir / f"plate-{sc['id']}.png"))
+            shot(page, doc, plates_dir / f"plate-{sc['id']}.png")
 
-        # End card (exact required links + Built with Google Gemini + /help prompt)
-        end_sc = [s for s in scenes if s["kind"] == "endcard"][0]
-        end_doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>{base_css}
-        body {{ background:{c['ink-950']}; color:{c['white']}; position:relative; display:flex; align-items:center; justify-content:center; }}
+        # End card: what it is for, where to try it, what's next (honestly labelled).
+        doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>{base_css}
+        body {{ background:{ink}; color:#fff; position:relative; }}
+        .row {{ display:flex; gap:28px; font-size:31px; line-height:1.4; margin-bottom:20px; }}
+        .row b {{ width:250px; flex:none; font-weight:400; color:{c['ink-300']}; }}
         </style></head><body>
-          <div style="position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{c['amber-600']},{c['amber-400']},rgba(242,181,68,0.1));"></div>
-          <div style="position:absolute;width:1000px;height:1000px;border-radius:50%;
-                      background:radial-gradient(circle, rgba(242,181,68,0.16) 0%, rgba(242,181,68,0) 68%);"></div>
-          <div style="position:relative;z-index:2;text-align:center;max-width:1540px;padding:0 80px 80px 80px;">
-            <div style="width:86px;height:86px;border-radius:50%;margin:0 auto 24px auto;
-                        background:radial-gradient(circle at 35% 30%,#3A404B,#121418 70%);
-                        border:2.5px solid rgba(242,181,68,0.85);
-                        box-shadow:0 0 0 14px rgba(242,181,68,0.14);
-                        display:flex;align-items:center;justify-content:center;">
-              <div style="width:22px;height:22px;border-radius:50%;background:{c['amber-400']};"></div>
+          <div style="position:absolute;left:150px;top:150px;width:1620px;">
+            <div style="display:flex;align-items:center;gap:22px;margin-bottom:34px;">
+              <div class="orb" style="width:70px;height:70px;"><i style="width:18px;height:18px;"></i></div>
+              <span class="serif" style="font-size:84px;font-weight:440;">Sutradhar</span>
             </div>
-            <div style="display:inline-flex;align-items:center;gap:10px;padding:8px 22px;border-radius:999px;
-                        background:rgba(242,181,68,0.14);border:1px solid rgba(242,181,68,0.45);
-                        color:{c['amber-300']};font-size:22px;font-weight:600;margin-bottom:22px;">
-              Built with Google Gemini
-            </div>
-            <div style="font-size:78px;font-weight:600;letter-spacing:-0.025em;line-height:1.08;margin-bottom:16px;">Sutradhar</div>
-            <div style="font-size:32px;color:{c['ink-200']};margin-bottom:44px;">Gemini finds what matters. Sutradhar reads the page's own words.</div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:1360px;margin:0 auto 28px auto;text-align:left;">
-              <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:20px;padding:24px 30px;">
-                <div style="font-size:18px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:{c['amber-300']};margin-bottom:8px;">Try Live Prototype</div>
-                <div style="font-size:28px;font-weight:600;color:#FFFFFF;">https://sutradhar-r4hz5pd4ra-el.a.run.app</div>
-              </div>
-              <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);border-radius:20px;padding:24px 30px;">
-                <div style="font-size:18px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;color:{c['amber-300']};margin-bottom:8px;">Public GitHub Repository</div>
-                <div style="font-size:28px;font-weight:600;color:#FFFFFF;">https://github.com/ryuksays/sutradhar</div>
-              </div>
-            </div>
-
-            <div style="display:inline-block;background:rgba(242,181,68,0.12);border:1px solid rgba(242,181,68,0.35);
-                        border-radius:16px;padding:18px 32px;font-size:25px;color:#FFFFFF;">
-              Questions or ideas? Tell us what to build next:
-              <strong style="color:{c['amber-300']};">https://sutradhar-r4hz5pd4ra-el.a.run.app/help</strong>
-            </div>
+            <div class="serif" style="font-size:58px;font-weight:380;line-height:1.18;margin-bottom:70px;max-width:1500px;">
+              People write for readers.<br><span style="color:{accent_lt};">Sutradhar brings the readers back.</span></div>
+            <div class="row"><b>Try it, no install</b><span>sutradhar-r4hz5pd4ra-el.a.run.app</span></div>
+            <div class="row"><b>Code</b><span>github.com/ryuksays/sutradhar</span></div>
+            <div class="row"><b>Next</b><span>PDFs and research papers, read aloud for students <span style="color:{c['ink-300']};">(roadmap, not built yet)</span></span></div>
           </div>
-          {caption_html(end_sc['caption'])}
+          <div style="position:absolute;left:150px;bottom:80px;font-size:22px;color:{c['ink-300']};">
+            Built with Google Gemini &nbsp;·&nbsp; Voice today: Google Chirp 3 HD &nbsp;·&nbsp; Team RyuksOne, Mohanish Ingole</div>
         </body></html>"""
-        page.set_content(end_doc, wait_until="load")
-        page.evaluate("() => document.fonts.ready")
-        page.screenshot(path=str(plates_dir / "plate-endcard.png"))
+        shot(page, doc, plates_dir / "plate-endcard.png")
 
-        # Transparent bezel mask PNG (cuts clean rounded corners over the overlaid phone video!)
-        mask_doc = """<!doctype html><html><head><meta charset="utf-8"><style>
-        html,body{margin:0;padding:0;width:392px;height:816px;background:transparent;overflow:hidden;}
+        # Panel mask: paper-coloured corners outside a rounded window, plus a hairline edge, drawn over the video.
+        mask_doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>
+        html,body{{margin:0;padding:0;width:{PANEL_W}px;height:{PANEL_H}px;background:transparent;overflow:hidden;}}
         </style></head><body>
-          <svg width="392" height="816" viewBox="0 0 392 816" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <mask id="cut">
-                <rect width="392" height="816" fill="white"/>
-                <rect x="14" y="14" width="364" height="788" rx="30" ry="30" fill="black"/>
-              </mask>
-            </defs>
-            <rect width="392" height="816" rx="42" ry="42" fill="#0B0D10" mask="url(#cut)"/>
-            <rect x="1" y="1" width="390" height="814" rx="41" ry="41" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
-            <rect x="14" y="14" width="364" height="788" rx="30" ry="30" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="1.5"/>
+          <svg width="{PANEL_W}" height="{PANEL_H}" viewBox="0 0 {PANEL_W} {PANEL_H}" xmlns="http://www.w3.org/2000/svg">
+            <defs><mask id="cut"><rect width="{PANEL_W}" height="{PANEL_H}" fill="white"/>
+              <rect width="{PANEL_W}" height="{PANEL_H}" rx="28" ry="28" fill="black"/></mask></defs>
+            <rect width="{PANEL_W}" height="{PANEL_H}" fill="{paper}" mask="url(#cut)"/>
+            <rect x="0.75" y="0.75" width="{PANEL_W - 1.5}" height="{PANEL_H - 1.5}" rx="27.5" ry="27.5" fill="none"
+                  stroke="rgba(11,13,16,0.14)" stroke-width="1.5"/>
           </svg>
         </body></html>"""
-        mask_page = browser.new_page(viewport={"width": 392, "height": 816}, device_scale_factor=1)
+        mask_page = browser.new_page(viewport={"width": PANEL_W, "height": PANEL_H}, device_scale_factor=1)
         mask_page.set_content(mask_doc, wait_until="load")
-        mask_page.screenshot(path=str(plates_dir / "bezel-mask.png"), omit_background=True)
+        mask_page.screenshot(path=str(plates_dir / "panel-mask.png"), omit_background=True)
         mask_page.close()
 
         browser.close()
@@ -884,15 +830,16 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
             pts_factor = dur / avail if avail > dur else 1.0
             pad_extra = max(0.0, dur - avail) + 0.5
             plate_p = plates_dir / f"plate-{sid}.png"
-            bezel_p = plates_dir / "bezel-mask.png"
+            bezel_p = plates_dir / "panel-mask.png"
             fc = (
                 f"[1:v]trim=start={trim_s:.3f},setpts=(PTS-STARTPTS)*{pts_factor:.4f},"
-                f"fps=30,scale=364:788:flags=lanczos,"
+                f"fps=30,scale={ZOOM_W}:{ZOOM_H}:flags=lanczos,"
                 f"tpad=stop_mode=clone:stop_duration={pad_extra:.3f},"
-                f"trim=0:{dur:.3f},setpts=PTS-STARTPTS[ph];"
+                f"trim=0:{dur:.3f},setpts=PTS-STARTPTS,"
+                f"crop={PANEL_W}:{PANEL_H}:0:'{pan_expr(sid)}'[ph];"
                 f"[0:v]fps=30,format=rgba[bg];"
-                f"[bg][ph]overlay=1232:80:shortest=1[mid];"
-                f"[mid][3:v]overlay=1218:66:shortest=1,format=yuv420p[vout]"
+                f"[bg][ph]overlay={PANEL_X}:{PANEL_Y}:shortest=1[mid];"
+                f"[mid][3:v]overlay={PANEL_X}:{PANEL_Y}:shortest=1,format=yuv420p[vout]"
             )
             run_cmd(
                 [

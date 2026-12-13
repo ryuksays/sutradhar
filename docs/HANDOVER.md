@@ -170,3 +170,9 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   With his approval the daily cap is 66 units (33,000 chars/day, about 990,000 in a 30-day month, still inside Chirp
   HD's 1M/month free tier), so the last three video lines can be voiced today. Note: guide lines built by the guide (not
   page text) are not stored and each costs a unit; worth storing sample-page guide lines after submission.
+- 13 Dec ~21:15 IST (Claude, submission rework): video: phone frame replaced by a zoomed window (2.2x) that pans to the
+  action (PAN_KEYS in video/make_video.py), recorded at 780x1688; "looks" scene cut; on-screen words rewritten around
+  Shanta, Rahul and Priya; end card carries the positioning (bring readers back to what people write; better Google voices;
+  PDFs and papers for students on the roadmap). Narration text unchanged, so narrate reuses stored clips (0 voice units).
+  Deck rebuilt as 9 calm slides (Fraunces + Noto Sans, rules instead of cards; Q&A stays in submission/judges-qa.md),
+  0.9 MB. /about lead and "Why we're building it" updated. Form text in submission/FORM.md.
