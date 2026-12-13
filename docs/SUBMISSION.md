@@ -1,10 +1,10 @@
 # Sutradhar: prototype brief and build journey (team RyuksOne)
 
 ## One line and why we build it
-Sutradhar is a voice that reads any web page for you, on the page itself: a glass orb you tap, it asks what you want, then lights and reads the page's own words aloud in English, Hindi and Marathi. We build it to help people who write bring readers to their pages, removing the screen roadblock (tired eyes, busy hands, another language): readers get a calm storyteller, and writers and site owners get more of their words heard.
+Sutradhar is a voice that reads any web page on the page itself: tap a glass orb, it asks what you want, then lights and reads the page's own words in English, Hindi and Marathi. We build it to help writers bring readers to their pages, removing the screen roadblock (tired eyes, busy hands, another language): readers get a calm storyteller, and site owners get more of their words heard.
 
 ## The problem
-Web audio is still dictation. Screen readers read menus, ads and comments. Built-in listen tools read whole pages without asking what you want, isolating one part, or guiding hands-free tasks.
+Web audio is still dictation. Screen readers read menus, ads and comments. Listen buttons read whole pages without asking, isolating one part, or guiding hands-free tasks.
 - **Shanta, 68, low vision:** long news pages tire her eyes; needs big, calm controls.
 - **Rahul, 34, cooking or working out:** hands busy; needs timers and rep pacing untouched.
 - **Priya, 27, reads Hindi commuting:** wants her language, not translated English.
@@ -28,10 +28,10 @@ Web audio is still dictation. Screen readers read menus, ads and comments. Built
 - **Live status:** Gemini is blocked by billing today (Vertex new-account eligibility; AI Studio HTTP 402 zero prepay). Cloud Text-to-Speech is enabled: **Chirp 3 HD (`Kore` in `en-IN`, `hi-IN`, `mr-IN`)** is live, and all sample pages and guide cues are stored in Cloud Storage. New speech is capped at 30,000 chars/day (inside Chirp's 1M/month free tier, Rs 0 spend). Funding Gemini enables smart mode via one setting.
 
 ## Architecture
-One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves samples, `/read`, `/help`, and one Shadow DOM overlay shared with the extension. Fetches block private IPs and metadata, re-check redirects, and bound size/time. Pasted text is never stored on the server. Daily caps, rate limits, breakers, an offline switch and a 3-hour live watchdog guard the service.
+One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves samples, `/read`, `/help`, and one Shadow DOM overlay shared with the extension. Fetches block private IPs and metadata, re-check redirects, and bound size/time. Pasted text is never stored. Daily caps, rate limits, breakers, an offline switch and a 3-hour watchdog guard the server.
 
 ## Results (CI and `qa-reports`)
-- **Push gates:** 156 backend tests, 132 Chrome overlay checks (6 widths, 14 samples, 3 looks, guides, accessibility), 8 extension checks, 17/17 live smoke checks.
+- **Push gates:** 156 backend tests, 132 Chrome overlay checks (6 widths, 14 samples, 3 looks, guides, a11y), 8 extension checks, 17/17 live smoke.
 - **Real-page evals:** 10/10 real sites passed in basic mode (EN/HI/MR Wikipedia, Python docs, Gutenberg, Wikibooks, Hindi story, essay, GOV.UK, HN).
 - **Narrator QA (run 1, EN):** Kore scored 9.68/10 (1.0 fidelity).
 

@@ -7,9 +7,9 @@ Live: **https://sutradhar-r4hz5pd4ra-el.a.run.app** (14 samples: `/about` · you
 Team RyuksOne (Mohanish Ingole) · Hack2skill *Build with Google Gemini*.
 
 ## Try it in 30 seconds
-1. Open https://sutradhar-r4hz5pd4ra-el.a.run.app (news sample with the orb).
-2. Tap the orb, hear the topic, then tap **Read it** as each line lights up in `Kore` studio voice while clutter dims.
-3. Switch in the top strip to **Workout** (`/site/workout-en`) or **Breathing** (`/site/breathing-en`) for compact hands-free pacing.
+1. Open https://sutradhar-r4hz5pd4ra-el.a.run.app (news sample with orb).
+2. Tap the orb, hear the topic, tap **Read it** — lines light up in `Kore` voice while clutter dims.
+3. Switch in the top strip to **Workout** (`/site/workout-en`) or **Breathing** (`/site/breathing-en`) for hands-free pacing.
 
 ## What you can do
 - **Read in place:** skips ads, menus, comments and forum noise; scrolls ahead; turns multi-page stories; bookmarks progress; lock-screen controls.
