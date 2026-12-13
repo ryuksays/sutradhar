@@ -438,7 +438,8 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
         cacheable = public or text in GUIDE_CUES
         place = "audio/sample/v1" if origin == b"sample" else "audio/mem/v1"
         akey = f"{place}/{hashlib.sha256(f'{settings.tts_models[0]}|{voice}|{settings.tts_style}|{text}'.encode()).hexdigest()}.mp3"
-        ckey = akey.replace("/v1/", "/v1/chirp-", 1).replace("audio/sample/", "audio/mem/", 1)
+        # The Chirp voice depends on the language (a digit "5" is "five" in en-IN, "पाँच" in hi-IN): key it by language.
+        ckey = akey.replace("/v1/", f"/v1/chirp-{req.lang}-", 1).replace("audio/sample/", "audio/mem/", 1)
         if cacheable:
             for key, label in ((akey, "gemini"), (ckey, "chirp3-hd")):
                 hit = await cache.get(key)
@@ -462,6 +463,8 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
                 except (GeminiError, AudioError) as exc:
                     log.warning(json.dumps({"event": "tts_gemini_failed", "rid": request.state.rid,
                                             "attempt": attempt, "reason": str(exc)}))
+                    if isinstance(exc, GeminiError) and not exc.retryable:
+                        break  # e.g. 402 billing or 403: a retry cannot succeed; go straight to the next voice
                     if attempt == 0:
                         await asyncio.sleep(0.6)
             if not audio:

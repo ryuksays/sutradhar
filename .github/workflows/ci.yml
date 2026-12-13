@@ -135,6 +135,8 @@ jobs:
           cat out/smoke.txt
       - name: Warm sample audio
         run: python3 scripts/warm_samples.py "$URL" > out/warm.txt 2>&1 || true; tail -3 out/warm.txt
+      - name: Warm guide cues
+        run: python3 scripts/warm_cues.py "$URL" > out/cues.txt 2>&1 || true; tail -4 out/cues.txt
       - name: Fetch last reports
         run: git fetch --depth 1 origin qa-reports && git show origin/qa-reports:latest/qa_run_id.txt > out/last_qa_run_id.txt 2>/dev/null || echo none > out/last_qa_run_id.txt
       - name: Real-page evals (when evals/real_pages.json run_id changes)
