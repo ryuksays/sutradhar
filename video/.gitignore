@@ -1,0 +1,5 @@
+# Regenerable video/audio caches (docs/PRODUCT_REVIEW.md §3.5)
+clips/*.webm
+!clips/extension.webm
+audio/*.mp3
+audio/manifest.json
