@@ -48,7 +48,7 @@ TOKENS_PATH = ROOT / "design" / "tokens.json"
 BASE = "https://sutradhar-r4hz5pd4ra-el.a.run.app"
 PHONE_VP = {"width": 390, "height": 844}
 # Recorded at device pixels (2x) so the zoomed view stays sharp; the page layout is the same 390x844 phone.
-RECORD_SIZE = {"width": 780, "height": 1688}
+RECORD_SIZE = {"width": 780, "height": 1688}  # Playwright may place the 390x844 page at 1x in the top-left; see content_box()
 
 # Zoomed screen panel (13 Dec rework: "zoomed-in app usage, not a small phone frame").
 # The phone screen is scaled 2.2x and shown through a tall window that pans to where the action is.
@@ -77,6 +77,53 @@ HIT_JS = """(el) => {
 
 # "looks" (three glass looks) was cut from the 13 Dec rework: design detail, not what the tool does. Its capture code stays.
 LIVE_SCENES = ("news", "hindi", "recipe", "workout", "breathing")
+
+
+def content_box(clip: Path) -> tuple[int, int, int, int]:
+    """Find where the page sits inside a recorded clip (w, h, x, y).
+
+    13 Dec: Playwright recorded the 390x844 page at 1x into the top-left of the 780x1688 frame and filled the rest with
+    grey (128). We look at 3 frames and keep every row and column that is not almost all grey. Bounded and fail-safe:
+    if the result is implausible, the whole frame is used and a warning is logged (never silent).
+    """
+    out = run_cmd(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                   "-of", "csv=p=0", str(clip)], desc=f"probe size {clip.name}").stdout.strip().split(",")
+    W, H = int(out[0]), int(out[1])
+    full = (W, H, 0, 0)
+    cols_on = [False] * W
+    rows_on = [False] * H
+    for ts in (1.5, 3.0, 5.0):
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{ts}", "-i", str(clip), "-frames:v", "1",
+                            "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, timeout=60)
+        buf = r.stdout
+        if r.returncode != 0 or len(buf) != W * H:
+            continue
+        for y in range(0, H, 2):
+            row = buf[y * W:(y + 1) * W]
+            for x in range(0, W, 2):
+                if abs(row[x] - 128) > 4:
+                    cols_on[x] = True
+                    rows_on[y] = True
+    xs = [i for i, v in enumerate(cols_on) if v]
+    ys = [i for i, v in enumerate(rows_on) if v]
+    if not xs or not ys:
+        log(f"  WARNING content_box {clip.name}: no content found, using full frame")
+        return full
+    x0, x1, y0, y1 = min(xs), max(xs) + 2, min(ys), max(ys) + 2
+    w, h = min(W, x1 - x0), min(H, y1 - y0)
+    if w < W * 0.3 or h < H * 0.3:
+        log(f"  WARNING content_box {clip.name}: box {w}x{h} too small, using full frame")
+        return full
+    # Snap to the phone's aspect from the top-left corner when it is close (avoids trimming a pale page edge).
+    aspect = PHONE_VP["height"] / PHONE_VP["width"]
+    if x0 <= 4 and y0 <= 4:
+        x0 = y0 = 0
+        w = min(W, max(w, round(h / aspect)))
+        h = min(H, round(w * aspect))
+    w -= w % 2
+    h -= h % 2
+    log(f"  content box {clip.name}: {w}x{h} at {x0},{y0} (frame {W}x{H})")
+    return (w, h, x0, y0)
 
 
 def pan_expr(sid: str) -> str:
@@ -831,8 +878,9 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
             pad_extra = max(0.0, dur - avail) + 0.5
             plate_p = plates_dir / f"plate-{sid}.png"
             bezel_p = plates_dir / "panel-mask.png"
+            cw, ch, cx, cy = content_box(clip_p)
             fc = (
-                f"[1:v]trim=start={trim_s:.3f},setpts=(PTS-STARTPTS)*{pts_factor:.4f},"
+                f"[1:v]crop={cw}:{ch}:{cx}:{cy},trim=start={trim_s:.3f},setpts=(PTS-STARTPTS)*{pts_factor:.4f},"
                 f"fps=30,scale={ZOOM_W}:{ZOOM_H}:flags=lanczos,"
                 f"tpad=stop_mode=clone:stop_duration={pad_extra:.3f},"
                 f"trim=0:{dur:.3f},setpts=PTS-STARTPTS,"
