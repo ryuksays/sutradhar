@@ -398,6 +398,7 @@ def build_scene_plan() -> list[dict]:
             "speak": news_line,
             "caption": "Now reading the article's own words, aloud.",
             "trim_start": 0.3,
+            "voice_delay": 5.6,   # voice starts when the page starts reading in the clip
             "min_dur": 15.0,
         },
         {
@@ -412,6 +413,7 @@ def build_scene_plan() -> list[dict]:
             "speak": hi_line,
             "caption": "हिन्दी लेख, अपनी आवाज़ में।",
             "trim_start": 0.3,
+            "voice_delay": 4.6,
             "min_dur": 13.0,
         },
         {
@@ -424,8 +426,9 @@ def build_scene_plan() -> list[dict]:
             "lang": "en",
             "speak": "Hands busy? Say next, wait or repeat. I keep time, and tell you what to check, in the recipe's own words.",
             "caption": "“Hands busy? Say next, wait or repeat.”",
-            "trim_start": 0.4,
-            "min_dur": 14.0,
+            "trim_start": 6.0,    # from the first step; the step timer appears about 13 s in
+            "voice_delay": 0.6,
+            "min_dur": 16.0,
         },
         {
             "id": "workout",
@@ -437,7 +440,8 @@ def build_scene_plan() -> list[dict]:
             "lang": "en",
             "speak": "Working out? I pace every rep from the page. Too fast? Say slower, or widen the gap between reps. I remember your pace.",
             "caption": "“Too fast? Say slower.”",
-            "trim_start": 3.5,
+            "trim_start": 22.0,   # rep counter starts about 4.5 s after this point (13 Dec capture)
+            "voice_delay": 3.5,
             "min_dur": 15.5,
         },
         {
@@ -450,8 +454,9 @@ def build_scene_plan() -> list[dict]:
             "lang": "en",
             "speak": "Breathing and sleep get a calmer voice, a breathing orb, and a sleep timer that fades out.",
             "caption": "“A calmer voice, a breathing orb, a sleep timer.”",
-            "trim_start": 1.2,
-            "min_dur": 13.0,
+            "trim_start": 9.0,    # breathing counts start about 6 s after this point
+            "voice_delay": 5.0,
+            "min_dur": 14.0,
         },
     ]
 
@@ -708,8 +713,8 @@ def render_plates(scenes: list[dict], plates_dir: Path) -> None:
                 <div class="serif" style="font-style:italic;font-size:36px;font-weight:400;line-height:1.35;color:{ink};">{html.escape(sc['caption'])}</div>
               </div>
               <div style="position:absolute;left:96px;bottom:72px;font-size:21px;color:{mute};">Real screen recording &nbsp;·&nbsp; live link, sample page</div>
-              <div style="position:absolute;left:{PANEL_X}px;top:{PANEL_Y}px;width:{PANEL_W}px;height:{PANEL_H}px;border-radius:28px;
-                          box-shadow:0 24px 60px rgba(11,13,16,0.16),0 4px 14px rgba(11,13,16,0.08);background:#fff;"></div>
+              <div style="position:absolute;left:1218px;top:66px;width:392px;height:816px;border-radius:42px;background:#0B0D10;
+                          box-shadow:0 30px 64px rgba(11,13,16,0.22),0 6px 18px rgba(11,13,16,0.12);"></div>
             </body></html>"""
             shot(page, doc, plates_dir / f"plate-{sc['id']}.png")
 
@@ -735,21 +740,20 @@ def render_plates(scenes: list[dict], plates_dir: Path) -> None:
         </body></html>"""
         shot(page, doc, plates_dir / "plate-endcard.png")
 
-        # Panel mask: paper-coloured corners outside a rounded window, plus a hairline edge, drawn over the video.
-        mask_doc = f"""<!doctype html><html><head><meta charset="utf-8"><style>
-        html,body{{margin:0;padding:0;width:{PANEL_W}px;height:{PANEL_H}px;background:transparent;overflow:hidden;}}
+        # Phone bezel mask: rounded screen corners over the video (video sits at 1232,80, 364x788).
+        mask_doc = """<!doctype html><html><head><meta charset="utf-8"><style>
+        html,body{margin:0;padding:0;width:392px;height:816px;background:transparent;overflow:hidden;}
         </style></head><body>
-          <svg width="{PANEL_W}" height="{PANEL_H}" viewBox="0 0 {PANEL_W} {PANEL_H}" xmlns="http://www.w3.org/2000/svg">
-            <defs><mask id="cut"><rect width="{PANEL_W}" height="{PANEL_H}" fill="white"/>
-              <rect width="{PANEL_W}" height="{PANEL_H}" rx="28" ry="28" fill="black"/></mask></defs>
-            <rect width="{PANEL_W}" height="{PANEL_H}" fill="{paper}" mask="url(#cut)"/>
-            <rect x="0.75" y="0.75" width="{PANEL_W - 1.5}" height="{PANEL_H - 1.5}" rx="27.5" ry="27.5" fill="none"
-                  stroke="rgba(11,13,16,0.14)" stroke-width="1.5"/>
+          <svg width="392" height="816" viewBox="0 0 392 816" xmlns="http://www.w3.org/2000/svg">
+            <defs><mask id="cut"><rect width="392" height="816" fill="white"/>
+              <rect x="14" y="14" width="364" height="788" rx="30" ry="30" fill="black"/></mask></defs>
+            <rect width="392" height="816" rx="42" ry="42" fill="#0B0D10" mask="url(#cut)"/>
+            <rect x="1" y="1" width="390" height="814" rx="41" ry="41" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2"/>
           </svg>
         </body></html>"""
-        mask_page = browser.new_page(viewport={"width": PANEL_W, "height": PANEL_H}, device_scale_factor=1)
+        mask_page = browser.new_page(viewport={"width": 392, "height": 816}, device_scale_factor=1)
         mask_page.set_content(mask_doc, wait_until="load")
-        mask_page.screenshot(path=str(plates_dir / "panel-mask.png"), omit_background=True)
+        mask_page.screenshot(path=str(plates_dir / "bezel-mask.png"), omit_background=True)
         mask_page.close()
 
         browser.close()
@@ -810,10 +814,11 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
         audio_p = Path(sc["audio_path"])
         a_dur = probe_duration(audio_p)
         # Keep tight natural pacing: voice + 1.0 s breathing room, bounded cleanly
-        dur = max(sc.get("min_dur", 8.0), a_dur + 1.35)
+        v_delay = float(sc.get("voice_delay", 0.35))
+        if not (0.0 <= v_delay <= 10.0):
+            raise ValueError(f"voice_delay out of range for {sid}: {v_delay}")
+        dur = max(sc.get("min_dur", 8.0), v_delay + a_dur + 1.0)
         # Cap news/hindi sample audio cleanly if longer than 16 s (never cut mid-word if <=15s)
-        if sid in ("news", "hindi") and a_dur > 14.5:
-            dur = 15.0
 
         # Normalize voice audio segment to steady -16 LUFS, padded to `dur` with 0.35 s lead-in silence
         norm_wav = segs_dir / f"{sid}-voice.wav"
@@ -821,7 +826,7 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
             [
                 "ffmpeg", "-y",
                 "-i", str(audio_p),
-                "-af", f"loudnorm=I=-16:TP=-2.0:LRA=9,adelay=350|350,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},afade=t=out:st={max(0,dur-0.25):.3f}:d=0.25",
+                "-af", f"loudnorm=I=-16:TP=-2.0:LRA=9,adelay={int(v_delay * 1000)}|{int(v_delay * 1000)},apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},afade=t=out:st={max(0,dur-0.25):.3f}:d=0.25",
                 "-ar", "44100", "-ac", "2",
                 str(norm_wav),
             ],
@@ -874,20 +879,19 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
             trim_s = min(sc.get("trim_start", 0.0), max(0.0, c_dur - 2.0))
             avail = max(1.0, c_dur - trim_s)
             # Gentle speed adjustment if needed so the entire interaction plays smoothly inside `dur`
-            pts_factor = dur / avail if avail > dur else 1.0
+            pts_factor = max(dur / avail, 0.8) if avail > dur else 1.0   # at most 1.25x, so on-screen pace stays real
             pad_extra = max(0.0, dur - avail) + 0.5
             plate_p = plates_dir / f"plate-{sid}.png"
-            bezel_p = plates_dir / "panel-mask.png"
+            bezel_p = plates_dir / "bezel-mask.png"
             cw, ch, cx, cy = content_box(clip_p)
             fc = (
                 f"[1:v]crop={cw}:{ch}:{cx}:{cy},trim=start={trim_s:.3f},setpts=(PTS-STARTPTS)*{pts_factor:.4f},"
-                f"fps=30,scale={ZOOM_W}:{ZOOM_H}:flags=lanczos,"
+                f"fps=30,scale=364:788:flags=lanczos,"
                 f"tpad=stop_mode=clone:stop_duration={pad_extra:.3f},"
-                f"trim=0:{dur:.3f},setpts=PTS-STARTPTS,"
-                f"crop={PANEL_W}:{PANEL_H}:0:'{pan_expr(sid)}'[ph];"
+                f"trim=0:{dur:.3f},setpts=PTS-STARTPTS[ph];"
                 f"[0:v]fps=30,format=rgba[bg];"
-                f"[bg][ph]overlay={PANEL_X}:{PANEL_Y}:shortest=1[mid];"
-                f"[mid][3:v]overlay={PANEL_X}:{PANEL_Y}:shortest=1,format=yuv420p[vout]"
+                f"[bg][ph]overlay=1232:80:shortest=1[mid];"
+                f"[mid][3:v]overlay=1218:66:shortest=1,format=yuv420p[vout]"
             )
             run_cmd(
                 [
