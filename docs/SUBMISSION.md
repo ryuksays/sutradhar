@@ -14,10 +14,11 @@ Web audio is still dictation. Screen readers read menus, ads and comments. Liste
 2. **Asks first.** Speaks topic, minutes and clutter skipped: Read it, instant Quick summary (labelled; upgrades to Gemini when on), One part, Guide mode, or Not now.
 3. **Reads in place.** Lights each line, dims clutter and forum noise, scrolls ahead, turns multi-page stories, supports lock-screen controls and bookmarks.
 4. **English, Hindi, Marathi.** Studio voice (`Kore`) plus Chrome voice commands (next, wait, repeat, back, summary) with echo guard.
-5. **Compact guided mode.** Never covers the page (minimises to pill): cook timers with recipe cues; workout rep/hold pacer with saved routines; counted breathing; stretches; sleep wind-down with Rain/Waves/Bowl sounds and 15-minute fade-out.
+5. **Compact guided mode.** Never covers the page (minimises to pill): Cook with me (ingredients check, one step at a time, timers the cook starts, question chips answered only from the recipe, recap); workout rep/hold pacer with saved routines; counted breathing; stretches; sleep wind-down with Rain/Waves/Bowl sounds and 15-minute fade-out.
 6. **Three WCAG-checked looks.** Minimal glass, adaptive Liquid glass, and Clear outline (>=4.5:1 AA contrast).
 7. **Chrome extension.** Same orb on desktop sites; strips scripts and password forms on-device. Private pages (WhatsApp Web, mail, banking, sign-in) read only selected text via device voice; nothing sent.
-8. **Never silent.** Basic mode backs up Gemini; voice runs live Gemini -> stored clips -> live Chirp 3 HD (`Kore`) -> device voice, stated aloud.
+8. **Keeps going with the screen off.** Guide counts and cues are decoded before the session and scheduled on the audio clock through a playing media element; if the phone pauses anyway, it says where to continue.
+9. **Never silent.** Basic mode backs up Gemini; voice runs live Gemini -> stored clips -> live Chirp 3 HD (`Kore`) -> device voice, stated aloud.
 
 ## How people will use it
 - **Today:** web link in any phone or PC browser (incl. iPhone) for 14 samples, `/read` (link or local draft text), or `/help` (suggestions); unpacked Chrome extension on desktop Chrome/Chromium incl. WhatsApp Web.
@@ -31,7 +32,7 @@ Web audio is still dictation. Screen readers read menus, ads and comments. Liste
 One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves samples, `/read`, `/help`, and one Shadow DOM overlay shared with the extension. Fetches block private IPs and metadata, re-check redirects, and bound size/time. Pasted text is never stored. Daily caps, rate limits, breakers, an offline switch and a 3-hour watchdog guard the server.
 
 ## Results (CI and `qa-reports`)
-- **Push gates:** 156 backend tests, 132 Chrome overlay checks (6 widths, 14 samples, 3 looks, guides, a11y), 8 extension checks, 17/17 live smoke.
+- **Push gates:** 157 backend tests, 156 Chrome overlay checks (6 widths, 14 samples, 3 looks, guides, a11y), 8 extension checks, 17/17 live smoke.
 - **Real-page evals:** 10/10 real sites passed in basic mode (EN/HI/MR Wikipedia, Python docs, Gutenberg, Wikibooks, Hindi story, essay, GOV.UK, HN).
 - **Narrator QA (run 1, EN):** Kore scored 9.68/10 (1.0 fidelity).
 
@@ -40,6 +41,8 @@ One Cloud Run FastAPI server (`asia-south1`, Mumbai) serves samples, `/read`, `/
 2. **Rebuild around the orb.** One Shadow DOM orb from `design/tokens.json` replaced an early reader site across web and extension.
 3. **Never rewrite pages.** Verified IDs prevent hallucination and keep outputs tiny.
 4. **Store fixed words, cap new ones.** Storing sample and cue clips cut cold latency and kept spend at Rs 0.
+5. **A real phone beats every machine check (13 Dec).** Mohanish's S23 test found what 142 green checks missed: breathing counts clipped and drifting, pages that looked like plain text, and voice input that said "Listening" and did nothing. Root causes: the pages' security policy blocked decoding the stored cue clips (so every count was fetched late), page styles used colour names that were never defined, and the mic showed "Listening" before it was open. Each now has a fix and a check (cue timing under Slow 3G with the screen hidden, page controls at 390/1280/1440 px, a scripted microphone).
+6. **Outside critique, triaged.** Three other AIs reviewed the live link and repo; every finding is logged with a verdict in `docs/REVIEWS.md`, and the honest answers (Basic vs Gemini today, where it works, data flow, limits) are on `/about`.
 
 ## Roadmap (not built)
 Android floating orb over any app (WhatsApp); iPhone Safari extension + Share sheet; desktop apps; two-way voice (speak to write, Wispr-style, in the same orb); Gemini Live; on-device Gemma; character voices; story ambience; teaching mode; OCR; more Indian languages.

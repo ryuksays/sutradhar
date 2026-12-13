@@ -3420,7 +3420,6 @@ function renderCaption() {
   }
   if (S.listening || S.heardLive) {
     if (S.heardLive && Date.now() - S.heardAt < 3500) sub = `${S.heardFinal ? "✓" : "…"} ${S.heardLive}`;
-    else if (S.micState === "starting") sub = `${sub ? sub + " · " : ""}${mw().starting}`;
   }
   const key = `${main}|${sub}|${lang}`;
   if (captionEl.dataset.key === key) return;
@@ -4146,7 +4145,7 @@ function mountStrip() {
     h("button", { type: "button", "data-look": "liquid", "aria-pressed": "false", onclick: () => setLook("liquid") }, "Liquid"),
     h("button", { type: "button", "data-look": "clear", "aria-pressed": "false", onclick: () => setLook("clear") }, "Clear"));
   const strip = h("nav", { class: "strip glass strong", "aria-label": "Sutradhar demo" },
-    h("a", { class: "brand", href: "/about", "aria-label": "Sutradhar home", html: BEAD() }, h("span", null, "Sutradhar"), h("span", { class: "home" }, "Home")),
+    h("a", { class: "brand", href: "/about", "aria-label": "Sutradhar home", html: BEAD() }, h("span", { class: "name" }, "Sutradhar"), h("span", { class: "home" }, "Home")),
     h("span", { class: "where" }, MODE === "reader" ? "Read your own link or text, or pick a sample site." : "A sample site. Tap the orb to hear it."),
     h("div", { class: "sites" }, ...links, h("a", { href: "/read", "aria-current": current === "read" ? "page" : null }, "Your link"), h("a", { href: "/about" }, "About"),
       h("a", { href: "/help" }, "Help us build it")),

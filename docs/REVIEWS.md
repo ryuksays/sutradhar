@@ -4,6 +4,10 @@ Rule (FIX_ROUND_3 E): every finding is logged with source and date, then triaged
 Verdicts: DONE = already built (proof named), FIX = small and safe, fixing today, PARK = big, needs Mohanish's yes,
 DECLINE = conflicts with a locked decision or is wrong (reason given).
 
+Status 13 Dec 17:00 IST: FIX items shipped in PRs #5 (audio), #6 (pages, /about answers, share target, Basic/Smart in the
+pill), #7 (voice input), #8 (Cook with me), #9 (QA: branded 404, phone strip, brief and Q&A updates). PARK items wait for
+Mohanish's yes; the biggest is P1 below (a free-tier Gemini key test).
+
 Important context: neither reviewer could run JavaScript, tap, play audio or resize. The orb lives in a Shadow DOM that a
 script injects, so a text extractor sees only the sample article. Findings that say "orb / page / sample not seen" are tool
 limits, not product facts. The reviewers' hackathon rubric weights (25% Gemini, 20% business, 10% UGC) are their claims,

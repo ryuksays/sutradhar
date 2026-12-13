@@ -526,7 +526,7 @@ svg { display: block; flex: none; }
 }
 .strip select.field option { color: var(--sd-glass-menu-text); background: var(--sd-glass-menu-surface); }
 @media (max-width: 760px) { .strip .sites { display: none; } .strip .where { display: none; } .strip .look-switch button { padding: 4px 8px; } }
-@media (max-width: 360px) { .strip .brand span { display: none; } }
+@media (max-width: 520px) { .strip .brand .name { display: none; } .strip select.field { flex: 1 1 auto; min-width: 0; max-width: none; text-overflow: ellipsis; } .strip .look-switch button { padding: 4px 6px; font-size: 12px; } }
 @media (min-width: 761px) { .strip select.field { display: none; } }
 
 /* ---------- guided mode: workout, breathing, meditation, sleep ---------- */

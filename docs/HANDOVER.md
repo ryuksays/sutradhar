@@ -153,3 +153,10 @@ Root causes: the brief's scope was built literally, with no Intent Lock playback
   ingredients check, one step at a time waiting for next (voice, tap, Space), step timers started by the cook ("start",
   tap, Space), question chips answered only from the recipe, recap at the end. Video and deck scripts updated to the new
   label. Check O-cook/with-me.
+- 13 Dec ~17:15 IST (Claude, QA pass, branch fix3/e-qa, stacked on D): every page and sample at 390, 1280, 1440 px: no
+  sideways scroll, no console errors. Fixed: a mistyped address showed raw JSON (now a branded page with three ways
+  forward; /api keeps JSON; test added); the sample-site strip was squeezed at 390 px (site picker empty, "Clear" cut);
+  the pill caption wrapped past its top edge while the mic opened. Brief (docs/SUBMISSION.md build journey 5-6), judges'
+  Q&A (WhatsApp route via Share), FACTS.md counts and Cook with me, video kicker and capture scripts updated.
+  Open for Mohanish: merge #5-#9 in order; then on the Mac: capture + assemble the video, rebuild the deck, upload, submit
+  (steps in submission/CHECKLIST.md). Parked for his yes: a free-tier Gemini key test (docs/REVIEWS.md P1).

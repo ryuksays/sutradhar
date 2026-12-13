@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -208,6 +209,13 @@ def create_app(settings: Settings | None = None, *, gemini: GeminiPort | None = 
     async def app_error(request: Request, exc: AppError):
         log.info(json.dumps({"event": "app_error", "rid": getattr(request.state, "rid", ""), "code": exc.code}))
         return _err(exc, getattr(request.state, "rid", ""))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        # A mistyped page address gets a real page with a way back, not raw JSON; the API keeps JSON.
+        if exc.status_code == 404 and not request.url.path.startswith("/api"):
+            return HTMLResponse(NOT_FOUND_PAGE, status_code=404)
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code, headers=getattr(exc, "headers", None))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
@@ -566,9 +574,15 @@ class TextGZip:
 
 NOT_FOUND_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found · Sutradhar</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/overlay/pages.css"></head><body class="plain"><main class="plain-main">
-<h1>That sample page doesn't exist</h1>
-<p>The link may be old or mistyped. <a href="/">Open the Sutradhar demo</a> to choose a sample site.</p>
+<h1>That page doesn't exist</h1>
+<p class="lead">The link may be old or mistyped. Here is where to go instead:</p>
+<ul class="sites">
+<li><a href="/site/news-en">Try a sample site <small>A news page with the orb on it</small></a></li>
+<li><a href="/read">Your own link or text <small>Any public page</small></a></li>
+<li><a href="/about">About Sutradhar <small>All samples and how it works</small></a></li>
+</ul>
 </main></body></html>"""
 
 

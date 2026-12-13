@@ -54,7 +54,7 @@ Maps every requirement from the Hack2skill email (11 Dec) to our verified files 
    0:00 Everyday moments (tired eyes, busy hands, Hindi/Marathi commuters)
    0:13 News sample — asks first, skips clutter, lights each line on the page
    0:28 Hindi sample — native Hindi narration on the page
-   0:41 Cook-along — compact guide sheet, timers and recipe check cues
+   0:41 Cook with me — ingredients check, one step at a time, timers and recipe check cues
    0:54 Workout — rep pacer with adjustable speed, gap and saved routines
    1:09 Breathing & Sleep — counted 4-7-8 breathing orb and 15-minute sleep fade-out
    1:22 Minimal, Liquid & Clear glass looks — WCAG AA contrast-checked
