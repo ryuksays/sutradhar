@@ -129,6 +129,28 @@ def content_box(clip: Path) -> tuple[int, int, int, int]:
     return (w, h, x0, y0)
 
 
+def phrase_starts(audio_p: Path, phrases: list[str]) -> list[float]:
+    """Times (s, in the raw voice clip) where phrases 2..n begin: the end of the pause nearest each character-share
+    estimate (silencedetect), else the estimate itself. Keeps on-screen beats in step with the voice."""
+    a_dur = probe_duration(audio_p)
+    total_chars = sum(len(x) for x in phrases)
+    est, acc = [], 0
+    for ph in phrases[:-1]:
+        acc += len(ph)
+        est.append(a_dur * acc / total_chars)
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(audio_p), "-af", "silencedetect=noise=-32dB:d=0.18",
+                        "-f", "null", "-"], capture_output=True, text=True, timeout=60)
+    ends = [float(m) for m in re.findall(r"silence_end:\s*([\d.]+)", r.stderr)]
+    out, last = [], 0.0
+    for e in est:
+        near = [x for x in ends if abs(x - e) <= 1.2 and x > last + 0.4]
+        t = min(near, key=lambda x: abs(x - e)) if near else e
+        out.append(t)
+        last = t
+    log(f"  phrase starts {audio_p.name}: {', '.join(f'{t:.2f}' for t in out)} (estimates {', '.join(f'{t:.2f}' for t in est)})")
+    return out
+
+
 def pan_expr(sid: str) -> str:
     """ffmpeg crop y-expression (in zoomed px) that eases between PAN_KEYS points with smoothstep over 0.8 s."""
     keys = PAN_KEYS.get(sid) or [(0.0, 0.7)]
@@ -829,7 +851,7 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
             [
                 "ffmpeg", "-y",
                 "-i", str(audio_p),
-                "-af", f"loudnorm=I=-16:TP=-2.0:LRA=9,adelay={int(v_delay * 1000)}|{int(v_delay * 1000)},apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},afade=t=out:st={max(0,dur-0.25):.3f}:d=0.25",
+                "-af", f"adelay=delays={int(v_delay * 1000)}:all=1,loudnorm=I=-16:TP=-2.0:LRA=9,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},afade=t=out:st={max(0,dur-0.25):.3f}:d=0.25",
                 "-ar", "44100", "-ac", "2",
                 str(norm_wav),
             ],
@@ -838,15 +860,18 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
 
         seg_mp4 = segs_dir / f"{sid}.mp4"
         if sc["kind"] == "opening":
-            # 4 smooth crossfading beats totaling `dur`
-            b_dur = (dur + 3 * 0.45) / 4.0
+            # 4 beats, each switching just before its phrase is spoken (pauses found in the voice clip)
+            opening_phrases = ["Some of us can't read a screen easily.", "Tired eyes at night, flour on your hands,",
+                               "or a crowded train in your own language.", "I'm Sutradhar. I read the page for you."]
+            starts = phrase_starts(audio_p, opening_phrases)
+            b_dur = dur
             o0 = str(plates_dir / "opening-0.png")
             o1 = str(plates_dir / "opening-1.png")
             o2 = str(plates_dir / "opening-2.png")
             o3 = str(plates_dir / "opening-3.png")
-            d1 = b_dur - 0.45
-            d2 = 2 * b_dur - 2 * 0.45
-            d3 = 3 * b_dur - 3 * 0.45
+            d1, d2, d3 = (max(0.5, v_delay + t - 0.35) for t in starts)
+            d2 = max(d2, d1 + 0.6)
+            d3 = max(d3, d2 + 0.6)
             fc = (
                 f"[0:v]fps=30,format=yuv420p[v0];"
                 f"[1:v]fps=30,format=yuv420p[v1];"
@@ -951,17 +976,32 @@ def step_assemble(scenes: list[dict] | None = None) -> None:
         out_v = f"[vx{idx}]"
         out_a = f"[ax{idx}]"
         v_filters.append(f"{cur_v}[{idx}:v]xfade=transition=fade:duration={xfade_d:.2f}:offset={offset:.3f}{out_v}")
-        a_filters.append(f"{cur_a}[{idx}:a]acrossfade=d={xfade_d:.2f}:c1=tri:c2=tri{out_a}")
-        cur_v, cur_a = out_v, out_a
+        cur_v = out_v
 
     total_dur = sum(segment_durs) - xfade_d * (len(segment_files) - 1)
     log(f"Total assembled duration target: {total_dur:.2f} s ({int(total_dur)//60}:{int(total_dur)%60:02d})")
+
+    # Audio: each scene's voice placed at the exact time its picture starts (same offsets as the video fades),
+    # so the voice cannot drift from the frames (13 Dec: crossfaded audio ran ~2.6 s short of the video).
+    n = len(segment_files)
+    a_in: list[str] = []
+    for f in segment_files:
+        a_in.extend(["-i", str(segs_dir / f"{f.stem}-voice.wav")])
+    starts_ms, t0 = [], 0.0
+    for i in range(n):
+        starts_ms.append(int(round(t0 * 1000)))
+        t0 += segment_durs[i] - xfade_d
+    for i in range(n):
+        a_filters.append(f"[{n + i}:a]adelay=delays={starts_ms[i]}:all=1[d{i}]")
+    a_filters.append("".join(f"[d{i}]" for i in range(n)) + f"amix=inputs={n}:duration=longest:normalize=0,"
+                     f"atrim=0:{total_dur:.3f}[aout]")
+    cur_a = "[aout]"
 
     voice_master = WORK_DIR / "master_no_music.mp4"
     run_cmd(
         [
             "ffmpeg", "-y",
-            *inputs,
+            *inputs, *a_in,
             "-filter_complex", ";".join(v_filters + a_filters),
             "-map", cur_v, "-map", cur_a,
             "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
