@@ -120,6 +120,9 @@ def content_box(clip: Path) -> tuple[int, int, int, int]:
         x0 = y0 = 0
         w = min(W, max(w, round(h / aspect)))
         h = min(H, round(w * aspect))
+    # Compression blur can widen the box by a few pixels; snap to the exact phone size when it is that close.
+    if x0 == 0 and y0 == 0 and abs(w - PHONE_VP["width"]) <= 10 and abs(h - PHONE_VP["height"]) <= 20:
+        w, h = PHONE_VP["width"], PHONE_VP["height"]
     w -= w % 2
     h -= h % 2
     log(f"  content box {clip.name}: {w}x{h} at {x0},{y0} (frame {W}x{H})")
