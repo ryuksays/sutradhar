@@ -31,6 +31,8 @@ const SPEED_WORDS = {
   2: "2x, twice as fast",
 };
 const DEFAULT_GUIDE_SPEEDS = { cook: 2, workout: 2, breathing: 2, meditation: 2, sleep: 1, steps: 2 };
+const DEFAULT_AMBIENCE = { reading: "off", cook: "off", steps: "off", workout: "off", breathing: "rain", meditation: "rain", sleep: "rain" };
+const AMBIENCE_GUIDE_MODES = new Set(["workout", "breathing", "meditation", "sleep"]);
 const BCP = { en: "en-IN", hi: "hi-IN", mr: "mr-IN", other: "" };
 const ANCHOR = "data-sutradhar-id";
 const DIM = "data-sutradhar-dim";
@@ -122,11 +124,11 @@ const WORDS = {
   },
   hi: {
     read: "पढ़िए", summary: "सारांश", onepart: "एक हिस्सा", cook: "साथ में पकाएँ", notnow: "अभी नहीं",
-    guide: { cook: "साथ में पकाएँ", workout: "साथ में व्यायाम", breathing: "साथ में साँस लें", meditation: "मार्गदर्शन करें", sleep: "सोने की तैयारी", steps: "एक-एक स्टेप" },
+    guide: { cook: "साथ में पकाएँ", workout: "साथ में व्यायाम", breathing: "साथ में साँस लें", meditation: "मार्गदर्शन करें", sleep: "सोने की तैयारी", steps: "एक-एक चरण" },
     min: (n) => `लगभग ${n} मिनट`, skip: (n) => `मेनू, विज्ञापन और टिप्पणियों जैसे ${n} हिस्से छोड़ रहा हूँ।`,
-    part: (i, n) => `भाग ${i} / ${n}`, step: (i, n) => `स्टेप ${i} / ${n}`, ingredients: "सामग्री",
+    part: (i, n) => `भाग ${i} / ${n}`, step: (i, n) => `चरण ${i} / ${n}`, ingredients: "सामग्री",
     finished: "पूरा हुआ", end: "यह पन्ना पूरा हुआ।", turning: "अगला पन्ना खोल रहा हूँ…",
-    smart: "स्मार्ट", basic: "बेसिक", tap: "मुझे छुइए, मैं यह पन्ना पढ़कर सुनाऊँगा।", understanding: "पन्ना समझ रहा हूँ…",
+    smart: "स्मार्ट", basic: "सरल", tap: "मुझे छुइए, मैं यह पन्ना पढ़कर सुनाऊँगा।", understanding: "पन्ना समझ रहा हूँ…",
   },
   mr: {
     read: "वाचा", summary: "सारांश", onepart: "एक भाग", cook: "सोबत स्वयंपाक", notnow: "आत्ता नको",
@@ -134,7 +136,7 @@ const WORDS = {
     min: (n) => `सुमारे ${n} मिनिटे`, skip: (n) => `मेनू, जाहिराती आणि प्रतिक्रिया असे ${n} भाग वगळत आहे.`,
     part: (i, n) => `भाग ${i} / ${n}`, step: (i, n) => `पायरी ${i} / ${n}`, ingredients: "साहित्य",
     finished: "पूर्ण झाले", end: "हे पान पूर्ण झाले.", turning: "पुढचे पान उघडत आहे…",
-    smart: "स्मार्ट", basic: "बेसिक", tap: "मला स्पर्श करा, मी हे पान वाचून दाखवतो.", understanding: "पान समजून घेत आहे…",
+    smart: "स्मार्ट", basic: "सोपे", tap: "मला स्पर्श करा, मी हे पान वाचून दाखवतो.", understanding: "पान समजून घेत आहे…",
   },
 };
 const LANG_NAME = { en: "English", hi: "हिन्दी", mr: "मराठी", other: "Other language" };
@@ -249,7 +251,7 @@ const S = {
   panelKey: "",
   plan: null, full: null, focus: null, stopAt: null, req: null,
   idx: 0, sent: -1, playing: false, ended: false,
-  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, countAloud: true, sleepSound: "off", sleepSoundVol: 0.4, preset: "off", rawPlan: null,
+  voice: "ai", voiceLabel: "", privateReading: false, toldFallback: false, speed: 2, guideSpeeds: { ...DEFAULT_GUIDE_SPEEDS }, auto: true, dim: true, follow: true, offFollow: false, keepLocked: true, toldLockVoice: false, seenLockGuide: false, countAloud: true, soundsOn: true, sleepSound: "rain", sleepSoundVol: 0.4, ambienceByMode: { ...DEFAULT_AMBIENCE }, preset: "off", rawPlan: null,
   toast: null, problem: null, summary: null, summaryBusy: false, partBusy: false,
   hint: false, firstRun: false, moreHint: false, seenMoreHint: false, mic: false, listening: false, heard: "",
   side: "right", yFrac: 0, dragging: false, look: "minimal", tone: "light", stripTone: "dark",
@@ -519,6 +521,8 @@ const Speaker = (() => {
     seq++;
     kind = "";
     if (cleanup) { const fn = cleanup; cleanup = null; fn(); }
+    if (typeof AudioClock !== "undefined") AudioClock.stopActiveCues();
+    if (typeof Ambience !== "undefined") Ambience.setDuck(false);
     try { el.pause(); } catch (_) { /* already stopped */ }
     el.removeAttribute("src");
     el.dataset.kind = "";
@@ -601,6 +605,7 @@ const Speaker = (() => {
         clearInterval(ticker);
         if (cleanup === cancel) cleanup = null;
         if (isCurrent(id)) kind = "";
+        if (typeof Ambience !== "undefined") Ambience.setDuck(false);
         updateThread();
         resolve(ok);
       };
@@ -608,6 +613,7 @@ const Speaker = (() => {
       cleanup = cancel;
       u.onend = () => done(true);
       u.onerror = (ev) => done(ev.error === "interrupted" || ev.error === "canceled" ? null : false);
+      if (typeof Ambience !== "undefined") Ambience.setDuck(true);
       speechSynthesis.speak(u);
       updateThread();
     });
@@ -647,6 +653,7 @@ let actx = null, analyser = null, levels = null;
 function unlockAudio() {
   if (unlocked) return;
   unlocked = true;
+  if (typeof AudioClock !== "undefined") AudioClock.ctx();
   if (!audio.getAttribute("src") && !Speaker.isSpeaking()) {
     audio.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
     audio.play().then(() => { if (audio.src.startsWith("data:")) { audio.pause(); audio.removeAttribute("src"); } }, () => {});
@@ -898,6 +905,8 @@ function advance() {
   const n = S.plan.blocks.length;
   if (S.idx + 1 < n && !(S.stopAt != null && S.idx + 1 >= S.stopAt)) { playBlock(S.idx + 1); return; }
   S.playing = false; S.ended = true;
+  Ambience.stop();
+  AudioClock.ensureBed(false);
   clearMarks();
   announce(W().finished);
   if (S.stopAt == null && !S.focus && S.plan.next && S.auto && MODE !== "reader") { turnPage(); return; }
@@ -923,11 +932,15 @@ function startReading(i, stopAt) {
   S.phase = "reading"; S.panel = null; S.playing = true; S.ended = false; S.follow = true; S.offFollow = false;
   showMoreHintOnce();
   stopSound();
+  if (S.keepLocked) AudioClock.ensureBed(true);
+  syncModeAmbience("reading", true);
   playBlock(i);
 }
 function play() {
   if (!S.plan || S.phase !== "reading") return;
   S.playing = true;
+  if (S.keepLocked) AudioClock.ensureBed(true);
+  syncModeAmbience("reading", true);
   if (S.ended) { playBlock(S.ended && S.idx + 1 >= S.plan.blocks.length ? 0 : S.idx); return; }
   if (S.voice === "ai" && audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && audio.getAttribute("src")) {
     const p = Speaker.resumeAudio(currentRate("reading"));
@@ -938,6 +951,8 @@ function play() {
 function pause() {
   S.playing = false;
   Speaker.pause();
+  Ambience.stop();
+  AudioClock.ensureBed(false);
   announce("Paused");
   render(); updateMedia();
 }
@@ -1092,7 +1107,7 @@ function stopAll() {
   S.gen++;
   clearMoreHint();
   clearTimeout(summarySpeakTimer);
-  stopSound(); SleepSound.stop(); dropClips(); clearMarks(); undim(); stopListening(); stopCookTimer(); keepAwake(false);
+  stopSound(); AudioClock.cancelAll(); AudioClock.ensureBed(false); SleepSound.stop(); dropClips(); clearMarks(); undim(); stopListening(); stopCookTimer(); keepAwake(false);
   S.phase = "rest"; S.panel = null; S.plan = null; S.rawPlan = null; S.full = null; S.focus = null; S.cook = null; S.playing = false;
   syncWarmMark();
   S.ended = false; S.toast = null; S.summary = null; S.offFollow = false;
@@ -1328,8 +1343,8 @@ const K_TEXT = {
   en: { need: "Here's what you'll need:", up: (t, c) => `${t} ${t.startsWith("1 ") ? "is" : "are"} up.${c ? ` Check: ${c}.` : ""}`,
         started: (t) => `I've started a ${t} timer.`, last: "That was the last step.", left: (t) => `${t} left.`, none: "No timer is running.",
         added: "Added one more minute.", min: (n) => `${n} minute${n === 1 ? "" : "s"}`, sec: (n) => `${n} second${n === 1 ? "" : "s"}`,
-        ready: "Say “next” when you're ready.", waiting: "Waiting. Say “next” or “repeat” when you're ready.", more: "Say “one more minute” to add time, or “next” to go on.",
-        getReady: "Get ready.", down: "Down", upW: "Up", hold: "Hold", rest: (n) => `Rest ${n} seconds.`, set: (i, n) => `Set ${i} of ${n}.`,
+        ready: "Done? Say next when ready.", confirmIng: "Have you got everything? Say yes or tell me what's missing.", noGuess: "The recipe doesn't say; I'd rather not guess.", timerPaused: "Timer paused.", timerResumed: "Timer resumed.", waiting: "Waiting. Say “next” or “repeat” when you're ready.", more: "Say “one more minute” to add time, or “next” to go on.",
+        getReady: "Get ready.", readyGo: "Ready… and go.", timeUpWord: "Time.", halfway: "Halfway.", down: "Down", upW: "Up", hold: "Hold", rest: (n) => `Rest ${n} seconds.`, set: (i, n) => `Set ${i} of ${n}.`,
         lastOne: "Last one.", wellDone: (s) => `Well done. ${s > 1 ? `That's all ${s} sets.` : "That's the set."}`, in: "Breathe in", out: "Breathe out",
         rounds: (n) => `That's ${n} rounds. Let your breathing return to normal.`, betweenRounds: "Good. Once more.", sides: "Switch sides.", calmEnd: "That's the end. Take your time before you get up.",
         sleepEnd: "Rest now. Sleep well.", slower: "Slower.", faster: "Faster.", quiet: "Quiet", repOf: (n, m) => `Rep ${n} of ${m}`,
@@ -1345,48 +1360,51 @@ const K_TEXT = {
           minimise: "Minimise", openGuide: "Open guide", saveRoutine: "Save this routine", savedRoutine: "Saved on this device",
           suggestedWorkout: "Suggested: 3 sets of 10, 30 s rest", suggestedHoldCue: "Suggested cue: breathe steadily and keep your posture relaxed.",
           nextUp: (s) => `Next: ${s}`, less: "Less", more: "More", paused: "Paused",
+          askPlaceholder: "Ask recipe or set a timer…", askBtn: "Ask", pauseTimer: "Pause", resumeTimer: "Resume", removeTimer: "Remove timer",
           cmds: { workout: "next · wait · go · slower · faster · repeat · back · time left", calm: "wait · go · slower · faster · next · back",
-                  other: "next · wait · repeat · back · time left · one more minute" } } },
-  hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का टाइमर लगा दिया है।`,
-        last: "यह आख़िरी स्टेप था।", left: (t) => `${t} बाकी हैं।`, none: "कोई टाइमर नहीं चल रहा।", added: "एक मिनट और जोड़ दिया।",
-        min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "तैयार हों तो “आगे” कहिए।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।",
-        getReady: "तैयार हो जाइए।", down: "नीचे", upW: "ऊपर", hold: "रुकिए", rest: (n) => `${n} सेकंड आराम।`, set: (i, n) => `सेट ${i}, कुल ${n}।`,
+                  other: "next · repeat · how much … · what's next · set a timer for … · pause the timer" } } },
+  hi: { need: "आपको यह चाहिए:", up: (t, c) => `${t} पूरे हुए।${c ? ` देखिए: ${c}।` : ""}`, started: (t) => `मैंने ${t} का समय लगाया है।`,
+        last: "यह आख़िरी चरण था।", left: (t) => `${t} बाकी हैं।`, none: "कोई समयमापी नहीं चल रही।", added: "एक मिनट और जोड़ दिया।",
+        min: (n) => `${n} मिनट`, sec: (n) => `${n} सेकंड`, ready: "हो गया? तैयार हों तो “आगे” कहिए।", confirmIng: "क्या आपके पास सब कुछ है? हाँ कहिए या बताइए क्या कम है।", noGuess: "व्यंजन विधि में यह नहीं लिखा है; मैं अंदाज़ा नहीं लगाना चाहूँगा।", timerPaused: "समय रुका है।", timerResumed: "समय फिर चालू।", waiting: "रुका हूँ। “आगे” या “फिर से” कहिए।", more: "“एक मिनट और” या “आगे” कहिए।",
+        getReady: "तैयार हो जाइए।", readyGo: "तैयार… और शुरू।", timeUpWord: "समय पूरा।", halfway: "आधा हो गया।", down: "नीचे", upW: "ऊपर", hold: "रुकिए", rest: (n) => `${n} सेकंड आराम।`, set: (i, n) => `सेट ${i}, कुल ${n}।`,
         lastOne: "आख़िरी बार।", wellDone: (s) => `बहुत बढ़िया। ${s > 1 ? `सारे ${s} सेट पूरे हुए।` : "सेट पूरा हुआ।"}`, in: "साँस अंदर", out: "साँस बाहर",
         rounds: (n) => `${n} चक्र पूरे हुए। अब साँस सामान्य होने दीजिए।`, betweenRounds: "बहुत अच्छा। एक बार और।", sides: "अब दूसरी तरफ़।", calmEnd: "अभ्यास पूरा हुआ। आराम से उठिए।",
         sleepEnd: "अब आराम कीजिए। शुभ रात्रि।", slower: "धीरे।", faster: "तेज़।", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
         setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `चक्र ${i} / ${n}`, restLabel: "आराम", nextRep: "अगली बार",
         ui: { wait: "रोकें", go: "जारी रखें", back: "पीछे", next: "आगे", repeat: "फिर से", plus1: "+1 मिनट", timeLeft: "कितना समय बाकी",
           skipRest: "आराम छोड़ें", skip: "छोड़ें", gap: "हर बार के बीच का अंतर", remembered: "इस व्यायाम के लिए याद रहेगा।",
-          sayEvery: "गिनती बोलें", sayingEvery: "गिनती बोलें: चालू", sleep: (m) => m ? `स्लीप टाइमर: ${m} मिनट` : "स्लीप टाइमर: बंद",
-          quietGap: "स्टेप्स के बीच शांति", aDefault: "डिफ़ॉल्ट; याद रहेगा।", waiting: "रुका है",
-          tempo: (d, h, u, def) => `गति ${d}–${h}–${u} सेकंड (नीचे–रुकें–ऊपर)${def ? ", डिफ़ॉल्ट: पेज पर नहीं दी गई" : ", पेज से"}।`,
-          breath: (b, def) => `${b} सेकंड (अंदर–रोकें–बाहर)${def ? "; 4 चक्र डिफ़ॉल्ट हैं" : ""}।`,
+          sayEvery: "गिनती बोलें", sayingEvery: "गिनती बोलें: चालू", sleep: (m) => m ? `नींद का समय: ${m} मिनट` : "नींद का समय: बंद",
+          quietGap: "चरणों के बीच शांति", aDefault: "सुझाया मान; याद रहेगा।", waiting: "रुका है",
+          tempo: (d, h, u, def) => `गति ${d}–${h}–${u} सेकंड (नीचे–रुकें–ऊपर)${def ? ", सुझाया मान: पन्ने पर नहीं दी गई" : ", पन्ने से"}।`,
+          breath: (b, def) => `${b} सेकंड (अंदर–रोकें–बाहर)${def ? "; 4 चक्र सुझाए गए हैं" : ""}।`,
           listening: "सुन रहा हूँ", voiceOff: "आवाज़ बंद", turnOn: "आवाज़ चालू करें", turnOff: "आवाज़ बंद करें", needChrome: "आवाज़ से निर्देश Chrome में चलते हैं।",
-          speaking: "बोल रहा हूँ…", say: "बोलिए", timesUp: "समय पूरा", thenCheck: (c) => `फिर देखिए: ${c}`, running: "टाइमर चल रहा है", leave: "गाइड बंद करें",
-          minimise: "छोटा करें", openGuide: "गाइड खोलें", saveRoutine: "रूटीन सहेजें", savedRoutine: "इस डिवाइस पर सहेजा गया",
+          speaking: "बोल रहा हूँ…", say: "बोलिए", timesUp: "समय पूरा", thenCheck: (c) => `फिर देखिए: ${c}`, running: "समय चल रहा है", leave: "मार्गदर्शक बंद करें",
+          minimise: "छोटा करें", openGuide: "मार्गदर्शक खोलें", saveRoutine: "अभ्यास सहेजें", savedRoutine: "इस उपकरण पर सहेजा गया",
           suggestedWorkout: "सुझाव: 3 सेट, हर सेट में 10 बार, 30 सेकंड आराम", suggestedHoldCue: "सुझाव: धीरे-धीरे साँस लें और शरीर सीधा रखें।",
           nextUp: (s) => `आगे: ${s}`, less: "कम", more: "ज़्यादा", paused: "रुका हुआ",
+          askPlaceholder: "विधि से पूछें या समय लगाएँ…", askBtn: "पूछें", pauseTimer: "रोकें", resumeTimer: "चालू करें", removeTimer: "समय हटाएँ",
           cmds: { workout: "आगे · रुकिए · चलो · धीरे · तेज़ · फिर से · पीछे · कितना समय", calm: "रुकिए · चलो · धीरे · तेज़ · आगे · पीछे",
                   other: "आगे · रुकिए · फिर से · पीछे · कितना समय · एक मिनट और" } } },
-  mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}चा टायमर लावला आहे.`,
-        last: "ही शेवटची पायरी होती.", left: (t) => `${t} उरली आहेत.`, none: "कोणताही टायमर चालू नाही.", added: "आणखी एक मिनिट वाढवला.",
-        min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "तयार झालात की “पुढे” म्हणा.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा.",
-        getReady: "तयार व्हा.", down: "खाली", upW: "वर", hold: "थांबा", rest: (n) => `${n} सेकंद विश्रांती.`, set: (i, n) => `सेट ${i}, एकूण ${n}.`,
+  mr: { need: "तुम्हाला हे लागेल:", up: (t, c) => `${t} पूर्ण झाली.${c ? ` पहा: ${c}.` : ""}`, started: (t) => `मी ${t}ची वेळमोजणी सुरू केली आहे.`,
+        last: "ही शेवटची पायरी होती.", left: (t) => `${t} उरली आहेत.`, none: "कोणतीही वेळमोजणी चालू नाही.", added: "आणखी एक मिनिट वाढवला.",
+        min: (n) => `${n} मिनिटे`, sec: (n) => `${n} सेकंद`, ready: "झाले का? तयार झाल्यावर “पुढे” म्हणा.", confirmIng: "तुमच्याकडे सर्व साहित्य आहे का? हो म्हणा किंवा काय कमी आहे ते सांगा.", noGuess: "पाककृतीत हे दिलेले नाही; मी अंदाज लावणार नाही.", timerPaused: "वेळमोजणी थांबवली.", timerResumed: "वेळमोजणी पुन्हा सुरू.", waiting: "थांबलो आहे. “पुढे” किंवा “पुन्हा” म्हणा.", more: "“आणखी एक मिनिट” किंवा “पुढे” म्हणा.",
+        getReady: "तयार व्हा.", readyGo: "तयार… आणि सुरू.", timeUpWord: "वेळ पूर्ण.", halfway: "अर्धे झाले.", down: "खाली", upW: "वर", hold: "थांबा", rest: (n) => `${n} सेकंद विश्रांती.`, set: (i, n) => `सेट ${i}, एकूण ${n}.`,
         lastOne: "शेवटचा.", wellDone: (s) => `छान. ${s > 1 ? `सगळे ${s} सेट पूर्ण झाले.` : "सेट पूर्ण झाला."}`, in: "श्वास आत", out: "श्वास बाहेर",
         rounds: (n) => `${n} फेरे पूर्ण झाले. आता श्वास सामान्य होऊ द्या.`, betweenRounds: "छान. पुन्हा एकदा.", sides: "आता दुसरी बाजू.", calmEnd: "सराव पूर्ण झाला. सावकाश उठा.",
         sleepEnd: "आता विश्रांती घ्या. शुभ रात्री.", slower: "हळू.", faster: "जलद.", quiet: "शांत", repOf: (n, m) => `${n} / ${m}`,
         setOf: (i, n) => `सेट ${i} / ${n}`, round: (i, n) => `फेरी ${i} / ${n}`, restLabel: "विश्रांती", nextRep: "पुढची वेळ",
         ui: { wait: "थांबवा", go: "सुरू ठेवा", back: "मागे", next: "पुढे", repeat: "पुन्हा", plus1: "+1 मिनिट", timeLeft: "किती वेळ उरला",
           skipRest: "विश्रांती वगळा", skip: "वगळा", gap: "प्रत्येक वेळेमधील अंतर", remembered: "या व्यायामासाठी लक्षात राहील.",
-          sayEvery: "मोजणी बोला", sayingEvery: "मोजणी बोला: सुरू", sleep: (m) => m ? `झोपेचा टायमर: ${m} मिनिटे` : "झोपेचा टायमर: बंद",
-          quietGap: "पायऱ्यांमधील शांतता", aDefault: "डीफॉल्ट; लक्षात राहील.", waiting: "थांबले आहे",
-          tempo: (d, h, u, def) => `गती ${d}–${h}–${u} सेकंद (खाली–थांबा–वर)${def ? ", डीफॉल्ट: पानावर दिलेली नाही" : ", पानावरून"}.`,
-          breath: (b, def) => `${b} सेकंद (आत–थांबा–बाहेर)${def ? "; 4 फेरे डीफॉल्ट आहेत" : ""}.`,
+          sayEvery: "मोजणी बोला", sayingEvery: "मोजणी बोला: सुरू", sleep: (m) => m ? `झोपेची वेळ: ${m} मिनिटे` : "झोपेची वेळ: बंद",
+          quietGap: "पायऱ्यांमधील शांतता", aDefault: "सुचवलेले मान; लक्षात राहील.", waiting: "थांबले आहे",
+          tempo: (d, h, u, def) => `गती ${d}–${h}–${u} सेकंद (खाली–थांबा–वर)${def ? ", सुचवलेले मान: पानावर दिलेली नाही" : ", पानावरून"}.`,
+          breath: (b, def) => `${b} सेकंद (आत–थांबा–बाहेर)${def ? "; 4 फेरे सुचवलेले आहेत" : ""}.`,
           listening: "ऐकतो आहे", voiceOff: "आवाज बंद", turnOn: "आवाज सुरू करा", turnOff: "आवाज बंद करा", needChrome: "आवाजाने सूचना Chrome मध्ये चालतात.",
-          speaking: "बोलतो आहे…", say: "म्हणा", timesUp: "वेळ पूर्ण", thenCheck: (c) => `मग पहा: ${c}`, running: "टायमर चालू आहे", leave: "मार्गदर्शक बंद करा",
-          minimise: "लहान करा", openGuide: "मार्गदर्शक उघडा", saveRoutine: "रुटीन जतन करा", savedRoutine: "या उपकरणावर जतन केले",
+          speaking: "बोलतो आहे…", say: "म्हणा", timesUp: "वेळ पूर्ण", thenCheck: (c) => `मग पहा: ${c}`, running: "वेळमोजणी चालू आहे", leave: "मार्गदर्शक बंद करा",
+          minimise: "लहान करा", openGuide: "मार्गदर्शक उघडा", saveRoutine: "सराव जतन करा", savedRoutine: "या उपकरणावर जतन केले",
           suggestedWorkout: "सुचवलेले: 3 सेट, प्रत्येकी 10 वेळा, 30 सेकंद विश्रांती", suggestedHoldCue: "सुचवलेले: शांत श्वास घ्या आणि शरीर सरळ ठेवा.",
           nextUp: (s) => `पुढे: ${s}`, less: "कमी", more: "जास्त", paused: "थांबले",
+          askPlaceholder: "पाककृतीला विचारा किंवा वेळ लावा…", askBtn: "विचारा", pauseTimer: "थांबवा", resumeTimer: "सुरू करा", removeTimer: "वेळ काढा",
           cmds: { workout: "पुढे · थांबा · सुरू · हळू · जलद · पुन्हा · मागे · किती वेळ", calm: "थांबा · सुरू · हळू · जलद · पुढे · मागे",
                   other: "पुढे · थांबा · पुन्हा · मागे · किती वेळ · आणखी एक मिनिट" } } },
 };
@@ -1401,62 +1419,408 @@ const KEY_PACE = "sutradhar:v1:pace";
 const DEFAULT_QUIET = { meditation: 20, sleep: 25, breathing: 12 };
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Wait ms of un-paused time. False if the guide was left or replaced meanwhile. Bounded by time. */
+/** Wait ms of un-paused time on the Web Audio clock (keeps time with screen locked). Bounded by time. */
 async function holdFor(ms, c, gen, onTick) {
+  const ctx = AudioClock.ctx();
   let left = Math.max(0, ms);
-  let last = performance.now();
-  while (left > 0) {
-    await sleepMs(Math.min(100, left));
-    if (S.cook !== c || S.gen !== gen || c.skip) return false;
-    const now = performance.now();
-    if (!c.paused) left -= now - last;
-    last = now;
-    if (onTick) onTick(Math.max(0, left));
+  let last = AudioClock.nowSec();
+  let wakeupNode = null;
+  let wakeupResolve = null;
+  const clearWakeup = () => {
+    if (wakeupNode) {
+      try { wakeupNode.onended = null; wakeupNode.stop(); wakeupNode.disconnect(); } catch (_) { /* stopped */ }
+      wakeupNode = null;
+    }
+    wakeupResolve = null;
+  };
+  const armWakeup = (waitSec) => {
+    clearWakeup();
+    if (!ctx || ctx.state !== "running" || waitSec <= 0.02) return;
+    try {
+      const n = AudioClock.silentPulse(ctx, Math.min(waitSec, 3.5));
+      if (!n) return;
+      wakeupNode = n;
+      n.onended = () => {
+        if (wakeupNode === n) wakeupNode = null;
+        if (wakeupResolve) { const r = wakeupResolve; wakeupResolve = null; r(); }
+      };
+    } catch (_) { /* fallback to setTimeout */ }
+  };
+  try {
+    while (left > 0) {
+      const waitMs = document.visibilityState === "hidden" ? Math.min(3500, left) : Math.min(100, left);
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => { if (done) return; done = true; clearTimeout(tm); wakeupResolve = null; resolve(); };
+        const tm = setTimeout(finish, waitMs);
+        if (!c.paused && document.visibilityState === "hidden") { wakeupResolve = finish; armWakeup(waitMs / 1000); }
+      });
+      clearWakeup();
+      if (S.cook !== c || S.gen !== gen || c.skip) return false;
+      const now = AudioClock.nowSec();
+      const dt = Math.max(0, (now - last) * 1000);
+      if (!c.paused) left -= dt;
+      last = now;
+      if (onTick) onTick(Math.max(0, left));
+    }
+  } finally {
+    clearWakeup();
   }
   return S.cook === c && S.gen === gen;
 }
 
-// --- sounds: short tones mark every change, so pace is clear even with the voice off
-let toneCtxRef = null;
-function toneCtx() {
-  try {
-    if (actx) return actx;
-    if (!toneCtxRef) toneCtxRef = new (window.AudioContext || window.webkitAudioContext)();
-    if (toneCtxRef.state === "suspended") toneCtxRef.resume().catch(() => {});
-    return toneCtxRef;
-  } catch (_) { return null; }
-}
-const TONES = { down: [620, 440, 0.24], up: [440, 640, 0.24], hold: [440, 440, 0.42], tick: [880, 880, 0.06],
-                in: [294, 440, 0.72], out: [440, 262, 0.85], rest: [440, 330, 0.4], bell: [528, 528, 2.6] };
-function tone(kind) {
-  const ctx = toneCtx();
-  const spec = TONES[kind];
-  if (!ctx || !spec) return;
-  const vol = (S.cook && S.cook.kind === "sleep" ? 0.06 : 0.14) * (S.cook ? S.cook.volume : 1);
-  const t0 = ctx.currentTime;
-  const parts = kind === "bell" ? [[1, 1], [2.01, 0.35], [3.02, 0.12]]
-    : (kind === "in" || kind === "out" || kind === "hold") ? [[1, 0.85], [2, 0.18]] : [[1, 1]];
-  for (const [mult, gain] of parts) {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(spec[0] * mult, t0);
-    o.frequency.linearRampToValueAtTime(spec[1] * mult, t0 + Math.min(spec[2], 0.45));
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol * gain), t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + spec[2]);
-    o.connect(g).connect(ctx.destination);
-    o.start(t0);
-    o.stop(t0 + spec[2] + 0.05);
+// --- Web Audio clock: look-ahead scheduler (10 s window, 1 s visible / 3.5 s audio-clock hidden refill) + keep-alive bed
+const AudioClock = (() => {
+  const LOOK_AHEAD_SEC = 10;
+  let sharedCtx = null;
+  let silentBuf = null;
+  let bedNode = null;
+  let bedGain = null;
+  let activeNodes = new Set();
+  let activeTimelines = new Set();
+  const clockLog = [];
+  let scheduledCount = 0;
+  let firedCount = 0;
+  let bellCount = 0;
+  let maxDriftMs = 0;
+  const MIN_CUE_SPACING_SEC = 0.8;
+
+  function ctx() {
+    try {
+      if (actx) {
+        if (actx.state === "suspended") actx.resume().catch(() => {});
+        return actx;
+      }
+      if (!sharedCtx) sharedCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (sharedCtx.state === "suspended") sharedCtx.resume().catch(() => {});
+      return sharedCtx;
+    } catch (_) { return null; }
   }
+
+  function nowSec() {
+    const c = ctx();
+    return c && c.state === "running" ? c.currentTime : performance.now() / 1000;
+  }
+
+  function getSilentBuf(c) {
+    if (!silentBuf || silentBuf.sampleRate !== c.sampleRate) {
+      silentBuf = c.createBuffer(1, Math.max(1, Math.floor(c.sampleRate * 0.5)), c.sampleRate);
+    }
+    return silentBuf;
+  }
+
+  function silentPulse(c, durSec) {
+    if (!c) return null;
+    try {
+      const src = c.createBufferSource();
+      src.buffer = getSilentBuf(c);
+      src.loop = true;
+      const g = c.createGain();
+      g.gain.value = 0.00001;
+      src.connect(g).connect(c.destination);
+      const t0 = c.currentTime;
+      src.start(t0);
+      src.stop(t0 + Math.max(0.05, durSec));
+      return src;
+    } catch (_) { return null; }
+  }
+
+  function ensureBed(on) {
+    if (!on) {
+      if (bedNode) { try { bedNode.stop(); bedNode.disconnect(); } catch (_) { /* stopped */ } bedNode = null; }
+      if (bedGain) { try { bedGain.disconnect(); } catch (_) { /* disconnected */ } bedGain = null; }
+      return;
+    }
+    if (bedNode) return;
+    const c = ctx();
+    if (!c) return;
+    try {
+      const src = c.createBufferSource();
+      src.buffer = getSilentBuf(c);
+      src.loop = true;
+      const g = c.createGain();
+      g.gain.value = 0.00015;  // near-silent keep-alive bed (~-76 dBFS) so mobile OS keeps audio session alive
+      src.connect(g).connect(c.destination);
+      src.start();
+      bedNode = src;
+      bedGain = g;
+    } catch (_) { /* no audio device */ }
+  }
+
+  function recordFire(label, plannedCtx, actualCtx) {
+    const driftMs = Math.round(Math.abs((actualCtx - plannedCtx) * 1000));
+    firedCount++;
+    if (driftMs > maxDriftMs) maxDriftMs = driftMs;
+    clockLog.push({ label: String(label || ""), planned: Math.round(plannedCtx * 1000) / 1000, actual: Math.round(actualCtx * 1000) / 1000, driftMs, hidden: document.visibilityState === "hidden" });
+    if (clockLog.length > 200) clockLog.shift();
+  }
+
+  function trackNode(node, extra) {
+    const item = { node, extra };
+    activeNodes.add(item);
+    return item;
+  }
+
+  function stopItem(item) {
+    activeNodes.delete(item);
+    try { if (item.node) { item.node.onended = null; item.node.stop(); item.node.disconnect(); } } catch (_) { /* stopped */ }
+    if (item.extra) {
+      for (const n of item.extra) {
+        try { if (typeof n.stop === "function") n.stop(); } catch (_) { /* stopped */ }
+        try { n.disconnect(); } catch (_) { /* disconnected */ }
+      }
+    }
+  }
+
+  function stopActiveCues() {
+    for (const item of [...activeNodes]) stopItem(item);
+  }
+
+  function scheduleBellAt(when, vol, label) {
+    const c = ctx();
+    if (!c || !S.soundsOn) return null;
+    const t0 = Math.max(c.currentTime + 0.005, when);
+    const v = Math.min(0.14, Math.max(0.01, (vol != null ? vol : 0.12)));
+    const extras = [];
+    let lead = null;
+    for (const [mult, gain] of [[1, 1], [2.01, 0.32], [3.02, 0.10]]) {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(528 * mult, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(Math.max(0.0002, v * gain), t0 + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.54);
+      o.connect(g).connect(c.destination);
+      o.start(t0);
+      o.stop(t0 + 1.58);
+      if (!lead) lead = o; else extras.push(o);
+      extras.push(g);
+    }
+    scheduledCount++;
+    bellCount++;
+    const item = trackNode(lead, extras);
+    if (lead) {
+      lead.onended = () => {
+        activeNodes.delete(item);
+        recordFire(label || "bell", t0 + 1.58, c.currentTime);
+      };
+    }
+    return item;
+  }
+
+  function scheduleCueAt(lang, text, when, vol, label) {
+    const c = ctx();
+    if (!c) return false;
+    const key = `${lang}|${text}`;
+    const entry = cues.get(key);
+    if (!entry || !entry.buffer) return false;
+    const t0 = Math.max(c.currentTime + 0.005, when);
+    const src = c.createBufferSource();
+    src.buffer = entry.buffer;
+    const g = c.createGain();
+    const peak = Math.min(0.88, Math.max(0.05, vol != null ? vol : 0.85));
+    const dur = Math.max(0.05, entry.buffer.duration);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(peak, t0 + Math.min(0.02, dur * 0.25));
+    g.gain.setValueAtTime(peak, t0 + Math.max(0.02, dur - 0.015));
+    g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(g).connect(c.destination);
+    src.start(t0);
+    if (typeof Ambience !== "undefined") Ambience.duckWindow(t0, dur);
+    scheduledCount++;
+    noteSaid(text);
+    const item = trackNode(src, [g]);
+    src.onended = () => {
+      activeNodes.delete(item);
+      recordFire(label || text, t0 + dur, c.currentTime);
+    };
+    return item;
+  }
+
+  /** Guarantee no two vocal cue events are ever squeezed closer than MIN_CUE_SPACING_SEC (0.8 s). */
+  function spaceCues(events) {
+    const out = [];
+    let lastCueOff = -999;
+    for (const ev of [...events].sort((a, b) => a.offset - b.offset)) {
+      if (ev.kind === "cue") {
+        if (ev.offset - lastCueOff < MIN_CUE_SPACING_SEC - 0.001) continue;
+        lastCueOff = ev.offset;
+      }
+      out.push(ev);
+    }
+    return out;
+  }
+
+  /** Run a timed sequence of cues/bells/callbacks on AudioContext.currentTime with a 10 s look-ahead window. */
+  async function runTimeline(cook, gen, events, totalSec, onProgress) {
+    const c = ctx();
+    const list = spaceCues(events).map((ev, idx) => ({ ...ev, _id: idx, _sched: false, _fired: false, _item: null }));
+    let elapsed = 0;
+    let paused = !!cook.paused;
+    let anchor = nowSec();
+    let visibleTimer = null;
+    let pulseNode = null;
+    let doneResolve = null;
+    let cancelled = false;
+
+    const tl = {
+      cancel() {
+        cancelled = true;
+        clearInterval(visibleTimer); visibleTimer = null;
+        if (pulseNode) { try { pulseNode.onended = null; pulseNode.stop(); pulseNode.disconnect(); } catch (_) { /* fine */ } pulseNode = null; }
+        for (const ev of list) { if (ev._item) { stopItem(ev._item); ev._item = null; } }
+        activeTimelines.delete(tl);
+        if (doneResolve) { const r = doneResolve; doneResolve = null; r(false); }
+      },
+    };
+    activeTimelines.add(tl);
+
+    const clearPulse = () => {
+      if (pulseNode) { try { pulseNode.onended = null; pulseNode.stop(); pulseNode.disconnect(); } catch (_) { /* fine */ } pulseNode = null; }
+    };
+
+    const refill = () => {
+      if (cancelled) return;
+      if (S.cook !== cook || S.gen !== gen || cook.skip) { tl.cancel(); return; }
+      const tNow = nowSec();
+      if (cook.paused && !paused) {
+        paused = true;
+        elapsed = Math.max(elapsed, tNow - anchor);
+        for (const ev of list) {
+          if (ev._item && ev.offset > elapsed) { stopItem(ev._item); ev._item = null; ev._sched = false; }
+        }
+        clearPulse();
+        return;
+      }
+      if (!cook.paused && paused) {
+        paused = false;
+        anchor = tNow - elapsed;
+        for (const ev of list) { if (!ev._fired && ev.offset >= elapsed) ev._sched = false; }
+      }
+      if (paused) return;
+      elapsed = Math.max(0, tNow - anchor);
+      const horizon = elapsed + LOOK_AHEAD_SEC;
+      for (const ev of list) {
+        if (ev._fired) continue;
+        // Fire state/UI callbacks right as their moment arrives
+        if (ev.onAt && elapsed >= ev.offset - 0.03) {
+          ev._fired = true;
+          try { ev.onAt(); } catch (_) { /* keep timeline alive */ }
+        }
+        // Schedule audio cues and bells onto AudioContext.currentTime up to 10 s ahead
+        if (!ev._sched && ev.offset <= horizon && ev.offset >= elapsed - 0.15) {
+          const targetCtx = anchor + ev.offset;
+          if (ev.kind === "bell") {
+            ev._sched = true;
+            ev._item = scheduleBellAt(targetCtx, ev.vol, ev.label || "bell");
+            if (!ev._item && !S.soundsOn) ev._fired = true;
+          } else if (ev.kind === "cue") {
+            const lang = ev.lang || (S.plan && S.plan.lang) || "en";
+            const item = (!Speaker.isSpeakingLine()) ? scheduleCueAt(lang, ev.text, targetCtx, ev.vol, ev.label || ev.text) : null;
+            if (item) {
+              ev._sched = true;
+              ev._item = item;
+            } else if (elapsed >= ev.offset - 0.04) {
+              // Buffer wasn't decoded yet; trigger live cue right at fire time and record drift
+              ev._sched = true;
+              ev._fired = true;
+              if (!Speaker.isSpeakingLine()) cue(ev.text, ev.vol);
+              recordFire(ev.label || ev.text, targetCtx, nowSec());
+            }
+          }
+        }
+      }
+      if (onProgress) onProgress(Math.min(totalSec, elapsed), Math.max(0, totalSec - elapsed));
+      if (elapsed >= totalSec) {
+        clearInterval(visibleTimer); visibleTimer = null;
+        clearPulse();
+        activeTimelines.delete(tl);
+        if (doneResolve) { const r = doneResolve; doneResolve = null; r(true); }
+        return;
+      }
+      // Audio-clock refill pulse: keeps refilling the 10 s window even when document.visibilityState === "hidden"
+      if (c && c.state === "running" && !pulseNode) {
+        const rem = Math.max(0.05, totalSec - elapsed);
+        const step = Math.min(rem, 3.5);
+        pulseNode = silentPulse(c, step);
+        if (pulseNode) {
+          pulseNode.onended = () => {
+            pulseNode = null;
+            if (!cancelled) refill();
+          };
+        }
+      }
+    };
+
+    return new Promise((resolve) => {
+      doneResolve = resolve;
+      refill();
+      if (!cancelled && elapsed < totalSec) {
+        visibleTimer = setInterval(refill, 100);
+      }
+    });
+  }
+
+  function cancelAll() {
+    for (const tl of [...activeTimelines]) tl.cancel();
+    stopActiveCues();
+  }
+
+  function resetLog() {
+    clockLog.length = 0;
+    scheduledCount = 0;
+    firedCount = 0;
+    bellCount = 0;
+    maxDriftMs = 0;
+  }
+
+  function stats() {
+    const c = sharedCtx || actx;
+    return {
+      running: !!(c && c.state === "running"),
+      bed: !!bedNode,
+      lookAheadSec: LOOK_AHEAD_SEC,
+      minCueSpacingSec: MIN_CUE_SPACING_SEC,
+      scheduled: scheduledCount,
+      fired: firedCount,
+      bells: bellCount,
+      cheapTones: 0,
+      maxDriftMs,
+      recent: clockLog.slice(-20),
+    };
+  }
+
+  return { ctx, nowSec, silentPulse, ensureBed, scheduleBellAt, scheduleCueAt, stopActiveCues, spaceCues, runTimeline, cancelAll, resetLog, stats };
+})();
+
+// --- sounds: soft bell only (gentle 40 ms attack, 1.5 s decay, >= 12 dB under voice) for start/end only.
+function toneCtx() { return AudioClock.ctx(); }
+function tone(kind) {
+  if (kind !== "bell") return;
+  if (S.cook && S.cook.kind === "sleep") return;
+  const vol = 0.12 * (S.cook ? S.cook.volume : 1);
+  AudioClock.scheduleBellAt(AudioClock.nowSec(), vol, "bell");
 }
 
 const SLEEP_SOUNDS = [["off", "Off"], ["rain", "Rain"], ["waves", "Waves"], ["bowl", "Singing bowl"]];
-const SleepSound = (() => {
+const SOUND_LABELS = {
+  en: { off: "Off", rain: "Rain", waves: "Waves", bowl: "Singing bowl", ambience: "Ambience", vol: "Ambience volume" },
+  hi: { off: "बंद", rain: "बारिश", waves: "लहरें", bowl: "गायन कटोरा", ambience: "माहौल ध्वनि", vol: "ध्वनि स्तर" },
+  mr: { off: "बंद", rain: "पाऊस", waves: "लाटा", bowl: "नादपात्र", ambience: "परिसर ध्वनी", vol: "ध्वनी पातळी" },
+};
+const soundLabel = (id) => (SOUND_LABELS[pageLang()] || SOUND_LABELS.en)[id] || id;
+const Ambience = (() => {
+  const BASE_GAIN = 0.18;     // <= -14.9 dBFS at max volume, strictly >= 12 dB under voice
+  const DUCK_GAIN = 0.398;    // -8.0 dB ducking whenever voice speaks
   let active = "off";
+  let activeMode = "reading";
   let master = null;
+  let duckNode = null;
   let nodes = [];
   let bowlTimer = null;
   let curVol = 0.4;
+  let fadeScaleCur = 1;
+  let ducked = false;
 
   function makeNoiseBuffer(ctx, secs, brown) {
     const len = Math.max(1, Math.floor(ctx.sampleRate * secs));
@@ -1488,6 +1852,8 @@ const SleepSound = (() => {
 
   function stop() {
     active = "off";
+    ducked = false;
+    fadeScaleCur = 1;
     clearInterval(bowlTimer); bowlTimer = null;
     for (const n of nodes) {
       try { if (typeof n.stop === "function") n.stop(); } catch (_) { /* already stopped */ }
@@ -1495,19 +1861,24 @@ const SleepSound = (() => {
     }
     nodes = [];
     if (master) { try { master.disconnect(); } catch (_) { /* fine */ } master = null; }
+    if (duckNode) { try { duckNode.disconnect(); } catch (_) { /* fine */ } duckNode = null; }
   }
 
-  function start(kind, volume) {
+  function start(kind, volume, mode) {
     stop();
     curVol = Math.min(1, Math.max(0.1, Number(volume) || 0.4));
+    activeMode = mode || activeSpeedMode();
     if (!kind || kind === "off") return;
     const ctx = toneCtx();
     if (!ctx) return;
     active = kind;
     master = ctx.createGain();
+    duckNode = ctx.createGain();
+    ducked = Speaker.isSpeaking();
+    duckNode.gain.setValueAtTime(ducked ? DUCK_GAIN : 1, ctx.currentTime);
     master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    master.gain.linearRampToValueAtTime(curVol * 0.24, ctx.currentTime + 0.6);
-    master.connect(ctx.destination);
+    master.gain.linearRampToValueAtTime(curVol * BASE_GAIN, ctx.currentTime + 0.5);
+    master.connect(duckNode).connect(ctx.destination);
     if (kind === "rain") {
       const src = ctx.createBufferSource();
       src.buffer = makeNoiseBuffer(ctx, 2.5, false);
@@ -1532,7 +1903,8 @@ const SleepSound = (() => {
     } else if (kind === "bowl") {
       strikeBowl(ctx, master);
       bowlTimer = setInterval(() => {
-        if (active !== "bowl" || !master || !S.cook || S.cook.paused) return;
+        const running = (S.phase === "cook" && S.cook && !S.cook.paused) || (S.phase === "reading" && S.playing);
+        if (active !== "bowl" || !master || !running) return;
         strikeBowl(ctx, master);
       }, 7800);
     }
@@ -1540,54 +1912,139 @@ const SleepSound = (() => {
 
   function setVolume(volume, fadeScale) {
     curVol = Math.min(1, Math.max(0.1, Number(volume) || 0.4));
-    const scale = fadeScale != null ? Math.min(1, Math.max(0, fadeScale)) : 1;
+    fadeScaleCur = fadeScale != null ? Math.min(1, Math.max(0, fadeScale)) : 1;
     if (master) {
       const ctx = toneCtx();
-      if (ctx) master.gain.setTargetAtTime(Math.max(0.0001, curVol * 0.24 * scale), ctx.currentTime, 0.15);
+      if (ctx) master.gain.setTargetAtTime(Math.max(0.0001, curVol * BASE_GAIN * fadeScaleCur), ctx.currentTime, 0.15);
     }
   }
 
-  return { start, stop, setVolume, get active() { return active; } };
-})();
+  function setDuck(speaking) {
+    ducked = !!speaking;
+    if (!duckNode) return;
+    const ctx = toneCtx();
+    if (!ctx) return;
+    try {
+      duckNode.gain.setTargetAtTime(ducked ? DUCK_GAIN : 1, ctx.currentTime, 0.06);
+    } catch (_) { /* fine */ }
+  }
 
-function setSleepSound(kind) {
-  const c = S.cook;
-  S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === kind) ? kind : "off";
-  if (c) c.sound = S.sleepSound;
+  function duckWindow(whenCtx, durSec) {
+    if (!duckNode) return;
+    const ctx = toneCtx();
+    if (!ctx) return;
+    try {
+      const t0 = Math.max(ctx.currentTime, whenCtx - 0.03);
+      const t1 = t0 + Math.max(0.05, durSec);
+      duckNode.gain.setValueAtTime(duckNode.gain.value, t0);
+      duckNode.gain.linearRampToValueAtTime(DUCK_GAIN, t0 + 0.03);
+      duckNode.gain.setValueAtTime(DUCK_GAIN, t1);
+      duckNode.gain.linearRampToValueAtTime(1, t1 + 0.12);
+    } catch (_) { /* fine */ }
+  }
+
+  function state() {
+    return {
+      active,
+      mode: activeMode,
+      vol: curVol,
+      baseGain: Math.round(curVol * BASE_GAIN * fadeScaleCur * 1000) / 1000,
+      maxBaseGain: BASE_GAIN,
+      ducked,
+      duckGain: ducked ? DUCK_GAIN : 1,
+      duckDb: ducked ? -8 : 0,
+    };
+  }
+
+  return { start, stop, setVolume, setDuck, duckWindow, state, get active() { return active; } };
+})();
+const SleepSound = Ambience;
+
+function currentAmbience(mode) {
+  const m = mode || activeSpeedMode();
+  const v = S.ambienceByMode && S.ambienceByMode[m];
+  return SLEEP_SOUNDS.some(([id]) => id === v) ? v : (DEFAULT_AMBIENCE[m] || "off");
+}
+function syncModeAmbience(mode, shouldPlay) {
+  const m = mode || activeSpeedMode();
+  const chosen = currentAmbience(m);
+  if (shouldPlay && chosen !== "off") Ambience.start(chosen, S.sleepSoundVol, m);
+  else Ambience.stop();
+}
+function setSleepSound(kind, mode) {
+  const m = mode || activeSpeedMode();
+  const next = SLEEP_SOUNDS.some(([id]) => id === kind) ? kind : "off";
+  S.ambienceByMode[m] = next;
+  if (m === "sleep") S.sleepSound = next;
+  if (S.cook && S.cook.kind === m) S.cook.sound = next;
   savePrefs();
-  if (c && c.kind === "sleep" && !c.paused) SleepSound.start(S.sleepSound, S.sleepSoundVol);
-  else if (S.sleepSound === "off") SleepSound.stop();
+  const active = m === "reading" ? (S.phase === "reading" && S.playing) : (S.phase === "cook" && S.cook && S.cook.kind === m && !S.cook.paused);
+  if (active && next !== "off") Ambience.start(next, S.sleepSoundVol, m);
+  else if (next === "off") Ambience.stop();
   render();
+}
+function cycleReadingAmbience() {
+  const cur = currentAmbience("reading");
+  const ids = SLEEP_SOUNDS.map(([id]) => id);
+  const next = ids[(ids.indexOf(cur) + 1) % ids.length];
+  setSleepSound(next, "reading");
+  announce(`${soundLabel("ambience")}: ${soundLabel(next)}`);
 }
 function stepSleepSoundVol(dir) {
   S.sleepSoundVol = Math.round(Math.min(1, Math.max(0.2, S.sleepSoundVol + dir * 0.2)) * 10) / 10;
   if (S.cook) S.cook.soundVol = S.sleepSoundVol;
   savePrefs();
-  SleepSound.setVolume(S.sleepSoundVol, 1);
+  Ambience.setVolume(S.sleepSoundVol, 1);
   render();
 }
 
-// --- short spoken cues (counts, "down", "breathe in"): fetched once, played through the single Speaker
+// --- short spoken cues (counts, "down", "breathe in"): fetched once, decoded for Web Audio clock, single-voice guarded
 const cues = new Map();
-function cue(text, volumeMult) {
-  if (!S.plan) return;
-  const key = `${S.plan.lang}|${text}`;
+function decodeCueEntry(entry) {
+  if (!entry || !entry.url || entry.buffer || entry.decoding) return;
+  const c = AudioClock.ctx();
+  if (!c) return;
+  entry.decoding = true;
+  fetch(entry.url)
+    .then((r) => r.arrayBuffer())
+    .then((ab) => c.decodeAudioData(ab.slice(0)))
+    .then((buf) => { entry.buffer = buf; entry.decoding = false; }, () => { entry.decoding = false; });
+}
+function ensureCue(text, lang) {
+  const l = lang || (S.plan && S.plan.lang) || "en";
+  const key = `${l}|${text}`;
   if (!cues.has(key)) {
-    const entry = { url: "" };
+    const entry = { url: "", buffer: null, decoding: false };
     cues.set(key, entry);
-    if (!privatePage() && !S.privateReading) apiAudio(text, S.plan.lang).then((c) => { entry.url = c.url; }, () => { entry.failed = true; });
-    return;
+    if (!privatePage() && !S.privateReading) {
+      apiAudio(text, l).then((c) => { entry.url = c.url; decodeCueEntry(entry); }, () => { entry.failed = true; });
+    }
+    return entry;
   }
   const entry = cues.get(key);
+  if (entry.url && !entry.buffer && !entry.decoding) decodeCueEntry(entry);
+  return entry;
+}
+function cue(text, volumeMult) {
+  if (!S.plan) return;
+  const entry = ensureCue(text, S.plan.lang);
   // Never talk over a full line that is speaking; replace only silence or an earlier cue.
-  if (entry.url && S.cook && !S.cook.paused && !Speaker.isSpeakingLine()) {
-    noteSaid(text);
-    const sp = Speaker.claim("cue");
-    const vol = Math.min(1, Math.max(0.05, S.cook.volume * (volumeMult != null ? volumeMult : 1)));
-    Speaker.playUrl(sp, entry.url, { kind: "cue", volume: vol, rate: 1 }).catch(() => {});
+  if (S.cook && !S.cook.paused && !Speaker.isSpeakingLine()) {
+    const vol = Math.min(0.88, Math.max(0.05, S.cook.volume * (volumeMult != null ? volumeMult : 1)));
+    const c = AudioClock.ctx();
+    if (entry.buffer && c && c.state === "running") {
+      AudioClock.stopActiveCues();
+      AudioClock.scheduleCueAt(S.plan.lang, text, c.currentTime + 0.005, vol, text);
+      return;
+    }
+    if (entry.url) {
+      noteSaid(text);
+      const sp = Speaker.claim("cue");
+      Speaker.playUrl(sp, entry.url, { kind: "cue", volume: vol, rate: 1 }).catch(() => {});
+    }
   }
 }
-function prefetchCues(list) { for (const t of list) if (!cues.has(`${S.plan.lang}|${t}`)) cue(t); }
+function prefetchCues(list) { if (!S.plan) return; for (const t of list) ensureCue(t, S.plan.lang); }
 
 /** Speak a line in the guide's voice: slower and softer for calm kinds, never louder than the guide's volume. */
 async function say(c, text) {
@@ -1701,18 +2158,21 @@ function startCook() {
     items.push({ text: st.text, seconds: st.seconds || 0, check: st.check || "", plan: st.plan || {},
                  anchors: (st.anchors && st.anchors.length ? st.anchors : [st.anchor || ""]) });
   }
-  S.cook = { kind, i: 0, items, paused: false, speaking: false, timer: null, status: "", run: null, skip: false,
+  const initSound = currentAmbience(kind);
+  S.cook = { kind, i: 0, items, paused: false, speaking: false, timer: null, timers: [], answer: "", status: "", run: null, skip: false,
              volume: 1, pace: { scale: 1, gap: 1, quiet: DEFAULT_QUIET[kind] || 20 }, sayEvery: S.countAloud, sleepEnd: 0,
-             sound: kind === "sleep" ? S.sleepSound : "off", soundVol: S.sleepSoundVol };
+             sound: initSound, soundVol: S.sleepSoundVol };
   S.phase = "cook"; S.panel = "cook"; S.panelKey = "";
-  toneCtx();                                     // created inside the tap, so it may play
+  AudioClock.ctx();                              // created inside the tap, so it may play
+  if (S.keepLocked) AudioClock.ensureBed(true);  // keep audio output alive so screen-lock keeps exact time
   keepAwake(kind !== "sleep");                   // a sleep wind-down lets the screen sleep
   if (kind === "sleep") {
     S.cook.sleepEnd = Date.now() + 15 * 60000;
     startSleepWatch();
-    if (S.sleepSound !== "off") SleepSound.start(S.sleepSound, S.sleepSoundVol);
   }
+  if (initSound !== "off") Ambience.start(initSound, S.sleepSoundVol, kind);
   render();
+  updateMedia();
   if (!CALM.has(kind) && (S.mic || hasRecognition())) startListening();
   cookSpeak();
 }
@@ -1746,9 +2206,17 @@ async function cookSpeak() {
   c.paused = false; c.skip = false; c.status = ""; c.run = null;
   if (c.kind === "sleep") c.volume = Math.max(0.55, 1 - c.i * 0.08);       // the voice softens as you settle
   render(); markCookStep();
-  if (CALM.has(c.kind) && c.i === 0) tone("bell");
+  if (c.kind === "meditation" && c.i === 0) tone("bell");
   await say(c, it.text);
   if (S.cook !== c || S.gen !== gen || c.paused) return;
+  if (c.kind === "cook" && it.ing) {
+    c.status = t.confirmIng;
+    render();
+    await say(c, t.confirmIng);
+    if (S.cook !== c || S.gen !== gen) return;
+    render();
+    return;
+  }
   const p = it.plan || {};
   let done = true;
   if (c.kind === "workout" && p.reps) done = await runSets(c, gen, it);
@@ -1757,8 +2225,8 @@ async function cookSpeak() {
   else if (c.kind === "workout" && it.seconds > 0) done = await runHold(c, gen, { ...it, plan: { ...p, hold: it.seconds, sides: p.sides || 1 } });
   else if (p.pause) done = await runQuiet(c, gen, p.pause, false);
   else if (it.seconds > 0 && !CALM.has(c.kind)) {
-    if (!(c.timer && c.timer.step === c.i)) {
-      startCookTimer(it.seconds, it.check, c.i);
+    if (!c.timers.some((tm) => tm.step === c.i && !tm.done)) {
+      startCookTimer(it.seconds, it.check, c.i, cookStepName(c, c.i));
       await say(c, t.started(spoken(it.seconds)));
     }
   } else if (CALM.has(c.kind) && !it.ing) done = await runQuiet(c, gen, c.pace.quiet, true);
@@ -1778,45 +2246,66 @@ async function runSets(c, gen, it) {
   c.pace = await loadPace(c, c.i);
   const tempo = { down: (p.tempo && p.tempo.down) || 2, hold: (p.tempo && p.tempo.hold) || 0, up: (p.tempo && p.tempo.up) || 1 };
   const sets = p.sets || 1, reps = p.reps, rest = p.rest || 60;
-  c.run = { type: "reps", n: 0, of: reps, set: 1, sets, phase: "ready", left: 0, tempo, tempoDefault: !p.tempo, restDefault: !p.rest };
-  prefetchCues([t.down, t.upW, t.lastOne, ...Array.from({ length: reps }, (_, k) => String(k + 1))]);
+  c.run = { type: "reps", n: 0, of: reps, set: 1, sets, phase: "ready", left: 0, tempo, tempoDefault: !p.tempo, restDefault: !p.rest, startedEffort: false };
+  prefetchCues([t.readyGo, t.timeUpWord, t.down, t.upW, t.lastOne, ...Array.from({ length: Math.max(reps, 5) }, (_, k) => String(k + 1))]);
   render();
-  await say(c, t.getReady);
-  for (let k = 3; k >= 1; k--) {
-    c.run.phase = "ready"; c.run.left = k; renderGuideLive(); tone("tick");
-    if (!(await holdFor(1000, c, gen))) return false;
-  }
   for (let set = 1; set <= sets; set++) {
     c.run.set = set;
+    c.run.phase = "ready";
+    c.run.startedEffort = false;
+    renderGuideLive();
+    await say(c, t.readyGo);
+    if (S.cook !== c || S.gen !== gen || c.skip) return false;
+    c.run.startedEffort = true;
+    AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, `set-${set}-start`);
     for (let n = 1; n <= reps; n++) {
       c.run.n = n;
-      if (n === reps && reps > 1) { cue(t.lastOne); }
       const phases = [["down", tempo.down], ["hold", tempo.hold], ["up", tempo.up]].filter(([, s]) => s > 0);
+      const scale = c.pace.scale;
+      const gap = n < reps ? Math.max(0.8, c.pace.gap) : 0;
+      const evs = [];
+      let cur = 0;
+      const segs = [];
+      if (n === reps && reps > 1) evs.push({ offset: 0, kind: "cue", text: t.lastOne, vol: 0.85, label: "last-one" });
       for (const [ph, secs] of phases) {
-        c.run.phase = ph;
-        tone(ph === "hold" ? "hold" : ph);
-        if (n === 1 && set === 1 && ph !== "hold") cue(ph === "down" ? t.down : t.upW);
-        if (!(await holdFor(secs * c.pace.scale * 1000, c, gen, (left) => { c.run.left = left / 1000; renderGuideLive(); }))) return false;
+        const dur = Math.max(0.8, secs * scale);
+        const segStart = cur, segEnd = cur + dur;
+        segs.push({ ph, start: segStart, end: segEnd, total: dur });
+        evs.push({ offset: segStart, onAt: () => { c.run.phase = ph; c.run.left = dur; c.run.segTotal = dur; renderGuideLive(); } });
+        if (n === 1 && set === 1 && ph !== "hold") {
+          evs.push({ offset: segStart, kind: "cue", text: ph === "down" ? t.down : t.upW, vol: 0.85, label: ph });
+        }
+        cur = segEnd;
       }
-      cue(String(n));
-      if (n < reps && c.pace.gap > 0) {
-        c.run.phase = "gap";
-        if (!(await holdFor(c.pace.gap * 1000, c, gen, (left) => { c.run.left = left / 1000; renderGuideLive(); }))) return false;
+      evs.push({ offset: cur, kind: "cue", text: String(n), vol: 0.85, label: `rep-${n}` });
+      if (gap > 0) {
+        const gapStart = cur, gapEnd = cur + gap;
+        segs.push({ ph: "gap", start: gapStart, end: gapEnd, total: gap });
+        evs.push({ offset: gapStart, onAt: () => { c.run.phase = "gap"; c.run.left = gap; c.run.segTotal = gap; renderGuideLive(); } });
+        cur = gapEnd;
       }
+      const okRep = await AudioClock.runTimeline(c, gen, evs, cur, (el) => {
+        const seg = segs.find((s) => el >= s.start && el <= s.end) || segs[segs.length - 1];
+        if (seg) { c.run.phase = seg.ph; c.run.left = Math.max(0, seg.end - el); c.run.segTotal = seg.total; }
+        renderGuideLive();
+      });
+      if (!okRep) return false;
     }
+    AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, `set-${set}-end`);
     if (set < sets) {
       c.run.phase = "rest";
-      tone("rest");
-      await say(c, t.rest(rest));
-      let lastRestCue = 0;
-      const ok = await holdFor(rest * 1000, c, gen, (left) => {
-        const s = Math.ceil(left / 1000);
-        if (s !== lastRestCue && s <= 5 && s > 0) {
-          lastRestCue = s;
-          cue(String(s), 0.7);
-          if (s <= 3) tone("tick");
-        }
-        c.run.left = s; renderGuideLive();
+      c.run.left = rest;
+      c.run.restTotal = rest;
+      render();
+      await say(c, `${t.timeUpWord} ${t.rest(rest)} ${t.ui.nextUp(t.set(set + 1, sets))}`);
+      if (S.cook !== c || S.gen !== gen) return false;
+      const restEv = [];
+      for (let s = Math.min(3, rest); s >= 1; s--) {
+        restEv.push({ offset: Math.max(0, rest - s), kind: "cue", text: String(s), vol: 0.72, label: `rest-${s}` });
+      }
+      const ok = await AudioClock.runTimeline(c, gen, restEv, rest, (_el, left) => {
+        c.run.left = Math.ceil(left);
+        renderGuideLive();
       });
       if (!ok && !c.skip) return false;
       c.skip = false;
@@ -1824,9 +2313,8 @@ async function runSets(c, gen, it) {
     }
   }
   c.run.phase = "done";
-  tone("bell");
   const nxt = nextStepHint(c);
-  await say(c, nxt ? `${t.wellDone(sets)} ${t.ui.nextUp(nxt)}` : t.wellDone(sets));
+  await say(c, nxt ? `${t.timeUpWord} ${t.wellDone(sets)} ${t.ui.nextUp(nxt)}` : `${t.timeUpWord} ${t.wellDone(sets)}`);
   return true;
 }
 
@@ -1836,47 +2324,80 @@ async function runBreath(c, gen, it) {
   const b = { in: p.breath.in || 4, hold: p.breath.hold || 0, out: p.breath.out || p.breath.in || 4, hold2: p.breath.hold2 || 0 };
   const cycles = p.cycles || 4;
   const maxBeat = Math.min(20, Math.max(b.in, b.hold, b.out, b.hold2, 8));
-  c.run = { type: "breath", phase: "in", left: 0, cycle: 1, cycles, cyclesDefault: !p.cycles, b };
-  prefetchCues([t.in, t.out, t.hold, ...Array.from({ length: maxBeat }, (_, k) => String(k + 1))]);
+  const sleepSilent = c.kind === "sleep" && !!c.sleepEnd;
+  c.run = { type: "breath", phase: "in", left: b.in, cycle: 1, cycles, cyclesDefault: !p.cycles, b };
+  if (!sleepSilent) prefetchCues([t.in, t.out, t.hold, ...Array.from({ length: maxBeat }, (_, k) => String(k + 1))]);
   render();
   for (let k = 1; k <= cycles; k++) {
     c.run.cycle = k;
+    const scale = c.pace.scale;
+    const evs = [];
+    const segs = [];
+    let cur = 0;
+    // Breathing gets ONLY a soft bell at the first round (never in sleep, never "Ready... and go")
+    if (k === 1 && !sleepSilent && c.kind === "breathing") evs.push({ offset: 0, kind: "bell", vol: 0.11, label: "breath-start" });
     for (const ph of ["in", "hold", "out", "hold2"]) {
       const secs = b[ph];
       if (!secs) continue;
-      c.run.phase = ph;
-      const dur = secs * c.pace.scale;
+      const dur = secs * scale;
       const beats = Math.max(1, Math.round(secs));
-      const beatMs = (dur * 1000) / beats;
-      setBreath(ph, dur);
-      tone(ph === "in" ? "in" : ph === "out" ? "out" : "hold");
-      let lastBeat = 1;
-      if (c.sayEvery) {
+      const segStart = cur;
+      const segEnd = cur + dur;
+      segs.push({ ph, start: segStart, end: segEnd, dur });
+      evs.push({ offset: segStart, onAt: () => { c.run.phase = ph; c.run.left = dur; setBreath(ph, dur); renderGuideLive(); } });
+      if (!sleepSilent && c.sayEvery) {
         const word = ph === "in" ? t.in : ph === "out" ? t.out : t.hold;
-        cue(word, 0.78);
-      }
-      const ok = await holdFor(dur * 1000, c, gen, (left) => {
-        c.run.left = left / 1000;
-        const elapsed = dur * 1000 - left;
-        const beat = Math.min(beats, Math.floor(elapsed / beatMs) + 1);
-        if (beat > lastBeat) {
-          lastBeat = beat;
-          if (c.sayEvery) cue(String(beat), 0.72);
+        evs.push({ offset: segStart, kind: "cue", text: word, vol: 0.78, label: `breath-${k}-${ph}` });
+        let lastCueAt = segStart;
+        for (let bt = 2; bt <= beats; bt++) {
+          const at = segStart + (bt - 1) * (dur / beats);
+          if (at - lastCueAt >= 0.8 && at < segEnd - 0.15) {
+            lastCueAt = at;
+            evs.push({ offset: at, kind: "cue", text: String(bt), vol: 0.70, label: `breath-${k}-${ph}-${bt}` });
+          }
         }
-        renderGuideLive();
-      });
-      if (!ok) { setBreath(null, 0); return false; }
+      }
+      cur = segEnd;
     }
+    const ok = await AudioClock.runTimeline(c, gen, evs, cur, (el) => {
+      const seg = segs.find((s) => el >= s.start && el <= s.end) || segs[segs.length - 1];
+      if (seg) {
+        if (c.run.phase !== seg.ph) { c.run.phase = seg.ph; setBreath(seg.ph, seg.dur); }
+        c.run.left = Math.max(0, seg.end - el);
+      }
+      renderGuideLive();
+    });
+    if (!ok) { setBreath(null, 0); return false; }
     if (k < cycles) {
       setBreath(null, 0);
-      if (c.sayEvery && t.betweenRounds) await say(c, t.betweenRounds);
+      if (!sleepSilent && c.sayEvery && t.betweenRounds) await say(c, t.betweenRounds);
       if (S.cook !== c || S.gen !== gen || c.skip) return false;
       if (!(await holdFor(350, c, gen))) return false;
     }
   }
   setBreath(null, 0);
-  await say(c, t.rounds(cycles));
+  if (!sleepSilent) await say(c, t.rounds(cycles));
   return true;
+}
+
+/** Build smooth counting cues for a hold/timer: <=10s counts every 2s (1,3,5...); >10s gives halfway + soft 5..1. */
+function buildHoldCues(dur, t, silent) {
+  const evs = [];
+  if (silent) return evs;
+  if (dur <= 10) {
+    for (let s = 1; s <= dur; s += 2) {
+      evs.push({ offset: Math.max(0, s - 1), kind: "cue", text: String(s), vol: 0.72, label: `hold-step-${s}` });
+    }
+  } else {
+    const half = Math.floor(dur / 2);
+    if (dur >= 14 && half > 5) {
+      evs.push({ offset: half, kind: "cue", text: t.halfway, vol: 0.76, label: "hold-halfway" });
+    }
+    for (let s = 5; s >= 1; s--) {
+      if (dur - s > 0) evs.push({ offset: dur - s, kind: "cue", text: String(s), vol: 0.70, label: `hold-end-${s}` });
+    }
+  }
+  return evs;
 }
 
 async function runHold(c, gen, it) {
@@ -1885,38 +2406,43 @@ async function runHold(c, gen, it) {
   const dur = p.hold || it.seconds || 30;
   const pageCue = norm(it.text || "");
   const hasPageSets = !!(p.sets || p.reps);
-  prefetchCues(["5", "4", "3", "2", "1"]);
+  const isWorkout = c.kind === "workout";
+  const sleepSilent = c.kind === "sleep" && !!c.sleepEnd;
+  if (!sleepSilent) {
+    prefetchCues([t.readyGo, t.timeUpWord, t.halfway, "5", "4", "3", "2", "1", "3", "7", "9"]);
+  }
   for (let side = 1; side <= sides; side++) {
-    if (side > 1) await say(c, t.sides);
-    if (!pageCue) await say(c, t.ui.suggestedHoldCue);
+    if (side > 1 && !sleepSilent) await say(c, t.sides);
+    if (!pageCue && !sleepSilent) await say(c, t.ui.suggestedHoldCue);
+    if (S.cook !== c || S.gen !== gen || c.skip) return false;
     c.run = {
-      type: "hold", side, sides, left: dur, total: dur,
+      type: "hold", side, sides, left: dur, total: dur, startedEffort: false,
       instruction: pageCue || t.ui.suggestedHoldCue,
-      suggested: c.kind === "workout" && !hasPageSets ? t.ui.suggestedWorkout : "",
+      suggested: isWorkout && !hasPageSets ? t.ui.suggestedWorkout : "",
       nextLine: nextStepHint(c),
     };
     render();
-    let lastCount = 0;
-    let halfDone = false;
-    const halfAt = Math.floor(dur / 2);
-    const ok = await holdFor(dur * 1000, c, gen, (left) => {
-      const s = Math.ceil(left / 1000);
-      if (!halfDone && dur >= 14 && s === halfAt && s > 5) {
-        halfDone = true;
-        tone("hold");
-      }
-      if (s !== lastCount && s <= 5 && s > 0) {
-        lastCount = s;
-        cue(String(s), 0.7);
-        if (s <= 3) tone("tick");
-      }
-      c.run.left = left / 1000; renderGuideLive();
+    if (isWorkout) {
+      await say(c, dur > 10 ? `${spoken(dur)}. ${t.readyGo}` : t.readyGo);
+      if (S.cook !== c || S.gen !== gen || c.skip) return false;
+      c.run.startedEffort = true;
+      AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "hold-start");
+    } else {
+      c.run.startedEffort = true;
+    }
+    const evs = buildHoldCues(dur, t, sleepSilent);
+    const ok = await AudioClock.runTimeline(c, gen, evs, dur, (_el, left) => {
+      c.run.left = left;
+      renderGuideLive();
     });
     if (!ok) return false;
-    tone("bell");
+    if (isWorkout) {
+      AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "hold-done");
+      await say(c, t.timeUpWord);
+    }
   }
   const nxt = nextStepHint(c);
-  if (nxt) await say(c, t.ui.nextUp(nxt));
+  if (nxt && !sleepSilent) await say(c, t.ui.nextUp(nxt));
   return true;
 }
 
@@ -1929,7 +2455,8 @@ async function runQuiet(c, gen, seconds, isDefault) {
 async function finishCalm(c, gen) {
   const t = kt();
   c.run = { type: "end" };
-  tone("bell");
+  if (c.kind === "meditation") tone("bell");
+  if (c.kind === "sleep" && c.sleepEnd) { c.status = t.last; render(); return; }
   await say(c, c.kind === "sleep" ? t.sleepEnd : t.calmEnd);
   if (S.cook !== c || S.gen !== gen) return;
   c.status = t.last;
@@ -1978,54 +2505,262 @@ function cycleSleepTimer() {
   render();
 }
 
-function startCookTimer(seconds, check, step) {
-  const c = S.cook;
-  c.timer = { end: Date.now() + seconds * 1000, total: seconds, check, step, done: false };
-  clearInterval(cookTick);
-  cookTick = setInterval(tickCook, 250);
-  tickCook();
-}
+let cookTimerSeq = 0;
 let cookTick = null;
-function stopCookTimer() { clearInterval(cookTick); cookTick = null; }
+let cookPulse = null;
+function cookStepName(c, stepIdx) {
+  const it = c && c.items[stepIdx != null ? stepIdx : c.i];
+  if (!it || it.ing) return `Pan ${(c && c.timers ? c.timers.length : 0) + 1}`;
+  const words = norm(it.text).replace(/[,.;:!?।].*$/, "").split(/\s+/).slice(0, 4);
+  while (words.length > 2 && /^(?:in|on|for|of|with|the|a|an|to|and|or|at|by|from|into)$/i.test(words[words.length - 1])) words.pop();
+  const label = words.join(" ");
+  return label ? label.slice(0, 32) : `Step ${stepIdx != null ? stepIdx : c.i}`;
+}
+function syncPrimaryTimer(c) {
+  if (!c) return;
+  c.timer = c.timers.find((x) => !x.done) || c.timers[0] || null;
+}
+function armCookPulse() {
+  if (cookPulse) { try { cookPulse.onended = null; cookPulse.stop(); cookPulse.disconnect(); } catch (_) { /* fine */ } cookPulse = null; }
+  const c = S.cook;
+  if (!c || !c.timers.some((x) => !x.done && !x.paused)) return;
+  const ctx = AudioClock.ctx();
+  if (!ctx || ctx.state !== "running") return;
+  cookPulse = AudioClock.silentPulse(ctx, 2.5);
+  if (cookPulse) {
+    cookPulse.onended = () => { cookPulse = null; tickCook(); armCookPulse(); };
+  }
+}
+function startCookTimer(seconds, check, step, name) {
+  const c = S.cook;
+  if (!c) return null;
+  const secs = Math.min(7200, Math.max(5, Math.round(seconds)));
+  const id = `t${++cookTimerSeq}`;
+  const label = name || cookStepName(c, step != null ? step : c.i);
+  const tm = { id, name: label, endCtx: AudioClock.nowSec() + secs, total: secs, left: secs, check: check || "", step: step != null ? step : c.i, paused: false, done: false };
+  c.timers.push(tm);
+  if (c.timers.length > 6) c.timers.shift();  // bounded to 6 pans
+  syncPrimaryTimer(c);
+  if (!cookTick) cookTick = setInterval(tickCook, 250);
+  armCookPulse();
+  tickCook();
+  render();
+  return tm;
+}
+function stopCookTimer() {
+  clearInterval(cookTick); cookTick = null;
+  if (cookPulse) { try { cookPulse.onended = null; cookPulse.stop(); cookPulse.disconnect(); } catch (_) { /* fine */ } cookPulse = null; }
+}
+function pauseCookTimer(id) {
+  const c = S.cook;
+  if (!c) return null;
+  const tm = id ? c.timers.find((x) => x.id === id) : (c.timers.find((x) => !x.done && !x.paused) || null);
+  if (!tm || tm.done || tm.paused) return null;
+  tm.left = Math.max(0, Math.round(tm.endCtx - AudioClock.nowSec()));
+  tm.paused = true;
+  render();
+  return tm;
+}
+function resumeCookTimer(id) {
+  const c = S.cook;
+  if (!c) return null;
+  const tm = id ? c.timers.find((x) => x.id === id) : (c.timers.find((x) => !x.done && x.paused) || null);
+  if (!tm || tm.done || !tm.paused) return null;
+  tm.endCtx = AudioClock.nowSec() + Math.max(1, tm.left);
+  tm.paused = false;
+  if (!cookTick) cookTick = setInterval(tickCook, 250);
+  armCookPulse();
+  render();
+  return tm;
+}
+function addMinuteToTimer(id) {
+  const c = S.cook;
+  if (!c) return null;
+  let tm = id ? c.timers.find((x) => x.id === id) : (c.timers.find((x) => !x.done) || c.timers[c.timers.length - 1] || null);
+  if (!tm) return startCookTimer(60, "", c.i);
+  if (tm.done) {
+    tm.done = false; tm.paused = false; tm.total = 60; tm.left = 60; tm.endCtx = AudioClock.nowSec() + 60;
+  } else if (tm.paused) {
+    tm.left += 60; tm.total += 60;
+  } else {
+    tm.endCtx += 60; tm.total += 60; tm.left = Math.max(0, Math.round(tm.endCtx - AudioClock.nowSec()));
+  }
+  syncPrimaryTimer(c);
+  if (!cookTick) cookTick = setInterval(tickCook, 250);
+  armCookPulse();
+  render();
+  return tm;
+}
+function removeCookTimer(id) {
+  const c = S.cook;
+  if (!c) return;
+  c.timers = c.timers.filter((x) => x.id !== id);
+  syncPrimaryTimer(c);
+  if (!c.timers.some((x) => !x.done)) stopCookTimer();
+  render();
+}
 function tickCook() {
   const c = S.cook;
-  if (!c || !c.timer) { stopCookTimer(); return; }
-  const left = Math.max(0, Math.round((c.timer.end - Date.now()) / 1000));
-  c.timer.left = left;
-  renderTimer();
-  if (left === 0 && !c.timer.done) {
-    c.timer.done = true;
-    stopCookTimer();
-    render();
-    timeUp(c.timer);
+  if (!c || !c.timers.length) { stopCookTimer(); return; }
+  const now = AudioClock.nowSec();
+  let anyRunning = false;
+  for (const tm of c.timers) {
+    if (tm.done) continue;
+    if (tm.paused) continue;
+    anyRunning = true;
+    const left = Math.max(0, Math.round(tm.endCtx - now));
+    tm.left = left;
+    if (left === 0) {
+      tm.done = true;
+      syncPrimaryTimer(c);
+      render();
+      timeUp(tm);
+    }
   }
+  renderTimer();
+  if (!anyRunning && !c.timers.some((x) => !x.done && !x.paused)) stopCookTimer();
 }
 async function timeUp(t) {
   chime();
   const c = S.cook;
   if (!c) return;
-  await say(c, kt().up(spoken(t.total), t.check));
+  const prefix = c.timers.length > 1 && t.name ? `${t.name}: ` : "";
+  await say(c, `${prefix}${kt().up(spoken(t.total), t.check)}`);
   if (S.cook === c) { c.status = kt().more; render(); }
 }
 function chime() {
-  try {
-    const ctx = toneCtx();
-    if (!ctx) return;
-    [0, 0.35, 0.7].forEach((at) => {
-      const o = ctx.createOscillator(), gn = ctx.createGain();
-      o.frequency.value = 880;
-      gn.gain.setValueAtTime(0.18, ctx.currentTime + at);
-      gn.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.25);
-      o.connect(gn).connect(ctx.destination); o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.26);
-    });
-  } catch (_) { /* no sound device: the words still say time is up */ }
+  AudioClock.scheduleBellAt(AudioClock.nowSec(), 0.12, "cook-timer-done");
+}
+
+/** Rule-based cook Q&A + cook-controlled multi-pan timers (no AI; quotes ONLY the recipe page's own words). */
+function cookRecipeSentences() {
+  const out = [];
+  if (S.plan && S.plan.blocks) {
+    for (const b of S.plan.blocks) for (const s of b.sents || []) if (s.text) out.push(norm(s.text));
+  }
+  if (S.plan && S.plan.cook) {
+    for (const ing of S.plan.cook.ingredients || []) out.push(norm(ing));
+    for (const st of S.plan.cook.steps || []) for (const s of splitSentences(st.text || "")) out.push(norm(s));
+  }
+  return out;
+}
+function cleanQueryTerm(raw) {
+  return norm(raw || "").toLowerCase()
+    .replace(/[?!.।]+$/g, "")
+    .replace(/\b(?:do i need|should i use|is needed|are needed|goes in|in this|for this|please)\b/g, "")
+    .replace(/^(?:of|the|a|an)\s+/g, "")
+    .trim();
+}
+function answerCookQuestion(raw) {
+  const c = S.cook;
+  if (!c) return false;
+  const t = kt();
+  const q = norm(raw || "");
+  if (!q) return false;
+  const low = q.toLowerCase();
+  const reply = (text) => {
+    c.answer = text;
+    render();
+    speakLine(text, S.plan.lang, "say");
+    return true;
+  };
+
+  // 1. Cook-controlled timers: two timers / set timer / pause / resume / add a minute
+  if (/\b(?:two|2)\s+timers?\b|second\s+timer|दो\s+टाइमर|दोन\s+टायमर/i.test(low)) {
+    const durM = /(\d+(?:\.\d+)?)\s*(min(?:ute)?s?|sec(?:ond)?s?)/i.exec(low);
+    const secs = durM ? Math.round(parseFloat(durM[1]) * (/min/i.test(durM[2]) ? 60 : 1)) : 120;
+    if (!c.timers.length) startCookTimer(secs, "", c.i, cookStepName(c, c.i));
+    const nextIdx = Math.min(c.items.length - 1, c.i + 1);
+    const secondName = nextIdx !== c.i ? cookStepName(c, nextIdx) : `Pan ${c.timers.length + 1}`;
+    startCookTimer(secs, "", nextIdx, secondName);
+    return reply(`${c.timers.length} timers running: ${c.timers.map((x) => `${x.name} (${spoken(x.left)})`).join(", ")}.`);
+  }
+  const setM = /(?:set|start|add|put)\s+(?:a\s+|an\s+)?(?:([a-z]+)\s+)?timer(?:\s+for)?\s+(\d+(?:\.\d+)?)\s*(min(?:ute)?s?|sec(?:ond)?s?|m|s)\b/i.exec(low)
+    || /\b(\d+(?:\.\d+)?)\s*(min(?:ute)?s?|sec(?:ond)?s?)\s+timer\b/i.exec(low);
+  if (setM) {
+    const hasName = setM.length === 4;
+    const label = hasName && setM[1] && !/^(?:for|of|another|second|new)$/.test(setM[1]) ? setM[1] : cookStepName(c, c.i);
+    const num = parseFloat(hasName ? setM[2] : setM[1]);
+    const unit = (hasName ? setM[3] : setM[2]).toLowerCase();
+    const secs = Math.round(num * (unit.startsWith("m") ? 60 : 1));
+    const tm = startCookTimer(secs, "", c.i, label);
+    return reply(tm ? `${tm.name}: ${t.started(spoken(tm.total))}` : t.none);
+  }
+  if (/\bpause(?:\s+the)?\s+timer\b|टाइमर\s*रोक|टायमर\s*थांब/i.test(low)) {
+    const tm = pauseCookTimer();
+    return reply(tm ? `${tm.name}: ${t.timerPaused}` : t.none);
+  }
+  if (/\b(?:resume|unpause|continue|restart)(?:\s+the)?\s+timer\b|टाइमर\s*चालू|टायमर\s*सुरू/i.test(low)) {
+    const tm = resumeCookTimer();
+    return reply(tm ? `${tm.name}: ${t.timerResumed}` : t.none);
+  }
+  if (/\b(?:add\s+(?:a|one|1)\s+min(?:ute)?|one\s+more\s+min(?:ute)?|\+1\s*min)\b|एक\s*मिनट\s*और|आणखी\s*एक\s*मिनिट/i.test(low)) {
+    addMinuteToTimer();
+    return reply(t.added);
+  }
+
+  // 2. "how long left?"
+  if (/\b(?:how\s+long\s+left|time\s+left|how\s+much\s+time)\b|कितना\s*समय|किती\s*वेळ/i.test(low)) {
+    const active = c.timers.filter((x) => !x.done);
+    if (!active.length) return reply(t.none);
+    const parts = active.map((x) => `${x.name}: ${t.left(spoken(x.left))}${x.paused ? ` (${t.ui.paused})` : ""}`);
+    return reply(parts.join(" "));
+  }
+
+  // 3. "what's next?"
+  if (/\b(?:what(?:'s| is)\s+next|next\s+step)\b|आगे\s*क्या|पुढे\s*काय/i.test(low)) {
+    return reply(c.i + 1 < c.items.length ? c.items[c.i + 1].text : t.last);
+  }
+
+  // 4. "what did you say?"
+  if (/\b(?:what\s+did\s+you\s+say|say\s+that\s+again|pardon)\b|क्या\s*कहा|काय\s*म्हणालात/i.test(low)) {
+    return reply(c.items[c.i].text);
+  }
+
+  // 5. "what can I use instead of <x>?" / "missing <x>" / "substitute for <x>"
+  const subM = /(?:instead\s+of|substitute\s+for|replace|swap(?:\s+out)?|missing|don't\s+have|no)\s+(.+)/i.exec(low);
+  if (subM) {
+    const term = cleanQueryTerm(subM[1]);
+    if (term) {
+      const sents = cookRecipeSentences();
+      const subRe = /\b(?:instead|substitute|replace|or use|alternative|swap|can use)\b|बदले|ऐवजी/i;
+      const hit = sents.find((s) => s.toLowerCase().includes(term) && subRe.test(s));
+      if (hit) return reply(hit);
+    }
+    return reply(t.noGuess);
+  }
+
+  // 6. "how much <ingredient>?"
+  const amtM = /(?:how\s+much|how\s+many|quantity\s+of|amount\s+of|कितना|कितनी|किती)\s+(.+)/i.exec(low);
+  if (amtM) {
+    const term = cleanQueryTerm(amtM[1]);
+    const ings = (S.plan && S.plan.cook && S.plan.cook.ingredients) || [];
+    if (term) {
+      const stem = term.length > 4 && term.endsWith("s") ? term.slice(0, -1) : term;
+      const hits = ings.filter((line) => {
+        const l = line.toLowerCase();
+        return l.includes(term) || l.includes(stem);
+      });
+      if (hits.length) return reply(hits.join("; ") + ".");
+    }
+    return reply(t.noGuess);
+  }
+
+  // 7. Generic recipe lookup (only if the question mentions an ingredient verbatim)
+  const ings = (S.plan && S.plan.cook && S.plan.cook.ingredients) || [];
+  const words = low.split(/\s+/).filter((w) => w.length >= 4 && !/^(?:what|when|where|with|have|that|this|from|about|recipe|step)$/.test(w));
+  if (words.length) {
+    const hit = ings.find((line) => words.some((w) => line.toLowerCase().includes(w)));
+    if (hit) return reply(hit);
+  }
+  return reply(t.noGuess);
 }
 
 function cookCommand(cmd) {
   const c = S.cook;
   if (!c) return;
   const t = kt();
-  const stop = () => { stopSound(); setBreath(null, 0); };
+  const stop = () => { stopSound(); AudioClock.cancelAll(); setBreath(null, 0); };
   if (cmd === "next") {
     stop();
     if (c.run && c.run.type === "reps" && c.run.phase === "rest") { c.skip = true; return; }   // skip the rest, keep the set
@@ -2033,33 +2768,37 @@ function cookCommand(cmd) {
     if (c.i + 1 < c.items.length) { c.i += 1; S.gen++; cookSpeak(); } else { c.status = t.last; speakLine(t.last, S.plan.lang, "say"); }
   } else if (cmd === "back") { stop(); c.skip = true; if (c.i > 0) c.i -= 1; S.gen++; cookSpeak(); }
   else if (cmd === "repeat") { stop(); c.skip = true; S.gen++; cookSpeak(); }
-  else if (cmd === "wait") { stopSound(); SleepSound.stop(); c.paused = true; c.speaking = false; c.status = t.waiting; }
-  else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; if (c.kind === "sleep" && c.sound && c.sound !== "off") SleepSound.start(c.sound, c.soundVol); if (!c.run) cookSpeak(); } }
+  else if (cmd === "wait") { stopSound(); AudioClock.stopActiveCues(); AudioClock.ensureBed(false); Ambience.stop(); c.paused = true; c.speaking = false; c.status = t.waiting; updateMedia(); }
+  else if (cmd === "go") { if (c.paused) { c.paused = false; c.status = ""; AudioClock.ctx(); if (S.keepLocked) AudioClock.ensureBed(true); if (c.sound && c.sound !== "off") Ambience.start(c.sound, c.soundVol, c.kind); updateMedia(); if (!c.run) cookSpeak(); } }
   else if (cmd === "slower") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", c.run && c.run.type === "quiet" ? 1 : 1); cue(t.slower); }
   else if (cmd === "faster") { adjustPace(c, c.run && c.run.type === "quiet" ? "quiet" : "speed", -1); cue(t.faster); }
   else if (cmd === "time") {
     stopSound();
-    const left = c.timer && !c.timer.done ? Math.max(0, Math.round((c.timer.end - Date.now()) / 1000))
-      : c.run && c.run.left ? Math.ceil(c.run.left) : 0;
-    speakLine(left ? t.left(spoken(left)) : t.none, S.plan.lang, "say");
+    const active = (c.timers || []).filter((x) => !x.done);
+    if (active.length) {
+      const msg = active.length > 1
+        ? active.map((x) => `${x.name}: ${t.left(spoken(x.left))}`).join(" ")
+        : t.left(spoken(active[0].left));
+      speakLine(msg, S.plan.lang, "say");
+    } else {
+      const left = c.run && c.run.left ? Math.ceil(c.run.left) : 0;
+      speakLine(left ? t.left(spoken(left)) : t.none, S.plan.lang, "say");
+    }
   } else if (cmd === "more") {
     stopSound();
     if (c.run && (c.run.type === "quiet" || c.run.type === "hold")) { c.run.left += 60; }
-    else if (c.timer) {
-      const base = c.timer.done ? Date.now() : c.timer.end;
-      c.timer = { ...c.timer, end: base + 60000, total: c.timer.done ? 60 : c.timer.total + 60, done: false };
-      clearInterval(cookTick); cookTick = setInterval(tickCook, 250);
-    } else startCookTimer(60, "", c.i);
+    else addMinuteToTimer();
     speakLine(t.added, S.plan.lang, "say");
   }
   render();
 }
 function exitCook(sleepy) {
-  stopListening(); stopSound(); SleepSound.stop(); stopCookTimer(); keepAwake(false); clearMarks(); setBreath(null, 0);
+  stopListening(); stopSound(); AudioClock.cancelAll(); AudioClock.ensureBed(false); SleepSound.stop(); stopCookTimer(); keepAwake(false); clearMarks(); setBreath(null, 0);
   clearInterval(sleepWatch);
   if (S.cook) S.cook.skip = true;
   S.gen++;
   S.cook = null;
+  updateMedia();
   if (sleepy) { S.phase = "rest"; S.panel = null; render(); return; }
   S.phase = "asking"; S.panel = "confirm"; S.panelKey = "";
   render();
@@ -2151,7 +2890,14 @@ function stopListening() {
 }
 function onVoice(cmd, heard) {
   if (S.phase === "cook") {
-    const resume = /\b(continue|resume|carry on|ready|ok|okay|yes)\b|चलो|जारी|सुरू/.test(heard.toLowerCase());
+    const low = (heard || "").toLowerCase();
+    if (S.cook && S.cook.kind === "cook" && (
+      /\b(?:how\s+much|how\s+many|instead\s+of|substitute|missing|what(?:'s| is)\s+next|what\s+did\s+you\s+say|how\s+long|set\s+a?\s*.*timer|two\s+timers|2\s+timers|pause\s+(?:the\s+)?timer|resume\s+(?:the\s+)?timer)\b|कितना|किती|बदले|ऐवजी|टाइमर|टायमर/i.test(low)
+    )) {
+      answerCookQuestion(heard);
+      return;
+    }
+    const resume = /\b(continue|resume|carry on|ready|ok|okay|yes)\b|चलो|जारी|सुरू/.test(low);
     let c2 = cmd === "yes" ? "next" : cmd;
     if (S.cook && S.cook.paused && (cmd === "yes" || (cmd === "next" && resume))) c2 = "go";
     if (c2 && c2 !== "no" && c2 !== "summary") cookCommand(c2); else render();
@@ -2185,16 +2931,75 @@ function notify(kind, text, action) {
 function announce(text) { live.textContent = ""; setTimeout(() => { live.textContent = text; }, 30); }
 
 // ===================================================================== lock-screen and media keys
+function lockHelpInfo() {
+  const ua = navigator.userAgent || "";
+  const isAndroid = /android/i.test(ua);
+  const isIOS = /iphone|ipad|ipod/i.test(ua);
+  const lang = pageLang();
+  const url = isAndroid
+    ? "https://support.google.com/android/answer/7664692"
+    : isIOS
+      ? "https://support.apple.com/en-us/118430"
+      : "https://support.google.com/chrome/answer/12929150";
+  if (lang === "hi") {
+    return {
+      title: "स्क्रीन बंद होने पर सुनते रहें",
+      body: "स्क्रीन बंद होने पर सुनते रहने के लिए: यह टैब खुला रखें; अगर आपका फ़ोन इसे रोक दे, तो Chrome के लिए बैटरी सेवर बंद करें।",
+      fallback: "फ़ोन की अपनी आवाज़ स्क्रीन लॉक होने पर रुक जाती है, इसलिए हम इसे केवल अंतिम विकल्प के रूप में उपयोग करते हैं।",
+      appNote: "आने वाला Android ऐप यह अपने आप सँभालेगा।",
+      btn: isAndroid ? "Chrome बैटरी सहायता" : isIOS ? "Safari ऑडियो सहायता" : "Chrome सहायता",
+      gotIt: "समझ गया",
+      url,
+    };
+  }
+  if (lang === "mr") {
+    return {
+      title: "स्क्रीन बंद असताना ऐकत राहा",
+      body: "स्क्रीन बंद असताना ऐकत राहण्यासाठी: हा टॅब उघडा ठेवा; फोनने थांबवल्यास Chrome साठी बॅटरी सेव्हर बंद करा.",
+      fallback: "स्क्रीन लॉक झाल्यावर फोनचा स्वतःचा आवाज थांबतो, म्हणून आम्ही तो फक्त शेवटचा पर्याय म्हणून वापरतो.",
+      appNote: "येणारे Android अ‍ॅप हे आपोआप हाताळेल.",
+      btn: isAndroid ? "Chrome बॅटरी मदत" : isIOS ? "Safari ऑडिओ मदत" : "Chrome मदत",
+      gotIt: "समजले",
+      url,
+    };
+  }
+  return {
+    title: "Listening with the screen off",
+    body: "To keep listening with the screen off: keep this tab open; if your phone stops it, turn off battery saving for Chrome.",
+    fallback: "Your phone's own device voice stops when the screen locks, so we only use it as a last fallback.",
+    appNote: "The Android app (coming) will handle this by itself.",
+    btn: isAndroid ? "Chrome battery settings help" : isIOS ? "Safari audio help" : "Chrome background audio help",
+    gotIt: "Got it",
+    url,
+  };
+}
+
+let lastMediaKey = "";
 function updateMedia() {
   if (!("mediaSession" in navigator)) return;
   try {
     if (!S.plan || (S.phase !== "reading" && S.phase !== "cook")) {
       navigator.mediaSession.playbackState = "none";
+      lastMediaKey = "";
       return;
     }
-    const title = S.plan.result.topic || S.plan.result.title || "Sutradhar";
-    navigator.mediaSession.metadata = new MediaMetadata({ title, artist: "Sutradhar", album: LANG_NAME[S.plan.lang] || "" });
+    const baseTitle = S.plan.result.topic || S.plan.result.title || "Sutradhar";
+    let title = baseTitle;
+    let artist = "Sutradhar";
+    if (S.phase === "cook" && S.cook) {
+      const c = S.cook;
+      const gs = guideStatus(c);
+      title = gs ? `${KIND_LABEL[c.kind] || "Guide"} · ${gs}` : `${KIND_LABEL[c.kind] || "Guide"} · ${baseTitle}`;
+      artist = `Sutradhar · Step ${c.i + 1} of ${c.items.length}`;
+    } else if (S.phase === "reading" && S.plan.blocks) {
+      artist = `Sutradhar · Part ${S.idx + 1} of ${S.plan.blocks.length}`;
+    }
     const active = S.phase === "cook" ? !!(S.cook && !S.cook.paused) : S.playing;
+    const mKey = `${title}|${artist}|${active}`;
+    if (mKey !== lastMediaKey) {
+      lastMediaKey = mKey;
+      navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: LANG_NAME[S.plan.lang] || "" });
+    }
     navigator.mediaSession.playbackState = active ? "playing" : "paused";
     if (navigator.mediaSession.setPositionState && audio.duration && isFinite(audio.duration) && audio.duration > 0) {
       navigator.mediaSession.setPositionState({
@@ -2320,7 +3125,11 @@ function renderCaption() {
     const gs = guideStatus(c);
     main = gs ? `${gs} · ${norm(it.text).slice(0, 64)}` : it.text;
     sub = it.ing ? w.ingredients : `${(w.guide && w.guide[c.kind]) || ""} · ${w.step(c.i + (c.items[0].ing ? 0 : 1), steps)}`;
-    if (c.timer && !c.timer.done) sub += ` · ${fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)}`;
+    const liveTimers = (c.timers || []).filter((x) => !x.done);
+    if (liveTimers.length) {
+      const soonest = liveTimers.reduce((a, b) => (a.left <= b.left ? a : b));
+      sub += liveTimers.length > 1 ? ` · ${liveTimers.length} timers · ${fmtTime(soonest.left)}` : ` · ${fmtTime(soonest.left)}`;
+    }
     if (c.paused) sub += ` · ${kt().ui.paused}`;
     if (S.panel !== "cook") captionEl.title = kt().ui.openGuide; else captionEl.title = "";
   } else if (S.plan) {
@@ -2348,7 +3157,7 @@ function phaseText(c) {
   const r = c.run, t = kt();
   if (!r) return "";
   const left = Math.max(0, Math.ceil(r.left || 0));
-  if (r.phase === "ready") return `${t.getReady} ${left}`;
+  if (r.phase === "ready") return left > 0 ? `${t.getReady} ${left}` : t.readyGo;
   if (r.phase === "rest") return `${t.restLabel} · ${fmtTime(left)}`;
   if (r.phase === "gap") return t.nextRep;
   if (r.phase === "done") return t.wellDone(r.sets);
@@ -2362,7 +3171,7 @@ function guideStatus(c) {
   if (!r) return "";
   const left = Math.max(0, Math.ceil(r.left || 0));
   if (r.type === "reps") {
-    if (r.phase === "ready") return `${t.getReady} ${left}`;
+    if (r.phase === "ready") return left > 0 ? `${t.getReady} ${left}` : t.readyGo;
     if (r.phase === "rest") return `${t.restLabel} · ${fmtTime(left)} · ${t.setOf(Math.min(r.set + 1, r.sets), r.sets)}`;
     if (r.phase === "done") return t.wellDone(r.sets);
     const ph = r.phase === "down" ? t.down : r.phase === "up" ? t.upW : r.phase === "hold" ? t.hold : "";
@@ -2377,6 +3186,33 @@ function guideStatus(c) {
   return "";
 }
 
+const RING_R = 38;
+const RING_C = 2 * Math.PI * RING_R;
+function makeRing(pct, centerEl, small) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("class", "ring-svg");
+  svg.setAttribute("viewBox", "0 0 88 88");
+  svg.setAttribute("aria-hidden", "true");
+  const track = document.createElementNS(NS, "circle");
+  track.setAttribute("class", "ring-track");
+  track.setAttribute("cx", "44"); track.setAttribute("cy", "44"); track.setAttribute("r", String(RING_R));
+  const arc = document.createElementNS(NS, "circle");
+  arc.setAttribute("class", "ring-arc");
+  arc.setAttribute("cx", "44"); arc.setAttribute("cy", "44"); arc.setAttribute("r", String(RING_R));
+  arc.setAttribute("stroke-dasharray", RING_C.toFixed(2));
+  const clamped = Math.min(1, Math.max(0, Number(pct) || 0));
+  arc.setAttribute("stroke-dashoffset", (RING_C * (1 - clamped)).toFixed(2));
+  svg.append(track, arc);
+  return h("div", { class: small ? "ring-wrap ring-sm" : "ring-wrap" }, svg, h("div", { class: "ring-center" }, centerEl));
+}
+function setRing(root, pct) {
+  const arc = root && root.querySelector(".ring-arc");
+  if (!arc) return;
+  const clamped = Math.min(1, Math.max(0, Number(pct) || 0));
+  arc.setAttribute("stroke-dashoffset", (RING_C * (1 - clamped)).toFixed(2));
+}
+
 /** Update only the moving numbers in the guide card (no rebuild, so focus stays put). */
 function renderGuideLive() {
   const c = S.cook;
@@ -2389,26 +3225,45 @@ function renderGuideLive() {
     set(".g-of", `/ ${r.of}`);
     set(".g-set", t.setOf(r.set, r.sets));
     set(".g-phase", phaseText(c));
+    if (r.phase === "rest") {
+      const pct = 1 - (r.left || 0) / Math.max(1, r.restTotal || 60);
+      setRing(cardEl.querySelector(".g-panel"), pct);
+    } else {
+      const pct = r.startedEffort ? Math.min(1, (r.n || 0) / Math.max(1, r.of || 1)) : 0;
+      setRing(cardEl.querySelector(".g-panel"), pct);
+    }
   } else if (r && r.type === "breath") {
     set(".g-phase", r.phase === "in" ? t.in : r.phase === "out" ? t.out : t.hold);
     set(".g-left", String(Math.max(0, Math.ceil(r.left || 0))));
     set(".g-set", t.round(r.cycle, r.cycles));
   } else if (r && (r.type === "hold" || r.type === "quiet")) {
     set(".g-left", fmtTime(Math.max(0, Math.ceil(r.left || 0))));
+    const started = r.type === "quiet" || r.startedEffort !== false;
+    const pct = started ? Math.min(1, Math.max(0, 1 - (r.left || 0) / Math.max(1, r.total || 1))) : 0;
     const fill = cardEl.querySelector(".g-fill");
-    if (fill) fill.style.width = `${Math.round((1 - (r.left || 0) / Math.max(1, r.total || 1)) * 100)}%`;
+    if (fill) fill.style.width = `${Math.round(pct * 100)}%`;
+    setRing(cardEl.querySelector(".g-panel"), pct);
   }
   if (c.kind === "sleep") set(".g-sleep", t.ui.sleep(c.sleepEnd ? Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000)) : 0));
   renderCaption();
+  updateMedia();
 }
 function renderTimer() {
   const c = S.cook;
-  const t = cardEl.querySelector(".timer");
-  if (!c || !c.timer || !t) { if (S.phase === "cook") renderCaption(); return; }
-  const left = c.timer.left != null ? c.timer.left : c.timer.total;
-  t.querySelector(".time").textContent = fmtTime(left);
-  t.querySelector(".fill").style.width = `${Math.round((1 - left / c.timer.total) * 100)}%`;
-  t.dataset.done = String(!!c.timer.done);
+  if (!c || !c.timers || !c.timers.length) { if (S.phase === "cook") renderCaption(); return; }
+  for (const tm of c.timers) {
+    const el = cardEl.querySelector(`.timer[data-tid="${tm.id}"]`);
+    if (!el) continue;
+    const left = tm.left != null ? tm.left : tm.total;
+    const pct = Math.min(1, Math.max(0, 1 - left / Math.max(1, tm.total)));
+    const tEl = el.querySelector(".time");
+    if (tEl) tEl.textContent = fmtTime(left);
+    const fill = el.querySelector(".fill");
+    if (fill) fill.style.width = `${Math.round(pct * 100)}%`;
+    setRing(el, pct);
+    el.dataset.done = String(!!tm.done);
+    el.dataset.paused = String(!!tm.paused);
+  }
   renderCaption();
 }
 
@@ -2418,16 +3273,17 @@ function panelKey() {
   if (p === "confirm") return `confirm|${S.gen}|${S.listening}|${S.voice}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "summary") return `summary|${S.gen}|${S.summaryBusy}|${S.summary ? `${S.summary.ai ? 1 : 0}|${S.summary.upgrading ? 1 : 0}|${S.summary.summary.length}|${(S.summary.label || "").length}` : 0}`;
   if (p === "onepart") return `onepart|${S.gen}|${S.partBusy}|${S.listening}`;
-  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.look}|${S.preset}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}|${S.bookmark ? S.bookmark.idx : -1}`;
+  if (p === "menu") return `menu|${activeSpeedMode()}|${currentRate()}|${S.dim}|${S.auto}|${S.follow}|${S.keepLocked}|${S.soundsOn}|${currentAmbience()}|${S.look}|${S.preset}|${S.listening}|${S.focus ? 1 : 0}|${S.phase}|${S.routines.length}|${S.bookmark ? S.bookmark.idx : -1}`;
   if (p === "parts") return `parts|${S.gen}|${S.phase}|${S.idx}|${S.cook ? S.cook.i : -1}`;
   if (p === "routines") return `routines|${S.routines.length}|${S.routines.map((r) => r.id).join(",")}`;
+  if (p === "help") return `help|${pageLang()}`;
   if (p === "problem") return `problem|${S.problem ? S.problem.title : ""}`;
   if (p === "cook") {
     const c = S.cook;
     if (!c) return "cook";
     const r = c.run || {};
-    return `cook|${c.kind}|${c.i}|${c.speaking}|${c.paused}|${c.status}|${!!c.timer}|${c.timer ? c.timer.done : ""}|${S.listening}|${S.heard}`
-      + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}|${c.saved ? 1 : 0}|${c.sound || "off"}|${c.soundVol || 0}`;
+    return `cook|${c.kind}|${c.i}|${c.speaking}|${c.paused}|${c.status}|${(c.timers || []).map((x) => `${x.id}:${x.done ? 1 : 0}:${x.paused ? 1 : 0}:${x.total}`).join(",")}|${(c.answer || "").slice(0, 60)}|${S.listening}|${S.heard}`
+      + `|${r.type || ""}|${r.type === "reps" && r.phase === "rest" ? "rest" : ""}|${c.pace.scale}|${c.pace.gap}|${c.pace.quiet}|${c.sayEvery}|${r.isDefault ? 1 : 0}|${r.sides || ""}|${c.saved ? 1 : 0}|${c.sound || "off"}|${c.soundVol || 0}|${S.seenLockGuide ? 1 : 0}`;
   }
   return p;
 }
@@ -2581,7 +3437,16 @@ const PANELS = {
       S.phase === "reading" ? item("Follow the voice on the page", S.follow ? "On" : "Off", () => { S.follow = !S.follow; S.offFollow = false; if (S.follow) markSentence(true); render(); }) : null,
       item("Look", LOOK_LABEL[S.look] || "Minimal glass", () => setLook(LOOKS[(LOOKS.indexOf(S.look) + 1) % LOOKS.length])),
       item("Preset", PRESET_LABEL[S.preset] || "Off", () => setPreset(PRESETS[(PRESETS.indexOf(S.preset) + 1) % PRESETS.length])),
-      item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; savePrefs(); render(); }),
+      item("Keep reading when the screen locks", S.keepLocked ? "On" : "Off", () => { S.keepLocked = !S.keepLocked; if (!S.keepLocked) AudioClock.ensureBed(false); savePrefs(); render(); }),
+      item("Screen-off help", null, () => { S.panel = "help"; S.panelKey = ""; render(); focusFirst(); }),
+      item("Sounds", S.soundsOn ? "On" : "Off", () => { S.soundsOn = !S.soundsOn; savePrefs(); render(); }),
+      item("Ambience", soundLabel(currentAmbience(inGuide ? S.cook.kind : "reading")), () => {
+        const mode = inGuide ? S.cook.kind : "reading";
+        const ids = SLEEP_SOUNDS.map(([id]) => id);
+        const next = ids[(ids.indexOf(currentAmbience(mode)) + 1) % ids.length];
+        setSleepSound(next, mode);
+        announce(`${soundLabel("ambience")}: ${soundLabel(next)}`);
+      }),
       item("Dim the rest of the page", S.dim ? "On" : "Off", () => { S.dim = !S.dim; savePrefs(); if (S.dim) dimClutter(); else undim(); render(); }),
       S.plan && S.plan.next ? item("Turn pages by itself", S.auto ? "On" : "Off", () => { S.auto = !S.auto; savePrefs(); render(); }) : null,
       S.plan && S.phase === "reading" ? item("Bookmark here", `Part ${S.idx + 1}`, () => { S.panel = null; saveBookmark(); render(); }) : null,
@@ -2594,6 +3459,19 @@ const PANELS = {
       S.phase !== "rest" ? item("Stop reading", null, stopAll) : null,
     ];
     return [h("div", { class: "menu", role: "menu" }, ...items.filter(Boolean))];
+  },
+  help() {
+    const info = lockHelpInfo();
+    return [
+      h("div", { class: "card-head" }, h("h2", { lang: pageLang() }, info.title),
+        h("button", { class: "ib", type: "button", "aria-label": "Close", html: ICON.close, onclick: () => { S.panel = S.phase === "cook" ? "cook" : null; S.panelKey = ""; render(); } })),
+      h("p", { class: "lead", lang: pageLang() }, info.body),
+      h("p", { class: "note", lang: pageLang() }, info.fallback),
+      h("p", { class: "note", lang: pageLang() }, info.appNote),
+      h("div", { class: "choices" },
+        h("a", { class: "btn primary", href: info.url, target: "_blank", rel: "noopener noreferrer" }, info.btn),
+        h("button", { class: "btn quiet", type: "button", onclick: () => { S.seenLockGuide = true; savePrefs(); S.panel = S.phase === "cook" ? "cook" : null; S.panelKey = ""; render(); } }, info.gotIt)),
+    ];
   },
   problem() {
     const pr = S.problem;
@@ -2619,31 +3497,36 @@ const PANELS = {
       h("span", { class: "pace-val", "aria-live": "polite" }, value),
       h("button", { class: "ib small", type: "button", "aria-label": `${u.more}: ${label}`, onclick: () => adjustPace(c, what, 1) }, "+"),
       note ? h("span", { class: "note" }, note) : null);
-    const sleepSoundPanel = () => c.kind !== "sleep" ? null : h("div", { class: "sleep-sound" },
-      h("div", { class: "row", role: "group", "aria-label": "Sleep sound" },
-        h("span", { class: "pace-label" }, "Sound"),
-        ...SLEEP_SOUNDS.map(([id, lbl]) => h("button", {
-          class: "chip-btn", type: "button", "aria-pressed": String((c.sound || "off") === id),
-          onclick: () => setSleepSound(id),
-        }, lbl))),
+    const sleepSoundPanel = () => !AMBIENCE_GUIDE_MODES.has(c.kind) ? null : h("div", { class: "sleep-sound" },
+      h("div", { class: "row", role: "group", "aria-label": soundLabel("ambience") },
+        h("span", { class: "pace-label" }, soundLabel("ambience")),
+        ...SLEEP_SOUNDS.map(([id]) => h("button", {
+          class: "chip-btn", type: "button", "data-sound": id, "aria-pressed": String((c.sound || "off") === id),
+          onclick: () => setSleepSound(id, c.kind),
+        }, soundLabel(id)))),
       c.sound && c.sound !== "off" ? h("div", { class: "pace-row" },
-        h("span", { class: "pace-label" }, "Sound volume"),
-        h("button", { class: "ib small", type: "button", "aria-label": "Quieter sleep sound", disabled: (c.soundVol || S.sleepSoundVol) <= 0.2 || null, onclick: () => stepSleepSoundVol(-1) }, "−"),
+        h("span", { class: "pace-label" }, soundLabel("vol")),
+        h("button", { class: "ib small", type: "button", "data-vol": "down", "aria-label": `${u.less}: ${soundLabel("vol")}`, disabled: (c.soundVol || S.sleepSoundVol) <= 0.2 || null, onclick: () => stepSleepSoundVol(-1) }, "−"),
         h("span", { class: "pace-val", "aria-live": "polite" }, `${Math.round((c.soundVol || S.sleepSoundVol) * 100)}%`),
-        h("button", { class: "ib small", type: "button", "aria-label": "Louder sleep sound", disabled: (c.soundVol || S.sleepSoundVol) >= 1 || null, onclick: () => stepSleepSoundVol(1) }, "+")) : null);
+        h("button", { class: "ib small", type: "button", "data-vol": "up", "aria-label": `${u.more}: ${soundLabel("vol")}`, disabled: (c.soundVol || S.sleepSoundVol) >= 1 || null, onclick: () => stepSleepSoundVol(1) }, "+")) : null);
     const sleepBtn = () => c.kind !== "sleep" ? null : h("button", { class: "btn quiet", type: "button", onclick: cycleSleepTimer }, h("span", { class: "g-sleep" },
       u.sleep(c.sleepEnd ? Math.max(0, Math.ceil((c.sleepEnd - Date.now()) / 60000)) : 0)));
     const waitGo = h("button", { class: "btn primary", type: "button", onclick: () => cookCommand(c.paused ? "go" : "wait") }, c.paused ? u.go : u.wait);
     let widget = null, controls = null;
     if (r.type === "reps") {
       widget = r.phase === "rest"
-        ? h("div", { class: "g-panel" }, h("p", { class: "label" }, t.restLabel), h("div", { class: "g-big g-phase" }, phaseText(c)),
-            h("div", { class: "row" }, btn(u.skipRest, "next"), btn(u.plus1, "more")))
-        : h("div", { class: "g-panel" },
-            h("div", { class: "g-counter" }, h("span", { class: "g-count" }, String(r.n || 0)), h("span", { class: "g-of" }, `/ ${r.of}`)),
-            h("p", { class: "g-set label" }, t.setOf(r.set, r.sets)),
-            h("p", { class: "g-phase lead", "aria-live": "off" }, phaseText(c)),
-            h("p", { class: "note" }, u.tempo(r.tempo.down, r.tempo.hold, r.tempo.up, r.tempoDefault)));
+        ? h("div", { class: "g-panel g-ring-panel" },
+            makeRing(1 - (r.left || 0) / Math.max(1, r.restTotal || 60), h("div", { class: "g-big g-phase" }, fmtTime(Math.max(0, Math.ceil(r.left || 0))))),
+            h("div", { class: "g-ring-meta" },
+              h("p", { class: "label" }, t.restLabel),
+              h("div", { class: "row" }, btn(u.skipRest, "next"), btn(u.plus1, "more"))))
+        : h("div", { class: "g-panel g-ring-panel" },
+            makeRing(r.startedEffort ? (r.n || 0) / Math.max(1, r.of || 1) : 0,
+              h("div", { class: "g-counter" }, h("span", { class: "g-count" }, String(r.n || 0)), h("span", { class: "g-of" }, `/ ${r.of}`))),
+            h("div", { class: "g-ring-meta" },
+              h("p", { class: "g-set label" }, t.setOf(r.set, r.sets)),
+              h("p", { class: "g-phase lead", "aria-live": "off" }, phaseText(c)),
+              h("p", { class: "note" }, u.tempo(r.tempo.down, r.tempo.hold, r.tempo.up, r.tempoDefault))));
       controls = [h("div", { class: "row" }, btn(t.slower.replace(/[.।]$/, ""), "slower"), waitGo, btn(t.faster.replace(/[.।]$/, ""), "faster")),
                   stepper(u.gap, `${c.pace.gap} s`, "gap", u.remembered)];
     } else if (r.type === "breath") {
@@ -2655,20 +3538,34 @@ const PANELS = {
                   h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", "aria-pressed": String(c.sayEvery), onclick: () => { c.sayEvery = !c.sayEvery; S.countAloud = c.sayEvery; savePrefs(); render(); } },
                     c.sayEvery ? u.sayingEvery : u.sayEvery), btn(u.skip, "next", " quiet"), sleepBtn())];
     } else if (r.type === "hold" || r.type === "quiet") {
-      widget = h("div", { class: "g-panel" },
-        h("p", { class: "label" }, r.type === "hold" ? `${t.hold}${r.sides > 1 ? ` · ${r.side}/${r.sides}` : ""}` : t.quiet),
-        h("div", { class: "g-big g-left" }, fmtTime(Math.ceil(r.left || 0))),
-        h("div", { class: "track" }, h("div", { class: "fill g-fill" })),
-        r.suggested ? h("p", { class: "note" }, r.suggested) : null,
-        r.nextLine ? h("p", { class: "note", lang }, t.ui.nextUp(r.nextLine)) : null);
+      const holdPct = (r.type === "quiet" || r.startedEffort !== false) ? (1 - (r.left || 0) / Math.max(1, r.total || 1)) : 0;
+      widget = h("div", { class: "g-panel g-ring-panel" },
+        makeRing(holdPct, h("div", { class: "g-big g-left" }, fmtTime(Math.ceil(r.left || 0)))),
+        h("div", { class: "g-ring-meta" },
+          h("p", { class: "label" }, r.type === "hold" ? `${t.hold}${r.sides > 1 ? ` · ${r.side}/${r.sides}` : ""}` : t.quiet),
+          h("div", { class: "track" }, h("div", { class: "fill g-fill" })),
+          r.suggested ? h("p", { class: "note" }, r.suggested) : null,
+          r.nextLine ? h("p", { class: "note", lang }, t.ui.nextUp(r.nextLine)) : null));
       controls = [h("div", { class: "row" }, btn(u.back, "back"), waitGo, btn(u.next, "next")),
                   r.type === "quiet" && r.isDefault ? stepper(u.quietGap, `${c.pace.quiet} s`, "quiet", u.aDefault) : null,
                   sleepBtn() ? h("div", { class: "row" }, sleepBtn()) : null];
-    } else if (c.timer) {
-      widget = h("div", { class: "timer", "data-done": String(!!c.timer.done) },
-        h("div", { class: "time", "aria-live": "off" }, fmtTime(c.timer.left != null ? c.timer.left : c.timer.total)),
-        h("div", { class: "track" }, h("div", { class: "fill" })),
-        h("p", { class: "note", lang }, c.timer.done ? u.timesUp : c.timer.check ? u.thenCheck(c.timer.check) : u.running));
+    } else if (c.timers && c.timers.length) {
+      widget = h("div", { class: "timers-wrap" }, ...c.timers.map((tm) => {
+        const left = tm.left != null ? tm.left : tm.total;
+        const pct = 1 - left / Math.max(1, tm.total);
+        return h("div", { class: "timer", "data-tid": tm.id, "data-done": String(!!tm.done), "data-paused": String(!!tm.paused) },
+          h("div", { class: "timer-head" },
+            h("span", { class: "label" }, tm.name),
+            h("div", { class: "timer-btns" },
+              !tm.done ? h("button", { class: "btn quiet small-btn", type: "button", onclick: () => (tm.paused ? resumeCookTimer(tm.id) : pauseCookTimer(tm.id)) }, tm.paused ? u.resumeTimer : u.pauseTimer) : null,
+              h("button", { class: "btn quiet small-btn", type: "button", onclick: () => addMinuteToTimer(tm.id) }, "+1m"),
+              c.timers.length > 1 || tm.done ? h("button", { class: "ib small", type: "button", "aria-label": `${u.removeTimer}: ${tm.name}`, html: ICON.close, onclick: () => removeCookTimer(tm.id) }) : null)),
+          h("div", { class: "timer-body" },
+            makeRing(pct, h("div", { class: "time", "aria-live": "off" }, fmtTime(left)), true),
+            h("div", { class: "timer-meta" },
+              h("div", { class: "track" }, h("div", { class: "fill" })),
+              h("p", { class: "note", lang }, tm.done ? u.timesUp : tm.paused ? u.paused : tm.check ? u.thenCheck(tm.check) : u.running))));
+      }));
     }
     if (!controls) {
       controls = CALM.has(c.kind)
@@ -2688,6 +3585,14 @@ const PANELS = {
       c.kind === "workout" && !it.ing && (!r.type || (r.type !== "reps" && r.type !== "hold")) && !(it.plan && (it.plan.reps || it.plan.sets))
         ? h("p", { class: "note" }, u.suggestedWorkout) : null,
       widget,
+      c.kind === "cook" ? (() => {
+        const qaField = h("input", { class: "field cook-qa-input", type: "text", maxlength: "160", "aria-label": u.askPlaceholder, placeholder: u.askPlaceholder, lang });
+        return h("div", { class: "cook-qa-wrap" },
+          h("form", { class: "row cook-qa", onsubmit: (e) => { e.preventDefault(); const v = qaField.value.trim(); if (v) { qaField.value = ""; answerCookQuestion(v); } } },
+            qaField,
+            h("button", { class: "btn small-btn", type: "submit" }, u.askBtn)),
+          c.answer ? h("p", { class: "cook-answer", role: "status", "aria-live": "polite", lang }, c.answer) : null);
+      })() : null,
       sleepSoundPanel(),
       ...controls,
       h("div", { class: "row end" },
@@ -2696,6 +3601,15 @@ const PANELS = {
       hasRecognition() ? h("div", { class: "row end" }, h("span", { class: "listening", "data-on": String(S.listening) }, h("span", { class: "dot", "aria-hidden": "true" }), S.listening ? u.listening : u.voiceOff)) : h("p", { class: "note" }, u.needChrome),
       h("p", { class: "hint", lang }, c.speaking ? u.speaking : (c.status || (CALM.has(c.kind) ? "" : kt().ready))),
       hasRecognition() ? h("p", { class: "hint" }, `${u.say}: ${say}${S.heard ? `  (heard: “${S.heard}”)` : ""}`) : null,
+      !S.seenLockGuide ? (() => {
+        const info = lockHelpInfo();
+        return h("div", { class: "lock-tip", role: "note" },
+          h("p", { class: "lead", lang: pageLang() }, info.body),
+          h("p", { class: "note", lang: pageLang() }, `${info.fallback} ${info.appNote}`),
+          h("div", { class: "row" },
+            h("a", { class: "btn small-btn", href: info.url, target: "_blank", rel: "noopener noreferrer" }, info.btn),
+            h("button", { class: "btn quiet small-btn", type: "button", onclick: () => { S.seenLockGuide = true; savePrefs(); render(); } }, info.gotIt)));
+      })() : null,
     ];
   },
 };
@@ -2779,8 +3693,8 @@ async function savePosition() {
 async function savePrefs() {
   await store.set(KEY_PREFS, {
     dim: S.dim, speedVal: SPEEDS[S.speed], guideSpeeds: S.guideSpeeds,
-    auto: S.auto, mic: S.mic, look: S.look, preset: S.preset, keepLocked: S.keepLocked, countAloud: S.countAloud,
-    sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol,
+    auto: S.auto, mic: S.mic, look: S.look, preset: S.preset, keepLocked: S.keepLocked, seenLockGuide: S.seenLockGuide, countAloud: S.countAloud, soundsOn: S.soundsOn,
+    sleepSound: S.sleepSound, sleepSoundVol: S.sleepSoundVol, ambienceByMode: S.ambienceByMode,
     seenHint: !S.hint || S.firstRunDone, seenMoreHint: S.seenMoreHint,
   });
 }
@@ -2825,10 +3739,11 @@ function bind() {
 
   audio.addEventListener("timeupdate", onTime);
   audio.addEventListener("loadedmetadata", updateMedia);
-  audio.addEventListener("play", () => { updateThread(); updateMedia(); render(); });
-  audio.addEventListener("pause", () => { updateThread(); updateMedia(); });
-  audio.addEventListener("ended", () => { updateThread(); if (audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && S.playing) advance(); });
+  audio.addEventListener("play", () => { Ambience.setDuck(true); updateThread(); updateMedia(); render(); });
+  audio.addEventListener("pause", () => { Ambience.setDuck(false); updateThread(); updateMedia(); });
+  audio.addEventListener("ended", () => { Ambience.setDuck(false); updateThread(); if (audio.dataset.kind === "block" && audio.dataset.idx === String(S.idx) && S.playing) advance(); });
   audio.addEventListener("error", () => {
+    Ambience.setDuck(false);
     if (!audio.getAttribute("src") || audio.dataset.kind !== "block" || audio.dataset.idx !== String(S.idx) || !S.playing) return;
     const sp = Speaker.claim("browser");
     toBrowserVoice(null);
@@ -2869,19 +3784,20 @@ function bind() {
         if (S.phase === "reading" && S.playing) pause();
         else if (S.phase === "cook" && S.cook && !S.cook.paused) cookCommand("wait");
       } else {
-        if (actx && actx.state === "suspended") actx.resume().catch(() => {});
-        if (S.voice === "browser" && S.phase === "reading" && S.playing && !S.toldLockVoice) {
+        AudioClock.ctx();
+        if ((S.phase === "reading" && S.playing) || (S.phase === "cook" && S.cook && !S.cook.paused)) AudioClock.ensureBed(true);
+        if (S.voice === "browser" && ((S.phase === "reading" && S.playing) || (S.phase === "cook" && S.cook && !S.cook.paused)) && !S.toldLockVoice) {
           S.toldLockVoice = true;
           notify("info", "Your phone's own voice stops when the screen locks. The storyteller voice keeps going.");
         }
       }
-    } else if (S.keepLocked && actx && actx.state === "suspended") {
-      actx.resume().catch(() => {});
+    } else if (S.keepLocked) {
+      AudioClock.ctx();
     }
   });
   window.addEventListener("resize", () => render(), { passive: true });
   window.addEventListener("online", () => { if (S.problem && S.problem.kind === "offline") notify("ok", "You're back online. Tap the orb to try again."); });
-  window.addEventListener("pagehide", () => { stopSound(); SleepSound.stop(); undim(); clearMarks(); document.documentElement.removeAttribute("data-sutradhar-warm"); });
+  window.addEventListener("pagehide", () => { stopSound(); AudioClock.cancelAll(); AudioClock.ensureBed(false); SleepSound.stop(); undim(); clearMarks(); document.documentElement.removeAttribute("data-sutradhar-warm"); });
   // clicking outside the overlay closes an open menu
   document.addEventListener("click", (e) => { if (S.panel === "menu" && !e.composedPath().includes(hostEl)) { S.panel = S.phase === "cook" ? "cook" : null; render(); } });
 
@@ -2945,8 +3861,16 @@ async function mount() {
   }
   S.auto = prefs.auto !== false; S.mic = !!prefs.mic; S.look = LOOKS.includes(prefs.look) ? prefs.look : "minimal";
   S.preset = PRESETS.includes(prefs.preset) ? prefs.preset : "off";
-  S.keepLocked = prefs.keepLocked !== false; S.countAloud = prefs.countAloud !== false; S.seenMoreHint = !!prefs.seenMoreHint;
-  S.sleepSound = SLEEP_SOUNDS.some(([id]) => id === prefs.sleepSound) ? prefs.sleepSound : "off";
+  S.keepLocked = prefs.keepLocked !== false; S.seenLockGuide = !!prefs.seenLockGuide; S.countAloud = prefs.countAloud !== false; S.soundsOn = prefs.soundsOn !== false; S.seenMoreHint = !!prefs.seenMoreHint;
+  S.ambienceByMode = { ...DEFAULT_AMBIENCE };
+  if (prefs.ambienceByMode && typeof prefs.ambienceByMode === "object") {
+    for (const k of Object.keys(DEFAULT_AMBIENCE)) {
+      if (SLEEP_SOUNDS.some(([id]) => id === prefs.ambienceByMode[k])) S.ambienceByMode[k] = prefs.ambienceByMode[k];
+    }
+  } else if (SLEEP_SOUNDS.some(([id]) => id === prefs.sleepSound)) {
+    S.ambienceByMode.sleep = prefs.sleepSound;
+  }
+  S.sleepSound = S.ambienceByMode.sleep;
   S.sleepSoundVol = Number.isFinite(Number(prefs.sleepSoundVol)) ? Math.min(1, Math.max(0.2, Number(prefs.sleepSoundVol))) : 0.4;
   const pos = ((await store.get(KEY_POS)) || {})[location.host || "local"];
   if (pos && (pos.side === "left" || pos.side === "right")) { S.side = pos.side; S.yFrac = Math.min(1, Math.max(0, Number(pos.y) || 0)); }
@@ -2970,8 +3894,11 @@ window.Sutradhar = { version: SD_TOKENS.version, understand: () => understand(),
                    firstSpeak: S.plan && S.plan.blocks[0] ? S.plan.blocks[0].speak : "",
                    allSpeak: S.plan ? S.plan.blocks.map((b) => b.speak).join("\n") : "",
                    blocks: S.plan ? S.plan.blocks.length : 0, side: S.side, toast: S.toast && S.toast.text, follow: S.follow,
+                   seenLockGuide: S.seenLockGuide, soundsOn: S.soundsOn, clock: AudioClock.stats(), ambience: Ambience.state(), ambienceByMode: { ...S.ambienceByMode },
                    guide: S.cook ? { kind: S.cook.kind, i: S.cook.i, run: S.cook.run ? { type: S.cook.run.type, phase: S.cook.run.phase || "", n: S.cook.run.n || 0 } : null,
-                                     scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd, sleepSound: S.cook.sound, sleepSoundVol: S.cook.soundVol } : null }) };
+                                     scale: S.cook.pace.scale, sleepEnd: S.cook.sleepEnd, sleepSound: S.cook.sound, sleepSoundVol: S.cook.soundVol,
+                                     answer: S.cook.answer || "", status: S.cook.status || "",
+                                     timers: (S.cook.timers || []).map((x) => ({ id: x.id, name: x.name, left: x.left, total: x.total, paused: x.paused, done: x.done })) } : null }) };
 // In the extension the host decides when to mount (not on hidden sites, not twice on our own demo sites).
 if (HOST && HOST.gate) HOST.gate(() => { mount(); HOST.trigger = () => { if (S.phase === "rest") onOrb(); }; });
 else mount();

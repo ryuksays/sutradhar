@@ -96,9 +96,9 @@ class FocusRequest(BaseModel):
 # Fixed spoken cues of the guided mode (overlay K_TEXT). Keep in step with overlay/src/overlay.js; a test checks it.
 GUIDE_CUES = frozenset(
     [str(n) for n in range(1, 101)]
-    + ["Get ready.", "Down", "Up", "Hold", "Last one.", "Breathe in", "Breathe out", "Switch sides.", "Slower.", "Faster.",
-       "तैयार हो जाइए।", "नीचे", "ऊपर", "रुकिए", "आख़िरी बार।", "साँस अंदर", "साँस बाहर", "अब दूसरी तरफ़।", "धीरे।", "तेज़।",
-       "तयार व्हा.", "खाली", "वर", "थांबा", "शेवटचा.", "श्वास आत", "श्वास बाहेर", "आता दुसरी बाजू.", "हळू.", "जलद."])
+    + ["Get ready.", "Ready… and go.", "Time.", "Halfway.", "Down", "Up", "Hold", "Last one.", "Breathe in", "Breathe out", "Switch sides.", "Slower.", "Faster.",
+       "तैयार हो जाइए।", "तैयार… और शुरू।", "समय पूरा।", "आधा हो गया।", "नीचे", "ऊपर", "रुकिए", "आख़िरी बार।", "साँस अंदर", "साँस बाहर", "अब दूसरी तरफ़।", "धीरे।", "तेज़।",
+       "तयार व्हा.", "तयार… आणि सुरू.", "वेळ पूर्ण.", "अर्धे झाले.", "खाली", "वर", "थांबा", "शेवटचा.", "श्वास आत", "श्वास बाहेर", "आता दुसरी बाजू.", "हळू.", "जलद."])
 
 
 class SuggestRequest(BaseModel):

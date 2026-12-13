@@ -1072,29 +1072,67 @@ def breathing_teacher_flow(browser) -> None:
 
 
 def sleep_sounds_flow(browser) -> None:
-    """O-sleep-sound: Sleep mode exposes Off/Rain/Waves/Singing bowl (Web Audio), volume stepper, cleans up on exit."""
+    """O-sleep-sound & O-ambience/all-modes: defaults (sleep/breathing=rain, workout/reading=off), per-mode memory, 8 dB ducking."""
     ctx, page = new_page(browser, "desktop")
+    # 1. Sleep-hi: defaults to Rain, localized Hindi buttons work, volume stepper works, Off stops cleanly
     page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
     tap(page, orb(page))
     wait_state(page, "s.phase === 'asking'")
     tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
     wait_state(page, "s.guide && s.guide.kind === 'sleep'")
     g0 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Rain"))
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='waves']"))
     g1 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Waves"))
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='bowl']"))
     g2 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Singing bowl"))
+    tap(page, page.locator("sutradhar-overlay .card button[data-vol='up']"))
     g3 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card button[aria-label='Louder sleep sound']"))
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='off']"))
     g4 = page.evaluate(STATE)["guide"]
-    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button", has_text="Off"))
-    g5 = page.evaluate(STATE)["guide"]
     errs = [e for e in page._sd_errors if "favicon" not in e]  # type: ignore[attr-defined]
     check("O-sleep-sound",
-          g0["sleepSound"] == "off" and g1["sleepSound"] == "rain" and g2["sleepSound"] == "waves"
-          and g3["sleepSound"] == "bowl" and g4["sleepSoundVol"] > g3["sleepSoundVol"] and g5["sleepSound"] == "off" and not errs,
-          f"off->rain->waves->bowl vol {g3['sleepSoundVol']}->{g4['sleepSoundVol']} ->off, errs={errs[:2]}")
+          g0["sleepSound"] == "rain" and g1["sleepSound"] == "waves" and g2["sleepSound"] == "bowl"
+          and g3["sleepSoundVol"] > g2["sleepSoundVol"] and g4["sleepSound"] == "off" and not errs,
+          f"def={g0['sleepSound']}->waves->bowl vol {g2['sleepSoundVol']}->{g3['sleepSoundVol']} ->off, errs={errs[:2]}")
+
+    # 2. Breathing defaults to Rain; Workout defaults to Off and remembers Waves independently
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    b_sound = page.evaluate(STATE)["guide"]["sleepSound"]
+
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    w_def = page.evaluate(STATE)["guide"]["sleepSound"]
+    tap(page, page.locator("sutradhar-overlay .card .sleep-sound button[data-sound='waves']"))
+    w_set = page.evaluate(STATE)["guide"]["sleepSound"]
+
+    # 3. Reading defaults to Off; one tap in More turns on Rain, ducks 8 dB while speaking, unducks on pause
+    page.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Read it"))
+    wait_state(page, "s.phase === 'reading' && s.playing")
+    r_def = page.evaluate(STATE)["ambienceByMode"]["reading"]
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Ambience"))
+    page.wait_for_timeout(200)
+    amb_speaking = page.evaluate(STATE)["ambience"]
+    page.keyboard.press("Escape")
+    tap(page, page.locator("sutradhar-overlay .controls .ib.primary"))
+    wait_state(page, "!s.playing")
+    amb_paused = page.evaluate(STATE)["ambience"]
+    check("O-ambience/all-modes",
+          b_sound == "rain" and w_def == "off" and w_set == "waves" and r_def == "off"
+          and amb_speaking["active"] == "rain" and amb_speaking["duckDb"] == -8 and amb_speaking["maxBaseGain"] <= 0.2
+          and amb_paused["active"] == "off",
+          f"breath={b_sound}, work={w_def}->{w_set}, read={r_def}->{amb_speaking['active']} (duck={amb_speaking['duckDb']}dB, maxGain={amb_speaking['maxBaseGain']}), paused={amb_paused['active']}")
     ctx.close()
 
 
@@ -1254,6 +1292,290 @@ def presets_flow(browser) -> None:
     ctx.close()
 
 
+def lock_60s_flow(browser) -> None:
+    """O-lock-read & O-lock-guide: 60 s with visibility hidden in reading, breathing, and workout in parallel."""
+    # Tab 1: Reading (news-en, multi-part)
+    ctx_r, page_r = new_page(browser, "phone")
+    ctx_r.add_init_script(ONEVOICE_PROBE)
+    page_r.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page_r, orb(page_r))
+    wait_state(page_r, "s.phase === 'asking'")
+    tap(page_r, card_btn(page_r, "Read it"))
+    wait_state(page_r, "s.phase === 'reading' && s.playing")
+    start_idx = page_r.evaluate(STATE)["idx"]
+
+    # Tab 2: Breathing (breathing-en)
+    ctx_b, page_b = new_page(browser, "phone")
+    ctx_b.add_init_script(ONEVOICE_PROBE)
+    page_b.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page_b, orb(page_b))
+    wait_state(page_b, "s.phase === 'asking'")
+    tap(page_b, page_b.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page_b, "s.guide && s.guide.kind === 'breathing'")
+    # First-run lock guidance appears once and dismisses cleanly on breathing
+    tip_vis = page_b.locator("sutradhar-overlay .card .lock-tip").is_visible()
+    tip_txt = page_b.locator("sutradhar-overlay .card .lock-tip").text_content() or ""
+    got_it_btn = page_b.locator("sutradhar-overlay .card .lock-tip button", has_text="Got it")
+    got_it_btn.scroll_into_view_if_needed()
+    tap(page_b, got_it_btn)
+    page_b.wait_for_timeout(150)
+    tip_gone = not page_b.locator("sutradhar-overlay .card .lock-tip").is_visible()
+    tap(page_b, card_btn(page_b, "Next"))
+    wait_state(page_b, "s.guide && s.guide.run && s.guide.run.type === 'breath'", 20)
+
+    # Tab 3: Workout (workout-en) — also verify Screen-off help is reachable from More
+    ctx_w, page_w = new_page(browser, "phone")
+    ctx_w.add_init_script(ONEVOICE_PROBE)
+    page_w.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page_w, orb(page_w))
+    wait_state(page_w, "s.phase === 'asking'")
+    tap(page_w, page_w.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page_w, "s.guide && s.guide.kind === 'workout'")
+    tap(page_w, page_w.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page_w, "s.panel === 'menu'")
+    tap(page_w, page_w.locator("sutradhar-overlay .menu .item", has_text="Screen-off help"))
+    help_open = wait_state(page_w, "s.panel === 'help'")
+    help_txt = page_w.locator("sutradhar-overlay .card").text_content() or ""
+    tap(page_w, card_btn(page_w, "Got it"))
+    wait_state(page_w, "s.panel === 'cook'")
+    check("O-lock/help",
+          tip_vis and "screen off" in tip_txt.lower() and tip_gone and help_open
+          and "battery saving" in help_txt.lower() and "android app" in help_txt.lower()
+          and "device voice stops" in help_txt.lower(),
+          f"first_tip={tip_vis}, dismissed={tip_gone}, help_panel={help_open}")
+    for _ in range(3):
+        before = page_w.evaluate(STATE)["guide"]["i"]
+        page_w.wait_for_timeout(300)
+        tap(page_w, card_btn(page_w, "Next"))
+        wait_state(page_w, f"s.guide && s.guide.i === {before + 1}", 5)
+    wait_state(page_w, "s.guide && s.guide.run && s.guide.run.type === 'reps'", 20)
+
+    # Hide all three tabs simultaneously for 60 seconds
+    hide_js = """() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }"""
+    for pg in (page_r, page_b, page_w):
+        pg.evaluate(hide_js)
+
+    time.sleep(60.5)
+
+    # Verify reading across 60 s hidden
+    sr = page_r.evaluate(STATE)
+    ovr = page_r.evaluate("() => window.__sdOneVoice()")
+    progressed = sr["idx"] > start_idx or sr["ended"]
+    check("O-lock-read",
+          progressed and ovr["maxActive"] <= 1 and ovr["elements"] <= 1 and ovr["plays"] >= 2,
+          f"idx {start_idx}->{sr['idx']} (ended={sr['ended']}), plays={ovr['plays']}, maxActive={ovr['maxActive']}, elems={ovr['elements']}")
+
+    # Verify breathing cues kept firing on Web Audio clock within 150 ms while hidden
+    sb = page_b.evaluate(STATE)
+    cb = sb["clock"]
+    ovb = page_b.evaluate("() => window.__sdOneVoice()")
+    hidden_b = [e for e in cb["recent"] if e.get("hidden")]
+    check("O-lock-guide/breathing",
+          cb["fired"] >= 4 and len(hidden_b) >= 2 and cb["maxDriftMs"] < 150 and ovb["maxActive"] <= 1,
+          f"fired={cb['fired']}, hidden_recent={len(hidden_b)}, maxDriftMs={cb['maxDriftMs']}, bed={cb['bed']}, maxActive={ovb['maxActive']}")
+
+    # Verify workout cues kept firing on Web Audio clock within 150 ms while hidden
+    sw = page_w.evaluate(STATE)
+    cw = sw["clock"]
+    ovw = page_w.evaluate("() => window.__sdOneVoice()")
+    hidden_w = [e for e in cw["recent"] if e.get("hidden")]
+    check("O-lock-guide/workout",
+          cw["fired"] >= 4 and len(hidden_w) >= 2 and cw["maxDriftMs"] < 150 and ovw["maxActive"] <= 1,
+          f"fired={cw['fired']}, hidden_recent={len(hidden_w)}, maxDriftMs={cw['maxDriftMs']}, bed={cw['bed']}, maxActive={ovw['maxActive']}")
+
+    for c in (ctx_r, ctx_b, ctx_w):
+        c.close()
+
+
+def counting_and_bell_flow(browser) -> None:
+    """O-counting & O-bell-only: Ready..and go only on timed workout efforts, soft bell only (0 cheap tones), Sounds toggle, sleep silent."""
+    # 1. Workout hold: Ready... and go + soft start bell + 0.8s min cue spacing + 0 cheap tones
+    ctx, page = new_page(browser, "desktop")
+    spoken_w: list[str] = []
+    def track_w(route):
+        try:
+            spoken_w.append(json.loads(route.request.post_data or "{}").get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+    page.route("**/api/tts", track_w)
+    page.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'workout'")
+    tap(page, card_btn(page, "Next"))
+    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'hold'", 15)
+    page.wait_for_timeout(1500)
+    st_w = page.evaluate(STATE)
+    has_ready_go = any("Ready… and go." in x for x in spoken_w)
+    has_half = "Halfway." in spoken_w
+    # Verify Sounds setting in More menu toggles and persists
+    tap(page, page.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page, "s.panel === 'menu'")
+    sounds_on0 = st_w["soundsOn"]
+    tap(page, page.locator("sutradhar-overlay .menu .item", has_text="Sounds"))
+    page.wait_for_timeout(150)
+    sounds_on1 = page.evaluate(STATE)["soundsOn"]
+    saved_off = '"soundsOn":false' in page.evaluate("() => localStorage.getItem('sutradhar:v1:prefs') || ''")
+    ctx.close()
+
+    # 2. Breathing: NO "Ready... and go.", soft bell at round 1, 0 cheap tones
+    ctx, page = new_page(browser, "desktop")
+    spoken_b: list[str] = []
+    def track_b(route):
+        try:
+            spoken_b.append(json.loads(route.request.post_data or "{}").get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+    page.route("**/api/tts", track_b)
+    page.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'breathing'")
+    tap(page, card_btn(page, "Next"))
+    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath'", 15)
+    page.wait_for_timeout(1800)
+    cb = page.evaluate(STATE)["clock"]
+    no_ready_b = not any("Ready" in x for x in spoken_b)
+    ctx.close()
+
+    # 3. Sleep: NO Ready..and go, ZERO bells, ZERO countdown cues while sleep timer runs
+    ctx, page = new_page(browser, "desktop")
+    spoken_s: list[str] = []
+    def track_s(route):
+        try:
+            spoken_s.append(json.loads(route.request.post_data or "{}").get("text", ""))
+        except Exception:
+            pass
+        route.continue_()
+    page.route("**/api/tts", track_s)
+    page.goto(BASE + "/site/sleep-hi", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page, "s.guide && s.guide.kind === 'sleep' && s.guide.sleepEnd > 0")
+    page.wait_for_timeout(1200)
+    cs = page.evaluate(STATE)["clock"]
+    no_ready_s = not any("तैयार… और शुरू" in x or "Ready" in x for x in spoken_s)
+    ctx.close()
+
+    check("O-counting",
+          has_ready_go and has_half and st_w["clock"]["minCueSpacingSec"] == 0.8 and no_ready_b and no_ready_s and cs["bells"] == 0,
+          f"workout_ready={has_ready_go}, half={has_half}, spacing={st_w['clock']['minCueSpacingSec']}, breath_no_ready={no_ready_b}, sleep_silent=(no_ready={no_ready_s}, bells={cs['bells']})")
+    check("O-bell-only",
+          st_w["clock"]["cheapTones"] == 0 and cb["cheapTones"] == 0 and cb["bells"] >= 1 and sounds_on0 and (not sounds_on1) and saved_off,
+          f"cheapTones={st_w['clock']['cheapTones']}, breath_bells={cb['bells']}, sounds_toggle={sounds_on0}->{sounds_on1} (saved={saved_off})")
+
+
+def cook_qa_and_timers_flow(browser) -> None:
+    """O-cook/qa-and-timers: ingredients confirm, rule-based Q&A (how much, what's next, repeat, no-guess substitute), multi-pan timers."""
+    ctx, page = new_page(browser, "desktop")
+    page.goto(BASE + "/site/recipe-en", wait_until="networkidle")
+    tap(page, orb(page))
+    wait_state(page, "s.phase === 'asking'")
+    tap(page, card_btn(page, "Cook along"))
+    wait_state(page, "s.guide && s.guide.kind === 'cook'")
+    # Wait for ingredients confirmation prompt
+    confirmed = wait_state(page, "s.guide && s.guide.status && s.guide.status.includes('Have you got everything')", 15)
+
+    def ask(q: str) -> str:
+        inp = page.locator("sutradhar-overlay .card .cook-qa-input")
+        inp.fill(q)
+        tap(page, page.locator("sutradhar-overlay .card .cook-qa button[type='submit']"))
+        page.wait_for_timeout(200)
+        return page.evaluate(STATE)["guide"]["answer"]
+
+    a_how = ask("how much poha?")
+    a_sub = ask("what can I use instead of curry leaves?")
+    a_next = ask("what's next?")
+    # Advance to step 1 (30s rinse timer), ask "what did you say?", then cook-controlled multi-pan timers
+    tap(page, page.locator("sutradhar-overlay .card .cook-grid button", has_text="Next"))
+    wait_state(page, "s.guide && s.guide.i === 1 && s.guide.timers && s.guide.timers.length >= 1", 15)
+    a_rep = ask("what did you say?")
+    a_set = ask("set a timer for 4 minutes")
+    t_two = page.evaluate(STATE)["guide"]["timers"]
+    a_pause = ask("pause the timer")
+    t_paused = page.evaluate(STATE)["guide"]["timers"]
+    a_add = ask("add a minute")
+    a_left = ask("how long left?")
+    ok = (
+        confirmed
+        and "2 cups thick poha" in a_how
+        and a_sub == "The recipe doesn't say; I'd rather not guess."
+        and "Rinse the poha" in a_next
+        and "Rinse the poha" in a_rep
+        and len(t_two) >= 2
+        and any(x["total"] == 240 for x in t_two)
+        and any(x["paused"] for x in t_paused)
+        and "left" in a_left.lower()
+    )
+    check("O-cook/qa-and-timers", ok,
+          f"ing_confirm={confirmed}, how={a_how[:32]!r}, sub={a_sub[:32]!r}, timers={len(t_two)}, paused={any(x['paused'] for x in t_paused)}, left={a_left[:42]!r}")
+    ctx.close()
+
+
+def guide_detail_flow(browser) -> None:
+    """O-guide-detail: all guided cards fit at 390px and 1440px, zero overlaps, SVG rings centered on numbers, hi labels native."""
+    for width, height, tag in ((390, 844, "390"), (1440, 900, "1440")):
+        ctx = browser.new_context(viewport={"width": width, "height": height}, is_mobile=(width < 500), has_touch=(width < 500))
+        ctx.add_init_script(FAKE_MIC % json.dumps("ok"))
+        page = ctx.new_page()
+        issues: list[str] = []
+        for site, mode in (("workout-en", "hold"), ("breathing-en", "breath"), ("sleep-hi", "sleep"), ("recipe-en", "cook")):
+            page.goto(BASE + f"/site/{site}", wait_until="networkidle")
+            tap(page, orb(page))
+            wait_state(page, "s.phase === 'asking'")
+            tap(page, page.locator("sutradhar-overlay .card .guide-btn"))
+            wait_state(page, "s.phase === 'cook' && s.panel === 'cook'")
+            if mode in ("hold", "breath", "cook"):
+                tap(page, card_btn(page, "Next"))
+                if mode == "hold":
+                    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'hold'", 15)
+                elif mode == "breath":
+                    wait_state(page, "s.guide && s.guide.run && s.guide.run.type === 'breath'", 15)
+                elif mode == "cook":
+                    page.locator("sutradhar-overlay .card .timer").wait_for(timeout=15000)
+            page.wait_for_timeout(300)
+            shot(page, f"guide-detail-{tag}-{site}")
+            metrics = page.evaluate("""() => {
+                const r = document.querySelector('sutradhar-overlay').shadowRoot;
+                const card = r.querySelector('.card');
+                const bar = r.querySelector('.bar');
+                const cr = card.getBoundingClientRect();
+                const br = bar.getBoundingClientRect();
+                const overlap = !(cr.right <= br.left || br.right <= cr.left || cr.bottom <= br.top || br.bottom <= cr.top);
+                const horiz = card.scrollWidth > card.clientWidth + 2;
+                const off = cr.left < -1 || cr.right > innerWidth + 1 || cr.top < -1 || cr.bottom > innerHeight + 1;
+                let ringErr = 0;
+                const rw = card.querySelector('.ring-wrap');
+                if (rw) {
+                    const sr = rw.querySelector('.ring-svg').getBoundingClientRect();
+                    const nr = rw.querySelector('.ring-center').getBoundingClientRect();
+                    ringErr = Math.max(Math.abs((sr.left + sr.width/2) - (nr.left + nr.width/2)),
+                                       Math.abs((sr.top + sr.height/2) - (nr.top + nr.height/2)));
+                }
+                const btns = [...card.querySelectorAll('button')].filter(b => b.offsetParent !== null).map(b => (b.textContent || '').trim());
+                return { overlap, horiz, off, hasRing: !!rw, ringErr: Math.round(ringErr * 10) / 10, btns };
+            }""")
+            if metrics["overlap"] or metrics["horiz"] or metrics["off"]:
+                issues.append(f"{site}:overlap={metrics['overlap']},horiz={metrics['horiz']},off={metrics['off']}")
+            if mode in ("hold", "cook") and (not metrics["hasRing"] or metrics["ringErr"] > 3):
+                issues.append(f"{site}:ring={metrics['hasRing']},err={metrics['ringErr']}")
+            if mode == "sleep":
+                # On sleep-hi, primary buttons should be Devanagari (not untranslated English words)
+                bad_en = [b for b in metrics["btns"] if b and any(c.isascii() and c.isalpha() for c in b) and "Chrome" not in b and "Safari" not in b]
+                if bad_en:
+                    issues.append(f"sleep-hi-en-btns:{bad_en[:4]}")
+        check(f"O-guide-detail/{tag}", not issues, "all 4 guides clean, rings aligned, native labels" if not issues else "; ".join(issues))
+        ctx.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1267,14 +1589,18 @@ def main() -> int:
             run(f"problems/{view}", problem_flows, browser, view)
         run("onevoice", one_voice_flow, browser)
         run("lock", lock_and_outside_tap_flow, browser)
+        run("lock-60s", lock_60s_flow, browser)
         run("voice", voice_order_flow, browser)
         run("menu", menu_controls_flow, browser)
         run("guide-sheet", guide_sheet_flow, browser)
+        run("cook-qa-timers", cook_qa_and_timers_flow, browser)
+        run("guide-detail", guide_detail_flow, browser)
         run("speed", speed_per_mode_flow, browser)
         run("summary-instant", instant_summary_flow, browser)
         run("read", read_page_flow, browser)
         run("workout-guide", workout_routines_flow, browser)
         run("breathing-teacher", breathing_teacher_flow, browser)
+        run("counting-and-bell", counting_and_bell_flow, browser)
         run("sleep-sound", sleep_sounds_flow, browser)
         run("bookmark", bookmark_resume_flow, browser)
         run("short-turn", short_turn_flow, browser)

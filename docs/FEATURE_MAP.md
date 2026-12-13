@@ -54,3 +54,5 @@ Status: R1 (12 Dec 2026). "Check" names the automated check in `scripts/overlay_
 ## Roadmap (not built tonight)
 - Soft sounds under stories: subtle ambient textures (rain, hearth, quiet room) layered gently behind long-form story reading.
 - Teaching mode: interactive check-in questions, step-by-step concept recaps, and gentle pacing for textbooks and study notes.
+- Gemini cook-along Q&A: upgrade the rule-only recipe Q&A to Gemini once Gemini budget is enabled, keeping the page's own words first.
+- Cook-along texture check: "check the texture" from a photo or short video with Gemini multimodal vision during cooking.
