@@ -1254,6 +1254,104 @@ def presets_flow(browser) -> None:
     ctx.close()
 
 
+def lock_60s_flow(browser) -> None:
+    """O-lock-read & O-lock-guide: 60 s with visibility hidden in reading, breathing, and workout in parallel."""
+    # Tab 1: Reading (news-en, multi-part)
+    ctx_r, page_r = new_page(browser, "phone")
+    ctx_r.add_init_script(ONEVOICE_PROBE)
+    page_r.goto(BASE + "/site/news-en", wait_until="networkidle")
+    tap(page_r, orb(page_r))
+    wait_state(page_r, "s.phase === 'asking'")
+    tap(page_r, card_btn(page_r, "Read it"))
+    wait_state(page_r, "s.phase === 'reading' && s.playing")
+    start_idx = page_r.evaluate(STATE)["idx"]
+
+    # Tab 2: Breathing (breathing-en)
+    ctx_b, page_b = new_page(browser, "phone")
+    ctx_b.add_init_script(ONEVOICE_PROBE)
+    page_b.goto(BASE + "/site/breathing-en", wait_until="networkidle")
+    tap(page_b, orb(page_b))
+    wait_state(page_b, "s.phase === 'asking'")
+    tap(page_b, page_b.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page_b, "s.guide && s.guide.kind === 'breathing'")
+    # First-run lock guidance appears once and dismisses cleanly on breathing
+    tip_vis = page_b.locator("sutradhar-overlay .card .lock-tip").is_visible()
+    tip_txt = page_b.locator("sutradhar-overlay .card .lock-tip").text_content() or ""
+    got_it_btn = page_b.locator("sutradhar-overlay .card .lock-tip button", has_text="Got it")
+    got_it_btn.scroll_into_view_if_needed()
+    tap(page_b, got_it_btn)
+    page_b.wait_for_timeout(150)
+    tip_gone = not page_b.locator("sutradhar-overlay .card .lock-tip").is_visible()
+    tap(page_b, card_btn(page_b, "Next"))
+    wait_state(page_b, "s.guide && s.guide.run && s.guide.run.type === 'breath'", 20)
+
+    # Tab 3: Workout (workout-en) — also verify Screen-off help is reachable from More
+    ctx_w, page_w = new_page(browser, "phone")
+    ctx_w.add_init_script(ONEVOICE_PROBE)
+    page_w.goto(BASE + "/site/workout-en", wait_until="networkidle")
+    tap(page_w, orb(page_w))
+    wait_state(page_w, "s.phase === 'asking'")
+    tap(page_w, page_w.locator("sutradhar-overlay .card .guide-btn"))
+    wait_state(page_w, "s.guide && s.guide.kind === 'workout'")
+    tap(page_w, page_w.locator("sutradhar-overlay .controls button[aria-label='More options']"))
+    wait_state(page_w, "s.panel === 'menu'")
+    tap(page_w, page_w.locator("sutradhar-overlay .menu .item", has_text="Screen-off help"))
+    help_open = wait_state(page_w, "s.panel === 'help'")
+    help_txt = page_w.locator("sutradhar-overlay .card").text_content() or ""
+    tap(page_w, card_btn(page_w, "Got it"))
+    wait_state(page_w, "s.panel === 'cook'")
+    check("O-lock/help",
+          tip_vis and "screen off" in tip_txt.lower() and tip_gone and help_open
+          and "battery saving" in help_txt.lower() and "android app" in help_txt.lower()
+          and "device voice stops" in help_txt.lower(),
+          f"first_tip={tip_vis}, dismissed={tip_gone}, help_panel={help_open}")
+    for _ in range(3):
+        before = page_w.evaluate(STATE)["guide"]["i"]
+        page_w.wait_for_timeout(300)
+        tap(page_w, card_btn(page_w, "Next"))
+        wait_state(page_w, f"s.guide && s.guide.i === {before + 1}", 5)
+    wait_state(page_w, "s.guide && s.guide.run && s.guide.run.type === 'reps'", 20)
+
+    # Hide all three tabs simultaneously for 60 seconds
+    hide_js = """() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+    }"""
+    for pg in (page_r, page_b, page_w):
+        pg.evaluate(hide_js)
+
+    time.sleep(60.5)
+
+    # Verify reading across 60 s hidden
+    sr = page_r.evaluate(STATE)
+    ovr = page_r.evaluate("() => window.__sdOneVoice()")
+    progressed = sr["idx"] > start_idx or sr["ended"]
+    check("O-lock-read",
+          progressed and ovr["maxActive"] <= 1 and ovr["elements"] <= 1 and ovr["plays"] >= 2,
+          f"idx {start_idx}->{sr['idx']} (ended={sr['ended']}), plays={ovr['plays']}, maxActive={ovr['maxActive']}, elems={ovr['elements']}")
+
+    # Verify breathing cues kept firing on Web Audio clock within 150 ms while hidden
+    sb = page_b.evaluate(STATE)
+    cb = sb["clock"]
+    ovb = page_b.evaluate("() => window.__sdOneVoice()")
+    hidden_b = [e for e in cb["recent"] if e.get("hidden")]
+    check("O-lock-guide/breathing",
+          cb["fired"] >= 4 and len(hidden_b) >= 2 and cb["maxDriftMs"] < 150 and ovb["maxActive"] <= 1,
+          f"fired={cb['fired']}, hidden_recent={len(hidden_b)}, maxDriftMs={cb['maxDriftMs']}, bed={cb['bed']}, maxActive={ovb['maxActive']}")
+
+    # Verify workout cues kept firing on Web Audio clock within 150 ms while hidden
+    sw = page_w.evaluate(STATE)
+    cw = sw["clock"]
+    ovw = page_w.evaluate("() => window.__sdOneVoice()")
+    hidden_w = [e for e in cw["recent"] if e.get("hidden")]
+    check("O-lock-guide/workout",
+          cw["fired"] >= 4 and len(hidden_w) >= 2 and cw["maxDriftMs"] < 150 and ovw["maxActive"] <= 1,
+          f"fired={cw['fired']}, hidden_recent={len(hidden_w)}, maxDriftMs={cw['maxDriftMs']}, bed={cw['bed']}, maxActive={ovw['maxActive']}")
+
+    for c in (ctx_r, ctx_b, ctx_w):
+        c.close()
+
+
 def main() -> int:
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
@@ -1267,6 +1365,7 @@ def main() -> int:
             run(f"problems/{view}", problem_flows, browser, view)
         run("onevoice", one_voice_flow, browser)
         run("lock", lock_and_outside_tap_flow, browser)
+        run("lock-60s", lock_60s_flow, browser)
         run("voice", voice_order_flow, browser)
         run("menu", menu_controls_flow, browser)
         run("guide-sheet", guide_sheet_flow, browser)

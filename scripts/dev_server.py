@@ -25,6 +25,7 @@ import uvicorn  # noqa: E402
 from app.config import load_settings  # noqa: E402
 from app.gemini import GeminiError  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.store import Budget  # noqa: E402
 
 CPS = float(os.environ.get("DEV_CPS", "40"))
 
@@ -49,4 +50,5 @@ if __name__ == "__main__":
     # Local checks make many requests from one address: lift the per-address and daily limits here only.
     settings = dataclasses.replace(load_settings(), ip_map_per_10min=100_000, ip_tts_per_10min=100_000,
                                    daily_map_cap=100_000, daily_tts_cap=100_000)
-    uvicorn.run(create_app(settings, gemini=DevGemini()), host="127.0.0.1", port=port, log_level="warning")
+    dev_budget = Budget({"map": 100_000, "tts": 100_000, "suggest": 100_000, "tts_chars_500": 100_000}, "")
+    uvicorn.run(create_app(settings, gemini=DevGemini(), budget=dev_budget), host="127.0.0.1", port=port, log_level="warning")
