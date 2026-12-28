@@ -20,7 +20,8 @@ import tomllib
 import urllib.error
 import urllib.request
 
-KEYS = r"AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40}|xox[baprs]-[A-Za-z0-9-]{20}|sk-ant-[A-Za-z0-9_-]{30}|sk-proj-[A-Za-z0-9_-]{30}|AKIA[0-9A-Z]{16}|rzp_live_[A-Za-z0-9]{14}|sk_live_[A-Za-z0-9]{20}"
+# The edges around the first two keep chance runs of letters inside embedded pictures and fonts from counting.
+KEYS = r"(^|[^A-Za-z0-9+/])(AIza[0-9A-Za-z_-]{35}|AKIA[0-9A-Z]{16})([^A-Za-z0-9+/]|$)|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40}|xox[baprs]-[A-Za-z0-9-]{20}|sk-ant-[A-Za-z0-9_-]{30}|sk-proj-[A-Za-z0-9_-]{30}|rzp_live_[A-Za-z0-9]{14}|sk_live_[A-Za-z0-9]{20}"
 OSV = "https://api.osv.dev/v1/"
 MAX_ADDONS, MAX_FLAWS, MAX_LIVE, TRIES = 5000, 300, 20, 3
 SKIP = {"node_modules", ".git", ".venv", "target", "dist"}
