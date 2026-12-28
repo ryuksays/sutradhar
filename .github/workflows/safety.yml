@@ -1,0 +1,23 @@
+# Safety check: leaked keys, known flaws in add-ons, and whether the live pages answer. Master copy: ryuksays/skills,
+# templates/safety. Runs by itself even when nobody changes anything, because new flaws are found in old code.
+name: safety
+on:
+  push:
+    paths: ["**/package-lock.json", "**/Cargo.lock", "**/requirements*.txt", ".github/**"]
+  schedule:
+    - cron: "10 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: safety-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  safety:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 .github/safety.py
